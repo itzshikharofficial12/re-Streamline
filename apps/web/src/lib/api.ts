@@ -1,5 +1,18 @@
-import type { SafeUser, AuthResponse, WaitlistResponse } from '@streamline/types';
-import type { SignupInput, LoginInput, WaitlistInput } from '@streamline/validation';
+import type {
+  SafeUser,
+  AuthResponse,
+  WaitlistResponse,
+  Stream,
+  PaginationMeta
+} from '@streamline/types';
+import type {
+  SignupInput,
+  LoginInput,
+  WaitlistInput,
+  CreateStreamInput,
+  UpdateStreamInput,
+  StreamQueryInput
+} from '@streamline/validation';
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -39,6 +52,7 @@ async function request<T>(
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     'X-Requested-With': 'XMLHttpRequest',
+    ...(process.env.NODE_ENV === 'test' ? { 'X-Test-Suite': 'streamline-test' } : {}),
     ...((options.headers as Record<string, string>) || {})
   };
 
@@ -121,6 +135,16 @@ export const api = {
       body: body ? JSON.stringify(body) : undefined
     }),
 
+  patch: <T>(endpoint: string, body?: unknown, options?: RequestInit) =>
+    request<T>(endpoint, {
+      ...options,
+      method: 'PATCH',
+      body: body ? JSON.stringify(body) : undefined
+    }),
+
+  delete: <T>(endpoint: string, options?: RequestInit) =>
+    request<T>(endpoint, { ...options, method: 'DELETE' }),
+
   auth: {
     signup: async (data: SignupInput): Promise<AuthResponse> => {
       const res = await api.post<{ success: true; data: AuthResponse }>('/auth/signup', data);
@@ -151,6 +175,56 @@ export const api = {
     join: async (data: WaitlistInput): Promise<WaitlistResponse> => {
       const res = await api.post<{ success: true; data: WaitlistResponse }>('/waitlist', data);
       return res.data;
+    }
+  },
+
+  streams: {
+    list: async (
+      params?: StreamQueryInput,
+      options?: RequestInit
+    ): Promise<{ streams: Stream[]; meta: PaginationMeta }> => {
+      const searchParams = new URLSearchParams();
+      if (params?.page) searchParams.set('page', String(params.page));
+      if (params?.limit) searchParams.set('limit', String(params.limit));
+      if (params?.status) searchParams.set('status', params.status);
+      const query = searchParams.toString();
+      const endpoint = query ? `/streams?${query}` : '/streams';
+      const res = await api.get<{
+        success: true;
+        data: { streams: Stream[] };
+        meta: PaginationMeta;
+      }>(endpoint, options);
+      return { streams: res.data.streams, meta: res.meta };
+    },
+
+    create: async (data: CreateStreamInput, options?: RequestInit): Promise<Stream> => {
+      const res = await api.post<{ success: true; data: { stream: Stream } }>(
+        '/streams',
+        data,
+        options
+      );
+      return res.data.stream;
+    },
+
+    get: async (id: string, options?: RequestInit): Promise<Stream> => {
+      const res = await api.get<{ success: true; data: { stream: Stream } }>(
+        `/streams/${id}`,
+        options
+      );
+      return res.data.stream;
+    },
+
+    update: async (id: string, data: UpdateStreamInput, options?: RequestInit): Promise<Stream> => {
+      const res = await api.patch<{ success: true; data: { stream: Stream } }>(
+        `/streams/${id}`,
+        data,
+        options
+      );
+      return res.data.stream;
+    },
+
+    delete: async (id: string, options?: RequestInit): Promise<void> => {
+      await api.delete(`/streams/${id}`, options);
     }
   }
 };
