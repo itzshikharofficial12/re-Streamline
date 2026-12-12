@@ -30,7 +30,7 @@ Status: complete. Browser (WHIP) and RTMP publishing verified end to end; FFmpeg
 
 ## Phase 3 — Viewer experience and creator dashboard APIs
 
-Discovery, search, tags, categories, Redis viewer counts, creator stats, reconnect handling.
+Status: done (see ADR-0005). Live viewer counts (Redis heartbeats) and peak viewers, discovery ranked by viewers ("trending"), follows with a real Following page and channel pages, reconnect overlay for viewers and automatic WHIP reconnect in the Studio. Search, tags and categories shipped earlier.
 
 ## Phase 4 — Chat and moderation
 
