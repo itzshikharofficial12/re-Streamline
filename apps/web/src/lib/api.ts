@@ -7,7 +7,11 @@ import type {
   CategoryDTO,
   GoLiveResponse,
   StreamKeyInfo,
-  StreamKeyIssued
+  StreamKeyIssued,
+  ChannelProfile,
+  FollowResult,
+  FollowingEntry,
+  ViewerHeartbeatResponse
 } from '@streamline/types';
 import type {
   SignupInput,
@@ -177,11 +181,17 @@ export const api = {
         category?: string;
         tag?: string;
         q?: string;
+        creator?: string;
+        following?: boolean;
+        sort?: 'viewers' | 'recent';
         limit?: number;
       } = {}
     ): Promise<StreamListResponse> => {
       const params = new URLSearchParams();
-      for (const [k, v] of Object.entries(query)) if (v !== undefined) params.set(k, String(v));
+      for (const [k, v] of Object.entries(query)) {
+        if (v === undefined || v === false) continue;
+        params.set(k, String(v));
+      }
       const qs = params.toString();
       const res = await api.get<{ success: true; data: StreamListResponse }>(
         `/streams${qs ? `?${qs}` : ''}`
@@ -216,6 +226,15 @@ export const api = {
       await api.delete(`/streams/${id}`);
     },
 
+    /** Tells the API this tab is watching; returns the current viewer count. */
+    heartbeat: async (id: string, clientId: string): Promise<ViewerHeartbeatResponse> => {
+      const res = await api.post<{ success: true; data: ViewerHeartbeatResponse }>(
+        `/streams/${id}/viewers/heartbeat`,
+        { clientId }
+      );
+      return res.data;
+    },
+
     goLive: async (id: string): Promise<GoLiveResponse> => {
       const res = await api.post<{ success: true; data: GoLiveResponse }>(`/streams/${id}/go-live`);
       return res.data;
@@ -246,6 +265,37 @@ export const api = {
     rotate: async (): Promise<StreamKeyIssued> => {
       const res = await api.post<{ success: true; data: StreamKeyIssued }>('/stream-key/rotate');
       return res.data;
+    }
+  },
+
+  users: {
+    channel: async (username: string): Promise<ChannelProfile> => {
+      const res = await api.get<{ success: true; data: ChannelProfile }>(
+        `/users/${encodeURIComponent(username)}`
+      );
+      return res.data;
+    },
+
+    follow: async (username: string): Promise<FollowResult> => {
+      const res = await request<{ success: true; data: FollowResult }>(
+        `/users/${encodeURIComponent(username)}/follow`,
+        { method: 'PUT' }
+      );
+      return res.data;
+    },
+
+    unfollow: async (username: string): Promise<FollowResult> => {
+      const res = await api.delete<{ success: true; data: FollowResult }>(
+        `/users/${encodeURIComponent(username)}/follow`
+      );
+      return res.data;
+    },
+
+    following: async (): Promise<FollowingEntry[]> => {
+      const res = await api.get<{ success: true; data: { following: FollowingEntry[] } }>(
+        '/users/me/following'
+      );
+      return res.data.following;
     }
   },
 

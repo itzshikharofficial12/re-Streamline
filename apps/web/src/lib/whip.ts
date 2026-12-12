@@ -69,12 +69,21 @@ export class WhipPublisher {
 
     const pc = new RTCPeerConnection({ bundlePolicy: 'max-bundle' });
     this.pc = pc;
+    let disconnectTimer: ReturnType<typeof setTimeout> | null = null;
     pc.addEventListener('connectionstatechange', () => {
       if (this.pc !== pc) return;
       const s = pc.connectionState;
+      if (disconnectTimer) clearTimeout(disconnectTimer);
+      disconnectTimer = null;
       if (s === 'connected') this.onState('connected');
       else if (s === 'failed') this.onState('failed');
       else if (s === 'closed') this.onState('closed');
+      else if (s === 'disconnected') {
+        // 'disconnected' can recover on its own; treat it as failed if it lasts.
+        disconnectTimer = setTimeout(() => {
+          if (this.pc === pc && pc.connectionState === 'disconnected') this.onState('failed');
+        }, 5000);
+      }
     });
 
     for (const track of stream.getTracks()) {

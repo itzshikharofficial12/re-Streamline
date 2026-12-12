@@ -129,6 +129,8 @@ export function StreamsTable({
                 {s.title}
               </Link>
               <small>
+                {s.status === 'LIVE' ? `${s.viewerCount} watching · ` : ''}
+                {s.peakViewers > 0 ? `peak ${s.peakViewers} · ` : ''}
                 {s.category?.name ?? 'No category'} · {s.visibility.toLowerCase()} ·{' '}
                 {s.startedAt
                   ? `last live ${new Date(s.startedAt).toLocaleString()}`

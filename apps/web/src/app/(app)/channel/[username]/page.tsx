@@ -1,0 +1,138 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import type { ChannelProfile, StreamDTO } from '@streamline/types';
+import { api, ApiError } from '../../../../lib/api';
+import {
+  Avatar,
+  EmptyState,
+  StreamCard,
+  formatViewers,
+  thumbStyle
+} from '../../../../components/app/ui';
+import { FollowButton } from '../../../../components/app/FollowButton';
+import { Icon } from '../../../../components/app/Icon';
+
+export default function ChannelPage() {
+  const { username } = useParams<{ username: string }>();
+  const [channel, setChannel] = useState<ChannelProfile | null>(null);
+  const [past, setPast] = useState<StreamDTO[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const load = () => {
+      api.users
+        .channel(username)
+        .then((c) => {
+          setChannel(c);
+          setError(null);
+        })
+        .catch((err) =>
+          setError(
+            err instanceof ApiError && err.status === 404
+              ? 'Channel not found.'
+              : 'Could not load this channel.'
+          )
+        );
+      api.streams
+        .list({ creator: username.toLowerCase(), status: 'ENDED', limit: 24 })
+        .then((r) => setPast(r.streams))
+        .catch(() => undefined);
+    };
+    load();
+    const timer = setInterval(load, 15000);
+    return () => clearInterval(timer);
+  }, [username]);
+
+  if (error) {
+    return (
+      <div className="sl-card">
+        <EmptyState title={error}>
+          <Link href="/discover" className="sl-btn" style={{ marginTop: 12 }}>
+            Back to Discover
+          </Link>
+        </EmptyState>
+      </div>
+    );
+  }
+  if (!channel) return <p className="sl-muted">Loading channel…</p>;
+
+  const live = channel.liveStream;
+
+  return (
+    <>
+      <div className="sl-card" style={{ overflow: 'hidden' }}>
+        <div style={{ ...thumbStyle(channel.username), height: 120 }} />
+        <div
+          className="sl-card-body sl-row sl-between"
+          style={{ marginTop: -36, alignItems: 'flex-end', gap: 16 }}
+        >
+          <div className="sl-row" style={{ gap: 16, alignItems: 'flex-end' }}>
+            <span
+              style={{
+                borderRadius: '50%',
+                border: '4px solid var(--card)',
+                display: 'inline-flex'
+              }}
+            >
+              <Avatar name={channel.username} size={84} />
+            </span>
+            <div style={{ paddingBottom: 6 }}>
+              <h2 style={{ fontSize: 22, fontWeight: 600, letterSpacing: '-0.02em' }}>
+                {channel.username}
+              </h2>
+              <div className="sl-muted" style={{ marginTop: 4 }}>
+                {formatViewers(channel.followerCount)} follower
+                {channel.followerCount === 1 ? '' : 's'} · {formatViewers(channel.followingCount)}{' '}
+                following · joined {new Date(channel.createdAt).toLocaleDateString()}
+              </div>
+            </div>
+          </div>
+          <div className="sl-row" style={{ paddingBottom: 6 }}>
+            {channel.isSelf ? (
+              <Link href="/studio" className="sl-btn sl-btn-primary">
+                <Icon name="cam" />
+                Go live
+              </Link>
+            ) : (
+              <FollowButton
+                key={`${channel.username}-${channel.isFollowing}`}
+                username={channel.username}
+                initialFollowing={channel.isFollowing}
+                onChange={(isFollowing, followerCount) =>
+                  setChannel((c) => (c ? { ...c, isFollowing, followerCount } : c))
+                }
+              />
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="sl-section-head">
+        <h2>{live ? 'Live now' : 'Offline'}</h2>
+      </div>
+      {live ? (
+        <div className="sl-vgrid" style={{ gridTemplateColumns: 'minmax(0, 520px)' }}>
+          <StreamCard stream={live} />
+        </div>
+      ) : (
+        <p className="sl-muted">{channel.username} is not live right now.</p>
+      )}
+
+      <div className="sl-section-head">
+        <h2>Past broadcasts</h2>
+      </div>
+      {past.length === 0 ? (
+        <p className="sl-muted">No past broadcasts yet.</p>
+      ) : (
+        <div className="sl-vgrid">
+          {past.map((s) => (
+            <StreamCard key={s.id} stream={s} />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}

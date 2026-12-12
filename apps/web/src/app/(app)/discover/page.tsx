@@ -4,7 +4,13 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { CategoryDTO, StreamDTO } from '@streamline/types';
 import { api } from '../../../lib/api';
-import { Avatar, EmptyState, StreamCard, thumbStyle } from '../../../components/app/ui';
+import {
+  Avatar,
+  EmptyState,
+  StreamCard,
+  formatViewers,
+  thumbStyle
+} from '../../../components/app/ui';
 import { Icon } from '../../../components/app/Icon';
 
 export default function DiscoverPage() {
@@ -70,9 +76,13 @@ export default function DiscoverPage() {
           <Link href={`/watch/${featured.id}`} className="sl-thumb" style={thumbStyle(featured.id)}>
             <span className="sl-badge sl-badge-live sl-thumb-tl">Live</span>
             <span className="sl-thumb-bl">
-              {featured.qualities.includes('source')
-                ? 'Live now'
-                : `Live · ${featured.qualities.join(' / ')}`}
+              {featured.reconnecting
+                ? 'Reconnecting…'
+                : `${formatViewers(featured.viewerCount)} watching${
+                    featured.qualities.includes('source')
+                      ? ''
+                      : ` · ${featured.qualities.join(' / ')}`
+                  }`}
             </span>
           </Link>
           <div className="sl-feature-info">
@@ -81,9 +91,13 @@ export default function DiscoverPage() {
             </span>
             <h2>{featured.title}</h2>
             <div className="sl-row" style={{ gap: 12 }}>
-              <Avatar name={featured.creator.username} size={44} />
+              <Link href={`/channel/${featured.creator.username}`}>
+                <Avatar name={featured.creator.username} size={44} />
+              </Link>
               <div>
-                <b>{featured.creator.username}</b>
+                <Link href={`/channel/${featured.creator.username}`}>
+                  <b>{featured.creator.username}</b>
+                </Link>
                 {featured.startedAt && (
                   <div className="sl-muted" style={{ fontSize: 13 }}>
                     Live since {new Date(featured.startedAt).toLocaleTimeString()}
@@ -118,7 +132,7 @@ export default function DiscoverPage() {
       {others.length > 0 && (
         <>
           <div className="sl-section-head">
-            <h2>Live now</h2>
+            <h2>More live channels</h2>
             <Link href="/browse">See all →</Link>
           </div>
           <div className="sl-vgrid">

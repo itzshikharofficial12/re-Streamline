@@ -15,7 +15,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
     label: 'Watch',
     items: [
       { href: '/discover', label: 'Discover', icon: 'compass' },
-      { href: '/following', label: 'Following', icon: 'heart', soon: true },
+      { href: '/following', label: 'Following', icon: 'heart' },
       { href: '/browse', label: 'Browse', icon: 'browse' }
     ]
   },
@@ -43,6 +43,7 @@ const TITLES: [string, string][] = [
   ['/following', 'Following'],
   ['/browse', 'Browse'],
   ['/watch', 'Watch'],
+  ['/channel', 'Channel'],
   ['/dashboard', 'Overview'],
   ['/studio', 'Creator Studio'],
   ['/analytics', 'Analytics'],
@@ -126,11 +127,18 @@ function Shell({ children }: { children: ReactNode }) {
           <div className="sl-side-grow" />
           {loading ? null : user ? (
             <div className="sl-user">
-              <Avatar name={user.username} size={36} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <b>{user.username}</b>
-                <small>Creator</small>
-              </div>
+              <Link
+                href={`/channel/${user.username}`}
+                className="sl-row"
+                style={{ flex: 1, minWidth: 0, gap: 11, flexWrap: 'nowrap' }}
+                title="Your channel"
+              >
+                <Avatar name={user.username} size={36} />
+                <div style={{ minWidth: 0 }}>
+                  <b>{user.username}</b>
+                  <small>Your channel</small>
+                </div>
+              </Link>
               <button
                 type="button"
                 className="sl-btn sl-btn-sm"

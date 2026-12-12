@@ -7,7 +7,7 @@ import type { CategoryDTO, StreamDTO, StreamKeyInfo, StreamVisibility } from '@s
 import { api, ApiError } from '../../../../lib/api';
 import { WhipPublisher, type PublisherState, type PublisherStats } from '../../../../lib/whip';
 import { useRequireSession } from '../../../../lib/session';
-import { Alert, StatusPill } from '../../../../components/app/ui';
+import { Alert, StatusPill, formatViewers } from '../../../../components/app/ui';
 import { Icon } from '../../../../components/app/Icon';
 
 const RTMP_BASE = process.env.NEXT_PUBLIC_MEDIA_RTMP_URL || 'rtmp://localhost:1935';
@@ -43,6 +43,10 @@ export default function StudioPage() {
   const [camOn, setCamOn] = useState(true);
 
   const [pubState, setPubState] = useState<PublisherState>('idle');
+  // Auto-reconnect bookkeeping (browser publishing only)
+  const endingRef = useRef(false);
+  const attemptsRef = useRef(0);
+  const [reconnectAttempt, setReconnectAttempt] = useState(0);
   const [stats, setStats] = useState<PublisherStats | null>(null);
   const publisherRef = useRef<WhipPublisher | null>(null);
   if (!publisherRef.current) publisherRef.current = new WhipPublisher(setPubState);
@@ -178,6 +182,7 @@ export default function StudioPage() {
   };
 
   const goLive = useCallback(async () => {
+    endingRef.current = false;
     setError(null);
     setNotice(null);
     if (mode === 'browser' && !mediaRef.current) {
@@ -201,7 +206,34 @@ export default function StudioPage() {
     }
   }, [id, mode]);
 
+  // Automatically re-establish the WHIP connection if it drops while broadcasting
+  // (network blip, media server restart). Up to 5 attempts: 2s, 4s, 8s, 16s, 16s.
+  useEffect(() => {
+    if (pubState === 'connected') {
+      attemptsRef.current = 0;
+      setReconnectAttempt(0);
+      return;
+    }
+    if (pubState !== 'failed' || endingRef.current || !broadcasting) return;
+    if (mode !== 'browser' || !mediaRef.current) return;
+    if (attemptsRef.current >= 5) {
+      setError(
+        'Lost the connection to the media server. Check your network and press Reconnect camera.'
+      );
+      setReconnectAttempt(0);
+      return;
+    }
+    const delay = Math.min(16000, 2000 * 2 ** attemptsRef.current);
+    attemptsRef.current += 1;
+    setReconnectAttempt(attemptsRef.current);
+    const timer = setTimeout(() => void goLive(), delay);
+    return () => clearTimeout(timer);
+  }, [pubState, broadcasting, mode, goLive]);
+
   const endStream = async () => {
+    endingRef.current = true;
+    attemptsRef.current = 0;
+    setReconnectAttempt(0);
     setError(null);
     setNotice(null);
     setBusy(true);
@@ -310,7 +342,19 @@ export default function StudioPage() {
       </div>
 
       {error && <Alert kind="error">{error}</Alert>}
-      {notice && <Alert kind="ok">{notice}</Alert>}
+      {reconnectAttempt > 0 ? (
+        <Alert kind="error">
+          Connection lost. Reconnecting automatically (attempt {reconnectAttempt} of 5)… Viewers see
+          “reconnecting” for up to 15 seconds before the stream ends.
+        </Alert>
+      ) : (
+        notice && <Alert kind="ok">{notice}</Alert>
+      )}
+      {stream.reconnecting && reconnectAttempt === 0 && mode === 'obs' && (
+        <Alert kind="error">
+          The media server lost your encoder. Restart streaming in OBS within 15 seconds.
+        </Alert>
+      )}
 
       <div className="sl-studio">
         <div>
@@ -554,6 +598,16 @@ export default function StudioPage() {
               </span>
             </div>
             <div className="sl-card-body">
+              <div className="sl-health" style={{ marginBottom: 10 }}>
+                <div>
+                  <small>Viewers</small>
+                  <b>{stream.status === 'LIVE' ? formatViewers(stream.viewerCount) : '—'}</b>
+                </div>
+                <div>
+                  <small>Peak</small>
+                  <b>{formatViewers(stream.peakViewers)}</b>
+                </div>
+              </div>
               <div className="sl-health">
                 <div>
                   <small>Bitrate</small>
