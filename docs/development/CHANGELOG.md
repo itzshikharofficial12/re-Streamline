@@ -14,6 +14,15 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — Fix chat saying "Log in to chat" for signed-in users
+
+- **Type:** Bug fix / Frontend
+- **Status:** Validated
+- **Reason:** Reported by the owner: signed in, but sending a chat message returned "Log in to chat".
+- **Root cause:** the web app shares one Socket.IO connection per tab, and the realtime service fixes a socket's identity at handshake. If a watch page had been opened while signed out, logging in through client-side navigation (no page reload) kept the anonymous socket. The same flaw would have kept the previous account after logging out and into a different one.
+- **Changes made in this task:** `apps/web/src/lib/chat.ts`: remember which account the socket authenticated as (from the `getMe()` call made before every connect); `useChat` takes the session user id and reconnects whenever it differs; if a send still returns `UNAUTHENTICATED` while signed in, reconnect and retry once. `components/app/ChatPanel.tsx` passes the session user.
+- **Validation:** reproduced first in headless Chrome (anonymous watch page, client-side login, send -> "Log in to chat"). After the fix: the message was sent as the signed-in user; then signing out and in as another account without a reload sent the next message under the new account. Web typecheck and lint passed.
+
 ### 2026-12-13 — Phase 4: live chat and community moderation
 
 - **Type:** Feature / New service / API / Database / Frontend

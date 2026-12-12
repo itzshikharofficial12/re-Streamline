@@ -59,8 +59,8 @@ export function ChatPanel({
   className?: string;
   style?: React.CSSProperties;
 }) {
-  const { user } = useSession();
-  const chat = useChat(streamId);
+  const { user, loading } = useSession();
+  const chat = useChat(streamId, loading ? undefined : (user?.id ?? null));
   const [draft, setDraft] = useState('');
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [atBottom, setAtBottom] = useState(true);

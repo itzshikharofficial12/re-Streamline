@@ -18,6 +18,13 @@ const MAX_MESSAGES = 200;
 
 type ChatSocket = Socket<ChatServerEvents, ChatClientEvents>;
 let shared: ChatSocket | null = null;
+/**
+ * The account the socket authenticated as (user id, or null for anonymous). The server
+ * fixes a socket's identity at handshake time, so when the app's signed-in user changes
+ * (log in / log out / switch account without a page reload) the socket must reconnect.
+ */
+let connectedAs: string | null | undefined;
+let reconnecting: Promise<void> | null = null;
 
 /** One Socket.IO connection per tab, shared by every chat panel. */
 function getSocket(): ChatSocket {
@@ -25,12 +32,13 @@ function getSocket(): ChatSocket {
     shared = io(REALTIME_URL, {
       withCredentials: true,
       transports: ['websocket'],
-      // Before every (re)connect, make sure the short-lived access cookie is fresh: getMe()
-      // triggers the API's refresh flow when the access token has expired.
+      // Before every (re)connect, make sure the short-lived access cookie is fresh (getMe()
+      // triggers the API's refresh flow when it has expired) and remember who we are.
       auth: (cb) => {
         api.auth
           .getMe()
-          .catch(() => undefined)
+          .then((u) => (connectedAs = u.id))
+          .catch(() => (connectedAs = null))
           .finally(() => cb({}));
       }
     });
@@ -38,9 +46,31 @@ function getSocket(): ChatSocket {
   return shared;
 }
 
+/** Reconnects the shared socket so the server sees the current session cookie. */
+function reconnect(): Promise<void> {
+  if (reconnecting) return reconnecting;
+  const socket = getSocket();
+  reconnecting = new Promise<void>((resolve) => {
+    const done = () => {
+      socket.off('connect', done);
+      reconnecting = null;
+      resolve();
+    };
+    socket.on('connect', done);
+    socket.disconnect();
+    socket.connect();
+    setTimeout(done, 5000);
+  });
+  return reconnecting;
+}
+
 export type ChatStatus = 'connecting' | 'connected' | 'disconnected';
 
-export function useChat(streamId: string) {
+/**
+ * @param sessionUserId the app's signed-in user id (null when signed out, undefined while
+ *   the session is still loading). Used to keep the socket's identity in sync.
+ */
+export function useChat(streamId: string, sessionUserId?: string | null) {
   const [status, setStatus] = useState<ChatStatus>('connecting');
   const [messages, setMessages] = useState<ChatMessageDTO[]>([]);
   const [settings, setSettings] = useState<ChatSettings | null>(null);
@@ -115,6 +145,12 @@ export function useChat(streamId: string) {
     };
   }, [streamId]);
 
+  // Keep the socket's identity in sync with the app session.
+  useEffect(() => {
+    if (sessionUserId === undefined || connectedAs === undefined) return;
+    if (connectedAs !== sessionUserId) void reconnect();
+  }, [sessionUserId, status]);
+
   const call = useCallback(
     <E extends 'chat:send' | 'mod:delete' | 'mod:timeout' | 'mod:ban'>(
       event: E,
@@ -122,7 +158,22 @@ export function useChat(streamId: string) {
     ) =>
       new Promise<boolean>((resolve) => {
         const socket = getSocket();
+        let retried = false;
+        const emit = () =>
+          // The payload/ack types are checked by the generic signature above.
+          (socket.emit as (e: string, p: unknown, ack: (r: ChatAck) => void) => void)(
+            event,
+            payload,
+            done
+          );
         const done = (res: ChatAck) => {
+          // Signed in, but the socket is still anonymous (e.g. connected before login):
+          // reconnect with the current cookie and try once more.
+          if (!res.ok && res.error?.code === 'UNAUTHENTICATED' && sessionUserId && !retried) {
+            retried = true;
+            void reconnect().then(() => setTimeout(emit, 300));
+            return;
+          }
           if (res.ok) {
             setError(null);
             resolve(true);
@@ -132,14 +183,9 @@ export function useChat(streamId: string) {
           if (res.error?.retryAfterMs) setCooldownUntil(Date.now() + res.error.retryAfterMs);
           resolve(false);
         };
-        // The payload/ack types are checked by the generic signature above.
-        (socket.emit as (e: string, p: unknown, ack: (r: ChatAck) => void) => void)(
-          event,
-          payload,
-          done
-        );
+        emit();
       }),
-    []
+    [sessionUserId]
   );
 
   return {
