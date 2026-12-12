@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>StreamLine — HLS proof of concept</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        background: #0e0e16;
+        color: #f3f3f8;
+        margin: 0;
+        padding: 32px;
+        max-width: 900px;
+      }
+      video {
+        width: 100%;
+        border-radius: 12px;
+        background: #000;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin: 16px 0;
+      }
+      button {
+        background: #1b1b28;
+        color: #f3f3f8;
+        border: 1px solid #32324a;
+        border-radius: 8px;
+        padding: 8px 14px;
+        cursor: pointer;
+        font: inherit;
+      }
+      button.on {
+        background: #5b46f5;
+        border-color: #5b46f5;
+      }
+      pre {
+        background: #151520;
+        padding: 14px;
+        border-radius: 10px;
+        font-size: 13px;
+        line-height: 1.6;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>HLS multi-quality proof of concept</h2>
+    <video id="v" controls muted autoplay playsinline></video>
+    <div class="row" id="levels"></div>
+    <pre id="status">loading…</pre>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
+    <script>
+      const src = new URLSearchParams(location.search).get('src') || 'out/master.m3u8';
+      const v = document.getElementById('v'),
+        st = document.getElementById('status'),
+        lv = document.getElementById('levels');
+      const state = { src, levels: [], currentLevel: null, time: 0, error: null };
+      function render() {
+        st.textContent = JSON.stringify(state, null, 2);
+        document.title = state.time > 0 ? 'PLAYING' : document.title;
+      }
+      if (Hls.isSupported()) {
+        const hls = new Hls();
+        hls.loadSource(src);
+        hls.attachMedia(v);
+        hls.on(Hls.Events.MANIFEST_PARSED, (_, d) => {
+          state.levels = d.levels.map((l) => `${l.height}p @ ${Math.round(l.bitrate / 1000)}kbps`);
+          lv.innerHTML =
+            '<button data-l="-1" class="on">Auto</button>' +
+            d.levels.map((l, i) => `<button data-l="${i}">${l.height}p</button>`).join('');
+          lv.onclick = (e) => {
+            if (!e.target.dataset.l) return;
+            hls.currentLevel = +e.target.dataset.l;
+            lv.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.target));
+          };
+          v.play().catch(() => {});
+          render();
+        });
+        hls.on(Hls.Events.LEVEL_SWITCHED, (_, d) => {
+          state.currentLevel = hls.levels[d.level].height + 'p';
+          render();
+        });
+        hls.on(Hls.Events.ERROR, (_, d) => {
+          if (d.fatal) {
+            state.error = d.type + ': ' + d.details;
+            render();
+          }
+        });
+      } else if (v.canPlayType('application/vnd.apple.mpegurl')) {
+        v.src = src;
+      }
+      setInterval(() => {
+        state.time = +v.currentTime.toFixed(1);
+        render();
+      }, 500);
+    </script>
+  </body>
+</html>

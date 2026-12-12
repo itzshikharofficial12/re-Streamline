@@ -13,15 +13,17 @@ export function AuthBrandingPanel() {
 
       <div className="auth-hero-copy">
         <h1 className="auth-hero-title">
-          Create.
-          <br />
-          Stream.
-          <br />
-          <span className="auth-highlight-cyan">Together.</span>
+          Go live from your browser.{' '}
+          <span className="auth-highlight-cyan">No setup, no software.</span>
         </h1>
         <p className="auth-hero-desc">
-          A seamless way to go live, collaborate and share with the world.
+          Camera, adaptive-quality playback and your creator studio in one calm, fast workspace.
         </p>
+        <div className="auth-glass">
+          <span>Stream straight from your camera</span>
+          <span>Viewers get the best quality for their connection</span>
+          <span>Optional OBS support with a private stream key</span>
+        </div>
       </div>
 
       <div className="auth-left-footer">

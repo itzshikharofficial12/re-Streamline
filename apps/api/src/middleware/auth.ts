@@ -77,3 +77,40 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     });
   }
 }
+
+/**
+ * Attaches `req.user` when a valid access token is present, but never rejects.
+ * Use on public endpoints whose response depends on who is asking.
+ */
+export async function optionalAuth(
+  req: Request,
+  _res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    let token = req.cookies?.access_token as string | undefined;
+    if (!token && req.headers.authorization?.startsWith('Bearer ')) {
+      token = req.headers.authorization.split(' ')[1];
+    }
+    if (token) {
+      const payload = await verifyAccessToken(token, {
+        secret: config.jwt.secret,
+        issuer: config.jwt.issuer,
+        audience: config.jwt.audience
+      });
+      const user = await prisma.user.findUnique({ where: { id: payload.sub } });
+      if (user) {
+        req.user = {
+          id: user.id,
+          email: user.email,
+          username: user.username,
+          createdAt: user.createdAt.toISOString(),
+          updatedAt: user.updatedAt.toISOString()
+        };
+      }
+    }
+  } catch {
+    // Invalid/expired token on a public endpoint: continue as anonymous.
+  }
+  next();
+}

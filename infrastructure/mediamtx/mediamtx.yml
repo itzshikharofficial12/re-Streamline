@@ -1,0 +1,74 @@
+# MediaMTX configuration for local development.
+# Ingest: WebRTC/WHIP (browser Creator Studio) + RTMP (optional OBS path).
+# Delivery: HLS (low-latency variant).
+logLevel: info
+
+api: yes
+apiAddress: :9997
+
+# RTSP is used only inside the Docker network (the transcoder reads streams from it);
+# its port is not published to the host.
+rtsp: yes
+rtspAddress: :8554
+rtspTransports: [tcp]
+srt: no
+
+rtmp: yes
+rtmpAddress: :1935
+
+hls: yes
+hlsAddress: :8888
+hlsVariant: lowLatency
+hlsSegmentCount: 7
+hlsSegmentDuration: 1s
+hlsPartDuration: 200ms
+hlsAllowOrigins: ['*']
+
+webrtc: yes
+webrtcAddress: :8889
+webrtcAllowOrigins: ['*']
+# How long to wait for every published track to deliver its first packet. Browser H.264
+# encoders (e.g. VideoToolbox) can take several seconds to emit the first keyframe while
+# congestion control ramps up; with the 2s default the video track was silently dropped and
+# only audio was published. The path still becomes ready as soon as all tracks arrive.
+webrtcTrackGatherTimeout: 10s
+webrtcLocalUDPAddress: :8189
+# TCP fallback for networks/Docker setups where UDP is unreliable
+webrtcLocalTCPAddress: :8189
+# Address advertised to browsers on the host machine (Docker Desktop port mapping)
+webrtcAdditionalHosts: [127.0.0.1]
+
+# Authentication
+# - Publishing is authorised by the StreamLine API (stream key or publish token, and the
+#   creator must have pressed "Go live"). The address below is a placeholder; docker-compose
+#   overrides it via MTX_AUTHHTTPADDRESS so the shared secret is not committed.
+# - Viewing (HLS/WebRTC read, playback) is public and handled locally for performance:
+#   calling the API for every HLS segment request would not scale.
+# - The control API is only reachable from loopback/private networks (host port is also
+#   bound to 127.0.0.1).
+authMethod: http
+authHTTPAddress: http://host.docker.internal:4000/internal/media/auth
+authHTTPExclude:
+  - action: api
+  - action: metrics
+  - action: pprof
+  - action: read
+  - action: playback
+
+authInternalUsers:
+  - user: any
+    pass:
+    ips: []
+    permissions:
+      - action: read
+      - action: playback
+  - user: any
+    pass:
+    ips: ['127.0.0.1', '::1', '172.16.0.0/12', '192.168.0.0/16', '10.0.0.0/8']
+    permissions:
+      - action: api
+      - action: metrics
+      - action: pprof
+
+paths:
+  all_others:

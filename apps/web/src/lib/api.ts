@@ -1,5 +1,21 @@
-import type { SafeUser, AuthResponse, WaitlistResponse } from '@streamline/types';
-import type { SignupInput, LoginInput, WaitlistInput } from '@streamline/validation';
+import type {
+  SafeUser,
+  AuthResponse,
+  WaitlistResponse,
+  StreamDTO,
+  StreamListResponse,
+  CategoryDTO,
+  GoLiveResponse,
+  StreamKeyInfo,
+  StreamKeyIssued
+} from '@streamline/types';
+import type {
+  SignupInput,
+  LoginInput,
+  WaitlistInput,
+  CreateStreamInput,
+  UpdateStreamInput
+} from '@streamline/validation';
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -121,6 +137,12 @@ export const api = {
       body: body ? JSON.stringify(body) : undefined
     }),
 
+  patch: <T>(endpoint: string, body: unknown, options?: RequestInit) =>
+    request<T>(endpoint, { ...options, method: 'PATCH', body: JSON.stringify(body) }),
+
+  delete: <T>(endpoint: string, options?: RequestInit) =>
+    request<T>(endpoint, { ...options, method: 'DELETE' }),
+
   auth: {
     signup: async (data: SignupInput): Promise<AuthResponse> => {
       const res = await api.post<{ success: true; data: AuthResponse }>('/auth/signup', data);
@@ -144,6 +166,86 @@ export const api = {
     getMe: async (): Promise<SafeUser> => {
       const res = await api.get<{ success: true; data: { user: SafeUser } }>('/auth/me');
       return res.data.user;
+    }
+  },
+
+  streams: {
+    /** Public discovery list (LIVE and ENDED by default). */
+    list: async (
+      query: {
+        status?: StreamDTO['status'];
+        category?: string;
+        tag?: string;
+        q?: string;
+        limit?: number;
+      } = {}
+    ): Promise<StreamListResponse> => {
+      const params = new URLSearchParams();
+      for (const [k, v] of Object.entries(query)) if (v !== undefined) params.set(k, String(v));
+      const qs = params.toString();
+      const res = await api.get<{ success: true; data: StreamListResponse }>(
+        `/streams${qs ? `?${qs}` : ''}`
+      );
+      return res.data;
+    },
+
+    mine: async (): Promise<StreamDTO[]> => {
+      const res = await api.get<{ success: true; data: { streams: StreamDTO[] } }>('/streams/me');
+      return res.data.streams;
+    },
+
+    get: async (id: string): Promise<StreamDTO> => {
+      const res = await api.get<{ success: true; data: { stream: StreamDTO } }>(`/streams/${id}`);
+      return res.data.stream;
+    },
+
+    create: async (data: CreateStreamInput): Promise<StreamDTO> => {
+      const res = await api.post<{ success: true; data: { stream: StreamDTO } }>('/streams', data);
+      return res.data.stream;
+    },
+
+    update: async (id: string, data: UpdateStreamInput): Promise<StreamDTO> => {
+      const res = await api.patch<{ success: true; data: { stream: StreamDTO } }>(
+        `/streams/${id}`,
+        data
+      );
+      return res.data.stream;
+    },
+
+    remove: async (id: string): Promise<void> => {
+      await api.delete(`/streams/${id}`);
+    },
+
+    goLive: async (id: string): Promise<GoLiveResponse> => {
+      const res = await api.post<{ success: true; data: GoLiveResponse }>(`/streams/${id}/go-live`);
+      return res.data;
+    },
+
+    end: async (id: string): Promise<StreamDTO> => {
+      const res = await api.post<{ success: true; data: { stream: StreamDTO } }>(
+        `/streams/${id}/end`
+      );
+      return res.data.stream;
+    },
+
+    categories: async (): Promise<CategoryDTO[]> => {
+      const res = await api.get<{ success: true; data: { categories: CategoryDTO[] } }>(
+        '/categories'
+      );
+      return res.data.categories;
+    }
+  },
+
+  streamKey: {
+    get: async (): Promise<StreamKeyInfo> => {
+      const res = await api.get<{ success: true; data: StreamKeyInfo }>('/stream-key');
+      return res.data;
+    },
+
+    /** Creates or replaces the key. The plaintext key is only ever returned here. */
+    rotate: async (): Promise<StreamKeyIssued> => {
+      const res = await api.post<{ success: true; data: StreamKeyIssued }>('/stream-key/rotate');
+      return res.data;
     }
   },
 

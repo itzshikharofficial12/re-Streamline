@@ -17,6 +17,9 @@ export function Header({ showAboutLink = true }: HeaderProps) {
         </div>
 
         <nav className="header-nav" aria-label="Main Navigation">
+          <Link href="/discover" className="nav-link nav-link-muted">
+            Live now
+          </Link>
           {showAboutLink && (
             <Link href="/about" className="nav-link nav-link-muted">
               About

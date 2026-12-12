@@ -7,15 +7,27 @@ generator client {
   provider = "prisma-client-js"
 }
 
+enum UserRole {
+  USER
+  ADMIN
+
+  @@map("user_role")
+}
+
 model User {
-  id              String           @id @default(uuid())
-  email           String           @unique
-  username        String           @unique
-  passwordHash    String           @map("password_hash")
-  createdAt       DateTime         @default(now()) @map("created_at")
-  updatedAt       DateTime         @updatedAt @map("updated_at")
+  id           String   @id @default(uuid())
+  email        String   @unique
+  username     String   @unique
+  passwordHash String   @map("password_hash")
+  role         UserRole @default(USER)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
 
   refreshSessions RefreshSession[]
+  streams         Stream[]
+  streamKey       StreamKey?
+  following       Follow[]         @relation("Follower")
+  followers       Follow[]         @relation("Following")
 
   @@map("users")
 }
@@ -50,3 +62,81 @@ model WaitlistEntry {
   @@map("waitlist_entries")
 }
 
+enum StreamStatus {
+  OFFLINE
+  STARTING
+  LIVE
+  ENDED
+
+  @@map("stream_status")
+}
+
+enum StreamVisibility {
+  PUBLIC
+  UNLISTED
+  PRIVATE
+
+  @@map("stream_visibility")
+}
+
+model Category {
+  id        String   @id @default(uuid())
+  slug      String   @unique
+  name      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  streams Stream[]
+
+  @@map("categories")
+}
+
+model Stream {
+  id             String           @id @default(uuid())
+  userId         String           @map("user_id")
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title          String
+  description    String?
+  categoryId     String?          @map("category_id")
+  category       Category?        @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  tags           String[]         @default([])
+  visibility     StreamVisibility @default(PUBLIC)
+  status         StreamStatus     @default(OFFLINE)
+  startedAt      DateTime?        @map("started_at")
+  endedAt        DateTime?        @map("ended_at")
+  /// Set while a LIVE stream's publisher is gone; cleared on reconnect, ends the stream after a grace period.
+  disconnectedAt DateTime?        @map("disconnected_at")
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@index([status, visibility])
+  @@index([categoryId])
+  @@map("streams")
+}
+
+/// One active publishing key per user. Only a SHA-256 hash is stored; the
+/// plaintext key is shown exactly once when created or rotated.
+model StreamKey {
+  id         String    @id @default(uuid())
+  userId     String    @unique @map("user_id")
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  keyHash    String    @unique @map("key_hash")
+  keyPrefix  String    @map("key_prefix")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  rotatedAt  DateTime? @map("rotated_at")
+  lastUsedAt DateTime? @map("last_used_at")
+
+  @@map("stream_keys")
+}
+
+model Follow {
+  followerId  String   @map("follower_id")
+  follower    User     @relation("Follower", fields: [followerId], references: [id], onDelete: Cascade)
+  followingId String   @map("following_id")
+  following   User     @relation("Following", fields: [followingId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@id([followerId, followingId])
+  @@index([followingId])
+  @@map("follows")
+}

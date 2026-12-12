@@ -19,6 +19,17 @@ export interface AppConfig {
   refreshToken: {
     expiresDays: number;
   };
+  redisUrl: string;
+  media: {
+    apiUrl: string;
+    hlsOriginUrl: string;
+    hlsUrl: string;
+    webrtcUrl: string;
+    rtmpUrl: string;
+    authSecret: string;
+    disconnectGraceMs: number;
+    syncIntervalMs: number;
+  };
   cookie: {
     secure: boolean;
     sameSite: 'lax' | 'strict' | 'none';
@@ -36,6 +47,11 @@ if (
   throw new Error('FATAL: JWT_SECRET must be set and be at least 32 characters in production');
 }
 
+const mediaAuthSecret = process.env.MEDIA_AUTH_SECRET || 'streamline_dev_media_secret';
+if (process.env.NODE_ENV === 'production' && !process.env.MEDIA_AUTH_SECRET) {
+  throw new Error('FATAL: MEDIA_AUTH_SECRET must be set in production');
+}
+
 export const config: AppConfig = {
   port: Number(process.env.API_PORT || process.env.PORT || 4000),
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:3000',
@@ -47,6 +63,17 @@ export const config: AppConfig = {
   },
   refreshToken: {
     expiresDays: Number(process.env.REFRESH_TOKEN_EXPIRES_DAYS || 30)
+  },
+  redisUrl: process.env.REDIS_URL || 'redis://localhost:6379',
+  media: {
+    apiUrl: process.env.MEDIAMTX_API_URL || 'http://localhost:9997',
+    hlsOriginUrl: process.env.HLS_ORIGIN_URL || 'http://localhost:8080',
+    hlsUrl: process.env.MEDIAMTX_HLS_URL || 'http://localhost:8888',
+    webrtcUrl: process.env.MEDIAMTX_WEBRTC_URL || 'http://localhost:8889',
+    rtmpUrl: process.env.MEDIAMTX_RTMP_URL || 'rtmp://localhost:1935',
+    authSecret: mediaAuthSecret,
+    disconnectGraceMs: Number(process.env.STREAM_DISCONNECT_GRACE_MS || 15000),
+    syncIntervalMs: Number(process.env.MEDIA_SYNC_INTERVAL_MS || 2000)
   },
   cookie: {
     secure: process.env.COOKIE_SECURE === 'true' || process.env.NODE_ENV === 'production',

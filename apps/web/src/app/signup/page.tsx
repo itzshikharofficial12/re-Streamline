@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { api, ApiError } from '../../lib/api';
 import { Logo } from '../../components/Logo';
 import { AuthBrandingPanel } from '../../components/AuthBrandingPanel';
+import '../../styles/auth.css';
 
 /**
  * Derive a valid username matching API usernameSchema:

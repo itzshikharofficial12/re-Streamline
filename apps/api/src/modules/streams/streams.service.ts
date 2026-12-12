@@ -1,0 +1,292 @@
+import crypto from 'node:crypto';
+import { prisma, Prisma } from '@streamline/database';
+import { signPublishToken } from '@streamline/auth';
+import { config } from '../../config/env.js';
+import { mediaMtx } from '../media/mediamtx.client.js';
+import { getLadderStates, type LadderState } from '../media/ladder.state.js';
+import type {
+  CreateStreamInput,
+  ListStreamsQuery,
+  UpdateStreamInput
+} from '@streamline/validation';
+import type {
+  GoLiveResponse,
+  StreamDTO,
+  StreamKeyInfo,
+  StreamKeyIssued,
+  StreamListResponse
+} from '@streamline/types';
+
+export class StreamError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string
+  ) {
+    super(message);
+    this.name = 'StreamError';
+  }
+}
+
+const streamInclude = {
+  category: { select: { id: true, slug: true, name: true } },
+  user: { select: { id: true, username: true } }
+} satisfies Prisma.StreamInclude;
+
+type StreamRow = Prisma.StreamGetPayload<{ include: typeof streamInclude }>;
+
+function playback(s: StreamRow, ladder: LadderState | undefined) {
+  if (s.status !== 'LIVE') return { playbackUrl: null, qualities: [] as string[] };
+  const user = s.user.username;
+  if (ladder) {
+    return {
+      playbackUrl: `${config.media.hlsOriginUrl}/hls/${user}/master.m3u8`,
+      qualities: ladder.renditions.map((r) => r.name)
+    };
+  }
+  return { playbackUrl: `${config.media.hlsUrl}/live/${user}/index.m3u8`, qualities: ['source'] };
+}
+
+function toDTO(s: StreamRow, ladder?: LadderState): StreamDTO {
+  return {
+    id: s.id,
+    title: s.title,
+    description: s.description,
+    tags: s.tags,
+    visibility: s.visibility,
+    status: s.status,
+    category: s.category,
+    creator: s.user,
+    ...playback(s, ladder),
+    startedAt: s.startedAt?.toISOString() ?? null,
+    endedAt: s.endedAt?.toISOString() ?? null,
+    createdAt: s.createdAt.toISOString(),
+    updatedAt: s.updatedAt.toISOString()
+  };
+}
+
+/** Converts rows to DTOs, resolving ladder state for live streams in one Redis round trip. */
+async function toDTOs(rows: StreamRow[]): Promise<StreamDTO[]> {
+  const live = rows.filter((r) => r.status === 'LIVE').map((r) => r.user.username);
+  const ladders = await getLadderStates(live);
+  return rows.map((r) => toDTO(r, ladders.get(r.user.username)));
+}
+
+const toOneDTO = async (row: StreamRow): Promise<StreamDTO> => (await toDTOs([row]))[0];
+
+export const hashStreamKey = (key: string): string =>
+  crypto.createHash('sha256').update(key).digest('hex');
+
+export class StreamsService {
+  private async assertCategory(categoryId: string | null | undefined): Promise<void> {
+    if (!categoryId) return;
+    const found = await prisma.category.findUnique({ where: { id: categoryId } });
+    if (!found) throw new StreamError(400, 'INVALID_CATEGORY', 'Category does not exist');
+  }
+
+  async create(userId: string, input: CreateStreamInput): Promise<StreamDTO> {
+    await this.assertCategory(input.categoryId);
+    const stream = await prisma.stream.create({
+      data: {
+        userId,
+        title: input.title,
+        description: input.description,
+        categoryId: input.categoryId ?? null,
+        tags: input.tags ?? [],
+        visibility: input.visibility ?? 'PUBLIC'
+      },
+      include: streamInclude
+    });
+    return toOneDTO(stream);
+  }
+
+  /** Public discovery listing: PUBLIC streams only. */
+  async listPublic(query: ListStreamsQuery): Promise<StreamListResponse> {
+    const where: Prisma.StreamWhereInput = {
+      visibility: 'PUBLIC',
+      // Never list streams that were never broadcast unless explicitly asked by status
+      status: query.status ?? { in: ['LIVE', 'ENDED'] },
+      ...(query.category ? { category: { slug: query.category } } : {}),
+      ...(query.tag ? { tags: { has: query.tag } } : {}),
+      ...(query.q ? { title: { contains: query.q, mode: 'insensitive' } } : {})
+    };
+    const [rows, total] = await prisma.$transaction([
+      prisma.stream.findMany({
+        where,
+        include: streamInclude,
+        orderBy: [{ startedAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
+        skip: (query.page - 1) * query.limit,
+        take: query.limit
+      }),
+      prisma.stream.count({ where })
+    ]);
+    return { streams: await toDTOs(rows), page: query.page, limit: query.limit, total };
+  }
+
+  async listMine(userId: string): Promise<StreamDTO[]> {
+    const rows = await prisma.stream.findMany({
+      where: { userId },
+      include: streamInclude,
+      orderBy: { createdAt: 'desc' }
+    });
+    return toDTOs(rows);
+  }
+
+  /** Returns the stream if the viewer may see it, otherwise throws 404 (no existence leak). */
+  async getVisible(id: string, viewerId?: string): Promise<StreamDTO> {
+    const stream = await prisma.stream.findUnique({ where: { id }, include: streamInclude });
+    if (!stream || (stream.visibility === 'PRIVATE' && stream.userId !== viewerId)) {
+      throw new StreamError(404, 'STREAM_NOT_FOUND', 'Stream not found');
+    }
+    return toOneDTO(stream);
+  }
+
+  private async getOwned(id: string, userId: string) {
+    const stream = await prisma.stream.findUnique({ where: { id } });
+    if (!stream) throw new StreamError(404, 'STREAM_NOT_FOUND', 'Stream not found');
+    if (stream.userId !== userId) {
+      throw new StreamError(403, 'FORBIDDEN', 'You do not own this stream');
+    }
+    return stream;
+  }
+
+  async update(id: string, userId: string, input: UpdateStreamInput): Promise<StreamDTO> {
+    await this.getOwned(id, userId);
+    await this.assertCategory(input.categoryId);
+    const stream = await prisma.stream.update({
+      where: { id },
+      data: {
+        title: input.title,
+        description: input.description,
+        categoryId: input.categoryId,
+        tags: input.tags,
+        visibility: input.visibility
+      },
+      include: streamInclude
+    });
+    return toOneDTO(stream);
+  }
+
+  async remove(id: string, userId: string): Promise<void> {
+    const stream = await this.getOwned(id, userId);
+    if (stream.status === 'LIVE') {
+      throw new StreamError(409, 'STREAM_LIVE', 'End the broadcast before deleting this stream');
+    }
+    await prisma.stream.delete({ where: { id } });
+  }
+
+  // ---- broadcasting lifecycle -------------------------------------------
+
+  /**
+   * Arms a stream for broadcasting (OFFLINE/ENDED -> STARTING). The stream becomes LIVE
+   * once the media server actually receives video (see media.sync.ts). Returns what the
+   * publisher needs: a short-lived WHIP token (browser) and the RTMP URL (OBS).
+   * Calling it again while STARTING/LIVE simply re-issues a token (e.g. after a page reload).
+   */
+  async goLive(id: string, userId: string): Promise<GoLiveResponse> {
+    const stream = await this.getOwned(id, userId);
+
+    const other = await prisma.stream.findFirst({
+      where: { userId, id: { not: id }, status: { in: ['STARTING', 'LIVE'] } },
+      select: { id: true, title: true }
+    });
+    if (other) {
+      throw new StreamError(
+        409,
+        'ALREADY_LIVE',
+        `You are already broadcasting "${other.title}". End it before starting another.`
+      );
+    }
+
+    const updated =
+      stream.status === 'STARTING' || stream.status === 'LIVE'
+        ? stream
+        : await prisma.stream.update({
+            where: { id },
+            data: { status: 'STARTING', startedAt: null, endedAt: null, disconnectedAt: null }
+          });
+
+    const user = await prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { username: true }
+    });
+    const path = `live/${user.username}`;
+    const token = await signPublishToken(
+      { userId, streamId: updated.id },
+      { secret: config.jwt.secret, issuer: config.jwt.issuer }
+    );
+    const dto = await this.getVisible(updated.id, userId);
+    return {
+      stream: dto,
+      publish: {
+        path,
+        token,
+        whipUrl: `${config.media.webrtcUrl}/${path}/whip`,
+        rtmpUrl: `${config.media.rtmpUrl}/${path}`
+      }
+    };
+  }
+
+  /** Ends a broadcast and disconnects the publisher. */
+  async end(id: string, userId: string): Promise<StreamDTO> {
+    const stream = await this.getOwned(id, userId);
+    if (stream.status !== 'STARTING' && stream.status !== 'LIVE') {
+      throw new StreamError(409, 'NOT_LIVE', 'This stream is not broadcasting');
+    }
+    const wasLive = stream.status === 'LIVE';
+    // Update first so the publish-auth callback rejects any immediate reconnect attempt.
+    const updated = await prisma.stream.update({
+      where: { id },
+      data: {
+        status: wasLive ? 'ENDED' : 'OFFLINE',
+        endedAt: wasLive ? new Date() : null,
+        disconnectedAt: null
+      },
+      include: streamInclude
+    });
+    const user = updated.user.username;
+    await mediaMtx.kickPublisher(`live/${user}`);
+    return toOneDTO(updated);
+  }
+
+  // ---- stream keys -------------------------------------------------------
+
+  async getKeyInfo(userId: string): Promise<StreamKeyInfo> {
+    const key = await prisma.streamKey.findUnique({ where: { userId } });
+    return {
+      exists: !!key,
+      prefix: key?.keyPrefix ?? null,
+      createdAt: key?.createdAt.toISOString() ?? null,
+      rotatedAt: key?.rotatedAt?.toISOString() ?? null
+    };
+  }
+
+  /** Creates the user's key, or replaces it (old key stops working immediately). */
+  async rotateKey(userId: string): Promise<StreamKeyIssued> {
+    const key = `sk_${crypto.randomBytes(24).toString('base64url')}`;
+    const data = { keyHash: hashStreamKey(key), keyPrefix: key.slice(0, 8) };
+    const existing = await prisma.streamKey.findUnique({ where: { userId } });
+    const saved = existing
+      ? await prisma.streamKey.update({
+          where: { userId },
+          data: { ...data, rotatedAt: new Date(), lastUsedAt: null }
+        })
+      : await prisma.streamKey.create({ data: { userId, ...data } });
+    return {
+      exists: true,
+      key,
+      prefix: saved.keyPrefix,
+      createdAt: saved.createdAt.toISOString(),
+      rotatedAt: saved.rotatedAt?.toISOString() ?? null
+    };
+  }
+
+  async listCategories() {
+    return prisma.category.findMany({
+      select: { id: true, slug: true, name: true },
+      orderBy: { name: 'asc' }
+    });
+  }
+}
+
+export const streamsService = new StreamsService();

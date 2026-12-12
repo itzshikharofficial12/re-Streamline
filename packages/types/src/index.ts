@@ -57,3 +57,70 @@ export interface WaitlistResponse {
   entry: WaitlistEntry;
   alreadyRegistered?: boolean;
 }
+
+/**
+ * Streams
+ */
+export type StreamStatus = 'OFFLINE' | 'STARTING' | 'LIVE' | 'ENDED';
+export type StreamVisibility = 'PUBLIC' | 'UNLISTED' | 'PRIVATE';
+
+export interface CategoryDTO {
+  id: string;
+  slug: string;
+  name: string;
+}
+
+export interface StreamDTO {
+  id: string;
+  title: string;
+  description: string | null;
+  tags: string[];
+  visibility: StreamVisibility;
+  status: StreamStatus;
+  category: CategoryDTO | null;
+  creator: { id: string; username: string };
+  /**
+   * HLS manifest URL; only set while the stream is LIVE. Points at the multi-quality
+   * ladder when it is ready, otherwise at the single-quality passthrough.
+   */
+  playbackUrl: string | null;
+  /** Available qualities while LIVE, e.g. ["720p","480p","360p"], or ["source"]. */
+  qualities: string[];
+  startedAt: string | null;
+  endedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StreamListResponse {
+  streams: StreamDTO[];
+  page: number;
+  limit: number;
+  total: number;
+}
+
+/** Public metadata about a creator's stream key (never the key itself). */
+export interface StreamKeyInfo {
+  exists: boolean;
+  prefix: string | null;
+  createdAt: string | null;
+  rotatedAt: string | null;
+}
+
+/** Returned once, when a key is created or rotated. */
+export interface StreamKeyIssued extends StreamKeyInfo {
+  key: string;
+}
+
+/** Everything a publisher needs after "Go live". */
+export interface GoLiveResponse {
+  stream: StreamDTO;
+  publish: {
+    path: string;
+    /** Short-lived token for browser (WHIP) publishing. */
+    token: string;
+    whipUrl: string;
+    /** RTMP server URL for OBS; use the stream key (`?pass=<key>`) as the password. */
+    rtmpUrl: string;
+  };
+}

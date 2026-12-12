@@ -5,6 +5,12 @@ import type { HealthResponse } from '@streamline/types';
 import { config } from './config/env.js';
 import { csrfProtection } from './middleware/csrf.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
+import { createMediaAuthRouter } from './modules/media/media.auth.js';
+import {
+  createCategoriesRouter,
+  createStreamKeyRouter,
+  createStreamsRouter
+} from './modules/streams/streams.routes.js';
 import { createWaitlistRouter } from './modules/waitlist/waitlist.routes.js';
 
 export function createApp(): express.Application {
@@ -34,7 +40,10 @@ export function createApp(): express.Application {
       endpoints: {
         health: '/health',
         auth: '/auth',
-        waitlist: '/waitlist'
+        waitlist: '/waitlist',
+        streams: '/streams',
+        streamKey: '/stream-key',
+        categories: '/categories'
       }
     });
   });
@@ -52,6 +61,10 @@ export function createApp(): express.Application {
 
   // Mount Routers
   app.use('/auth', createAuthRouter());
+  app.use('/internal/media', createMediaAuthRouter());
+  app.use('/streams', createStreamsRouter());
+  app.use('/stream-key', createStreamKeyRouter());
+  app.use('/categories', createCategoriesRouter());
   app.use('/waitlist', createWaitlistRouter());
   app.use('/api/waitlist', createWaitlistRouter());
 
