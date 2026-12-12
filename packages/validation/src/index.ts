@@ -60,3 +60,55 @@ export const waitlistSchema = z.object({
 });
 
 export type WaitlistInput = z.infer<typeof waitlistSchema>;
+
+/**
+ * Streams
+ */
+export const streamVisibilitySchema = z.enum(['PUBLIC', 'UNLISTED', 'PRIVATE']);
+export const streamStatusSchema = z.enum(['OFFLINE', 'STARTING', 'LIVE', 'ENDED']);
+
+export const streamTagSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(2, 'Tag must be at least 2 characters')
+  .max(30, 'Tag cannot exceed 30 characters')
+  .regex(/^[a-z0-9_-]+$/, 'Tags can only contain letters, numbers, hyphens and underscores');
+
+const streamTitleSchema = z
+  .string()
+  .trim()
+  .min(1, 'Title is required')
+  .max(100, 'Title cannot exceed 100 characters');
+
+export const createStreamSchema = z.object({
+  title: streamTitleSchema,
+  description: z.string().trim().max(2000, 'Description cannot exceed 2000 characters').optional(),
+  categoryId: z.string().uuid('Invalid category').nullable().optional(),
+  tags: z
+    .array(streamTagSchema)
+    .max(10, 'A stream can have at most 10 tags')
+    .optional()
+    .transform((tags) => (tags ? Array.from(new Set(tags)) : tags)),
+  visibility: streamVisibilitySchema.optional()
+});
+
+export type CreateStreamInput = z.infer<typeof createStreamSchema>;
+
+export const updateStreamSchema = createStreamSchema
+  .partial()
+  .extend({ description: z.string().trim().max(2000).nullable().optional() })
+  .refine((v) => Object.keys(v).length > 0, { message: 'At least one field must be provided' });
+
+export type UpdateStreamInput = z.infer<typeof updateStreamSchema>;
+
+export const listStreamsQuerySchema = z.object({
+  status: streamStatusSchema.optional(),
+  category: z.string().trim().toLowerCase().max(50).optional(),
+  tag: streamTagSchema.optional(),
+  q: z.string().trim().min(1).max(100).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20)
+});
+
+export type ListStreamsQuery = z.infer<typeof listStreamsQuerySchema>;

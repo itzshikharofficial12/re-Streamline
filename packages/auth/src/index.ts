@@ -113,3 +113,45 @@ export function generateRefreshToken(): string {
 export function hashRefreshToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
+
+export interface PublishTokenPayload extends JWTPayload {
+  sub: string;
+  streamId: string;
+  tokenPurpose: 'publish';
+}
+
+/**
+ * Sign a short-lived token that lets the browser Creator Studio publish one specific
+ * stream to the media server (WHIP) without ever holding the long-lived stream key.
+ */
+export async function signPublishToken(
+  claims: { userId: string; streamId: string },
+  options: SignTokenOptions
+): Promise<string> {
+  const secretKey = new TextEncoder().encode(options.secret);
+  return new SignJWT({ streamId: claims.streamId, tokenPurpose: 'publish' })
+    .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
+    .setSubject(claims.userId)
+    .setIssuedAt()
+    .setJti(crypto.randomUUID())
+    .setIssuer(options.issuer || 'streamline')
+    .setAudience(options.audience || 'streamline-media')
+    .setExpirationTime(options.expiresIn || '12h')
+    .sign(secretKey);
+}
+
+export async function verifyPublishToken(
+  token: string,
+  options: VerifyTokenOptions
+): Promise<PublishTokenPayload> {
+  const secretKey = new TextEncoder().encode(options.secret);
+  const { payload } = await jwtVerify(token, secretKey, {
+    algorithms: ['HS256'],
+    issuer: options.issuer || 'streamline',
+    audience: options.audience || 'streamline-media'
+  });
+  if (payload.tokenPurpose !== 'publish' || !payload.sub || typeof payload.streamId !== 'string') {
+    throw new Error('Invalid publish token');
+  }
+  return payload as PublishTokenPayload;
+}
