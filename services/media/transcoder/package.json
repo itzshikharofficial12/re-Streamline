@@ -1,0 +1,20 @@
+{
+  "name": "@streamline/transcoder",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Live ABR ladder worker: MediaMTX (RTSP) -> FFmpeg -> multi-quality HLS",
+  "scripts": {
+    "start": "node src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "node --test \"tests/**/*.test.ts\""
+  },
+  "dependencies": {
+    "ioredis": "^5.4.2"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.19",
+    "typescript": "^5.7.3"
+  }
+}
