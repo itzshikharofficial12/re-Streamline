@@ -1,0 +1,51 @@
+# Streamline Roadmap
+
+Status of the plan agreed on 2026-12-12 (see ADR-0002). Work focus: backend and streaming first; the current web UI is a placeholder and will be redesigned after the streaming and backend are working.
+
+## Done
+
+- Monorepo, CI, lint/format/typecheck tooling
+- Docker Compose: PostgreSQL 16, Redis 7
+- Auth: signup, login, rotating refresh sessions, rate limiting
+- Waitlist, landing page, auth pages, basic dashboard
+- `User.role` (USER/ADMIN), `reset-password` and `create-admin` CLIs
+
+## Phase 1 — Foundations and HLS proof of concept
+
+1. Prisma models: `Stream`, `StreamKey`, `Follow`, `Category`/tags (migration)
+2. Docker Compose: add MinIO and MediaMTX
+3. Standalone FFmpeg proof: local file to multi-quality HLS, played with hls.js
+4. Streams API: create/update/list/get, ownership checks, stream-key issue/rotate
+
+## Phase 2 — Live ingest (critical path)
+
+Status: complete. Browser (WHIP) and RTMP publishing verified end to end; FFmpeg ladder (720p/480p/360p) live with passthrough fallback. See ADR-0003 and ADR-0004. OBS has been exercised with an FFmpeg RTMP feed, not with the OBS application itself.
+
+1. MediaMTX config: WHIP and RTMP ingest, key auth callback to the API
+2. Stream lifecycle events (publish/unpublish/reconnect) from MediaMTX to the API
+3. HLS from MediaMTX (single quality), served via Nginx origin
+4. Viewer watch page with hls.js
+5. Browser Creator Studio publishing via WHIP
+6. FFmpeg worker for the multi-quality ladder
+
+## Phase 3 — Viewer experience and creator dashboard APIs
+
+Discovery, search, tags, categories, Redis viewer counts, creator stats, reconnect handling.
+
+## Phase 4 — Chat and moderation
+
+Socket.io + Redis adapter, persisted chat, per-channel moderators, timeouts/bans, chat rate limiting.
+
+## Phase 5 — Recording, VOD, analytics
+
+Segment archive to MinIO, VOD manifest, analytics rollups, in-app notifications.
+
+## Phase 6 — Hardening and delivery
+
+Load test (about 20-50 streams, a few thousand viewers), deployment, API docs (OpenAPI), ADRs, UI polish.
+
+UI: the approved v2 design (app shell, light/dark) is implemented for all built features; unbuilt features show "coming soon" pages.
+
+## Deferred
+
+OAuth login, email/push notifications, dedicated analytics store.

@@ -61,7 +61,18 @@ pnpm install
 
 ## Local Infrastructure (Docker Compose)
 
-The local infrastructure services (PostgreSQL 16 and Redis 7) are managed via Docker Compose.
+The local infrastructure is managed via Docker Compose:
+
+| Service    | Container               | Host port(s)                                       |
+| ---------- | ----------------------- | -------------------------------------------------- |
+| PostgreSQL | `streamline-postgres`   | 5434                                               |
+| Redis      | `streamline-redis`      | 6379                                               |
+| MinIO      | `streamline-minio`      | 9000 (S3 API), 9001 (console)                      |
+| MediaMTX   | `streamline-mediamtx`   | 1935 (RTMP), 8888 (HLS), 8889 + 8189 (WebRTC/WHIP) |
+| Transcoder | `streamline-transcoder` | none (builds `services/media/transcoder`)          |
+| HLS origin | `streamline-hls-origin` | 8080                                               |
+
+After changing transcoder code run `docker compose up -d --build transcoder`.
 
 ### Start Infrastructure
 

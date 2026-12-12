@@ -14,6 +14,178 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — Fix app shell top bar gap and link underline on hover
+
+- **Type:** Bug fix / Frontend
+- **Status:** Validated
+- **Changes made in this task:** `apps/web/src/styles/app.css`: the frame spacing moved from the shell's `margin` to `.sl-app` `padding` (the margin collapsed through `.sl-app`, exposing the dark page background as a black bar at the top); added `.sl-app a, .sl-app a:hover { text-decoration: none }` to override the global `a:hover` underline in `globals.css` (sidebar items, chips, cards).
+- **Validation:** headless Chrome: `.sl-app` starts at y=0 with no gap below; no nav item, chip or link underlines on hover; screenshot checked. `pnpm format:check` and web lint passed.
+
+### 2026-12-13 — Phase 2 complete: multi-quality FFmpeg ladder, and the approved v2 UI
+
+- **Type:** Feature / Infrastructure / API / Frontend
+- **Status:** Validated (automated tests and a full headless-Chrome run with a fake camera). Not yet tried with a real camera, Safari/Firefox, or real OBS.
+- **Reason:** Deliver adaptive streaming (PRD 6.4) and implement the UI design approved in the v2 artifact.
+- **Changes made in this task:**
+  - **Transcoder (new package `@streamline/transcoder`, `services/media/transcoder/`):** `src/worker.ts` (one FFmpeg ladder per live path, cap, exponential backoff, cleanup, Redis state), `src/ladder.ts` (rendition choice without upscaling, FFmpeg arguments with aligned keyframes), `src/probe.ts`, `src/index.ts`, `src/config.ts`, `Dockerfile` (node:24-alpine + ffmpeg), 13 unit tests.
+  - **Infrastructure:** `docker-compose.yml` adds `transcoder` and `hls-origin` (Nginx, port 8080) sharing volume `streamline_hls_data`; `infrastructure/nginx/hls-origin.conf`; MediaMTX gains internal RTSP (8554, not published) and `webrtcTrackGatherTimeout: 10s`; `.env.example` gains `HLS_ORIGIN_URL`, `HLS_ORIGIN_PORT`, `LADDER_MAX_JOBS`.
+  - **API:** `ioredis` dependency; `src/lib/redis.ts` (optional, fail-fast connection); `src/modules/media/ladder.state.ts`; stream DTO gains `qualities` and `playbackUrl` switches between the ladder and the passthrough; Redis connected at startup.
+  - **Web — design system and shell:** `src/styles/app.css` (scoped `.sl-app` tokens, light/dark), `src/styles/auth.css`, `components/app/` (`AppShell` with sidebar/top bar/search/theme toggle, `Icon`, `ui.tsx`, `streams.tsx`), `lib/session.tsx` (session context). Pages moved into the `(app)` route group: `/discover` (new; `/live` redirects here), `/browse` (categories, tags, search), `/watch/[id]` (hls.js quality menu, live-delay readout, chat placeholder), `/dashboard` (Overview with real data only), `/studio` (picker) and `/studio/[id]` (camera, Go live, real WebRTC stats), `/settings`; "coming soon" pages for Following, Analytics, Recordings, Moderation, Notifications. Login/signup restyled (CSS only; logic unchanged) and `AuthBrandingPanel` copy updated. Landing page `/` unchanged except its "Live now" link. `lib/whip.ts` gains `stats()`. Removed `AppNav`, `StreamStatusBadge`, `useRequireUser`, and the placeholder CSS block in `globals.css`.
+  - **Docs:** `docs/decisions/0004-abr-ladder-transcoder.md`, `docs/api/STREAMS.md`, `docs/development/DEVELOPMENT.md` (service/port table), `docs/development/ROADMAP.md`.
+  - **Repo config:** `.eslintrc.cjs` and `.prettierignore` ignore `**/poc/out/**` (MPEG-TS segments have a `.ts` extension); formatting-only trailing newline in `waitlist.routes.ts`.
+- **Bugs found and fixed during validation:** worker restart race (backoff recorded after an `await`); stale files when FFmpeg exited before the path went offline; startup cleanup failing on the volume mount point; browser streams published audio-only (MediaMTX track gather timeout, see ADR-0004); several CSS specificity issues (button/link text colours, mobile menu button visible on desktop).
+- **Architectural decisions:** `docs/decisions/0004-abr-ladder-transcoder.md`.
+- **Validation:**
+  - `pnpm test`: passed (api 53, transcoder 13, web 18, auth 13). `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm format:check`: passed. Dev server unaffected by the build.
+  - Live, RTMP test feed: ladder started for a 720p source; master playlist listed 720p/480p/360p with 2 s segments; Redis state published; transcoder CPU about 72% of one core; stopping the transcoder switched `playbackUrl` to the passthrough and restarting it switched back; files removed after the stream ended.
+  - Headless Chrome with a fake camera through the new UI: login, create stream, enable camera, Go live, stream `LIVE` with real stats (720p, about 20 fps); Discover featured it with "720p / 480p / 360p"; watch page played 720p on Auto, the quality menu listed all three rungs, choosing 360p changed the decoded height to 360; End worked; no page errors. Screens checked visually in light and dark and at mobile width.
+- **Known limitations:**
+  - Ladder viewers are about 5-7 s behind; the first seconds after going live use the passthrough.
+  - Pages for unbuilt features are placeholders by design; no fake data is shown.
+  - Thumbnails are generated gradients (no real thumbnails yet).
+  - Admin pages from the artifact are not built (no admin API yet).
+  - Pre-existing: login/signup forms still use `action="javascript:void(0);"` (console warning).
+
+### 2026-12-13 — Phase 2 (part 2): web UI for streaming and browser (WHIP) publishing
+
+- **Type:** Feature / Frontend / Infrastructure
+- **Status:** Validated (automated browser run with a fake camera; not yet tried with a real camera by a person)
+- **Reason:** Let the owner test the whole streaming flow from the browser instead of curl, and deliver Phase 2 step 5 (browser publishing).
+- **Changes made in this task:**
+  - **`apps/web/src/lib/whip.ts`:** WHIP publisher (RTCPeerConnection, send-only, non-trickle ICE, `Authorization: Bearer <publish token>`, DELETE on stop). Prefers H.264 because HLS cannot package VP8; caps video at 2.5 Mbps.
+  - **`apps/web/src/app/studio/[id]/page.tsx`:** Creator Studio: camera/mic preview and toggles, Go live / End, reconnect, live status polling, stream settings form, stream key generation (shown once), OBS settings panel.
+  - **`apps/web/src/app/dashboard/page.tsx`:** replaced the profile-only page with "My streams": create form (title, category, visibility), list with status, Open Studio / Watch / Delete.
+  - **`apps/web/src/app/live/page.tsx`:** public "Live now" and recent broadcasts (refreshes every 10 s).
+  - **`apps/web/src/app/watch/[id]/page.tsx`:** status badge, tags, app navigation.
+  - **Shared:** `components/AppNav.tsx`, `components/StreamStatusBadge.tsx`, `hooks/useRequireUser.ts`; `lib/api.ts` gained streams/streamKey methods plus `patch`/`delete`; "Live now" link in the landing `Header.tsx`; placeholder styles appended to `globals.css`.
+  - **MediaMTX:** TCP ICE fallback on 8189 (`webrtcLocalTCPAddress`, port mapped in `docker-compose.yml`).
+  - **Tests:** `apps/web/tests/streams.test.ts` (4 tests against the live API, public endpoints only).
+- **Architectural decisions:** none new (uses ADR-0003's publish token for WHIP).
+- **Validation:**
+  - `pnpm test`: passed (web 18, api 52, auth 13). `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm format:check`: passed. Build ran while `pnpm dev` was running with no dev-server errors.
+  - End-to-end with real Chrome (puppeteer-core, `--use-fake-device-for-media-stream`): UI login, create stream on the dashboard, enable camera, Go live, WHIP `connected`, stream `LIVE`, listed on `/live`, watch page playing 1280x720 video (`currentTime` about 20 s, not paused), End made the stream `ENDED` and the watch page showed "This broadcast has ended." Test accounts deleted afterwards.
+- **Known limitations:**
+  - UI is functional placeholder styling; redesign deferred.
+  - Not tested with a real camera, other browsers (Safari/Firefox), or across a real network (only localhost).
+  - Pre-existing: login/signup forms use `action="javascript:void(0);"`, which triggers a React warning in the console (not changed here).
+  - Closing the Studio tab while live ends the broadcast after the 15 s grace period (by design).
+
+### 2026-12-13 — Fix intermittent "Cannot find module './NNN.js'" in the web dev server
+
+- **Type:** Bug fix / Tooling
+- **Status:** Validated
+- **Reason:** The dev server at `localhost:3000` intermittently failed with `Error: Cannot find module './686.js'` (from `.next/server/webpack-runtime.js`) until restarted.
+- **Root cause:** `next dev` and `next build` both wrote to `apps/web/.next`. Running `pnpm build` (which includes `next build`) while `pnpm dev` was running replaced the dev server's compiled chunks with production ones; `.next/BUILD_ID` was timestamped at the last build. This happened during earlier validation runs in this session.
+- **Changes made in this task:**
+  - **`apps/web/next.config.mjs`:** `distDir` is `.next-dev` for `next dev` and `.next` for builds.
+  - **`.gitignore`, `.prettierignore`, `.eslintrc.cjs`:** ignore `.next-dev`.
+  - **`apps/web/tsconfig.json`:** Next.js added `.next-dev/types/**/*.ts` to `include` automatically (then formatted).
+  - Removed the stale mixed `apps/web/.next` folder and restarted the dev servers.
+- **Validation:** Reproduced the trigger: ran `pnpm build` while `pnpm dev` was running. `/`, `/login`, `/signup`, `/dashboard`, `/watch/:id` all still returned 200 and the dev log had 0 "Cannot find module" errors. Web typecheck, lint, and `pnpm format:check` passed.
+- **Known limitations:** None known. Old `.next` folders on other machines may need deleting once.
+
+### 2026-12-12 — Phase 2 (part 1): authorised publishing, live lifecycle, playback
+
+- **Type:** Feature / Infrastructure / API / Frontend
+- **Status:** Validated for the RTMP/OBS-style path; browser (WHIP) publishing not built yet
+- **Reason:** Phase 2 of `docs/development/ROADMAP.md`: make "creator goes live, viewer watches" work end to end.
+- **Changes made in this task:**
+  - **Database:** migration `20261212180000_add_stream_starting_state` (`STARTING` status, `streams.disconnected_at`).
+  - **Media auth:** `apps/api/src/modules/media/media.auth.ts` implements MediaMTX's HTTP auth callback (`POST /internal/media/auth`, shared secret). Publish allowed only for the creator's own `live/<username>` path, with the stream key (RTMP) or a signed publish token (WHIP), and only while the stream is `STARTING`/`LIVE`. `packages/auth` gained `signPublishToken`/`verifyPublishToken`.
+  - **Lifecycle:** `media.sync.ts` polls MediaMTX every 2 s: `STARTING→LIVE` when video arrives, 15 s reconnect grace, auto-end, `STARTING` timeout. `mediamtx.client.ts` talks to the MediaMTX control API (list paths, kick publisher). Started from `apps/api/src/index.ts`.
+  - **Endpoints:** `POST /streams/:id/go-live`, `POST /streams/:id/end`; stream DTO now has `playbackUrl` (HLS) while `LIVE`.
+  - **MediaMTX config:** `authMethod: http` for publishing; viewing stays public; secret injected via `MTX_AUTHHTTPADDRESS` in `docker-compose.yml`. New env: `MEDIA_AUTH_SECRET`, `STREAM_DISCONNECT_GRACE_MS`.
+  - **Web:** `/watch/[id]` page (hls.js, polls status, low-latency mode); `api.streams.get`. Functional, unstyled; the UI redesign is deferred.
+  - **Tooling/docs:** `scripts/media/test-publish.sh`, `docs/api/STREAMS.md` updated, `docs/decisions/0003-media-auth-and-stream-lifecycle.md`, roadmap status.
+  - Formatting-only: added a missing trailing newline to `waitlist.routes.ts`.
+- **Architectural decisions:** `docs/decisions/0003-media-auth-and-stream-lifecycle.md` (and ADR-0002).
+- **Validation:**
+  - `pnpm test`: passed (api 52 incl. 16 new in `media.test.ts`, auth 13, web 14). `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm format:check`: passed.
+  - Live end-to-end against real MediaMTX + API with an FFmpeg RTMP feed: publish rejected before go-live and with a wrong key; with the right key the stream became `LIVE` and appeared in discovery; HLS manifest served by MediaMTX; `end` kicked the publisher and a reconnect was rejected; drop+reconnect inside the grace period stayed `LIVE`; a drop past the grace period ended the stream.
+  - Watch page in headless Chrome showed the title, LIVE state and a `<video>` with a hls.js `blob:` source. **Actual picture/sound playback was not visually confirmed.**
+- **Known limitations:**
+  - Browser (WHIP) publishing and the Studio UI are not built; the WHIP path/token are issued but untested against a real browser.
+  - Single quality only (MediaMTX HLS); FFmpeg ladder not wired in.
+  - `PRIVATE` visibility does not protect the video URL.
+  - Sync runs inside the API process (see ADR-0003 risks).
+
+### 2026-12-12 — Phase 1: stream data model, media infrastructure, HLS proof of concept, Streams API
+
+- **Type:** Feature / Database / Infrastructure / API
+- **Status:** Validated (automated tests and manual checks; browser playback of the HLS proof still needs a human check)
+- **Reason:** Start Phase 1 of `docs/development/ROADMAP.md` (backend and streaming first).
+- **Changes made in this task:**
+  - **Database:** `packages/database/prisma/schema.prisma` and migration `20261212170000_add_streams_follows_categories`: models `Stream`, `StreamKey` (one hashed key per user), `Follow`, `Category`; enums `stream_status`, `stream_visibility`; 8 seeded categories.
+  - **Infrastructure:** `docker-compose.yml` now also runs MinIO (S3 API 9000, console 9001, bucket `streamline-media` created on start) and MediaMTX (RTMP 1935, HLS 8888, WebRTC/WHIP 8889 + UDP 8189, control API 127.0.0.1:9997). `infrastructure/mediamtx/mediamtx.yml` added. `.env.example` gained MinIO port variables.
+  - **HLS proof of concept:** `services/media/transcoder/poc/` (`generate-hls.sh`, `player.html`, `README.md`): FFmpeg produces a 720p/480p/360p ladder with 2s segments, played with hls.js.
+  - **API:** new `apps/api/src/modules/streams/` (service, controller, routes): `GET /categories`, `GET/POST /streams`, `GET /streams/me`, `GET/PATCH/DELETE /streams/:id`, `GET /stream-key`, `POST /stream-key/rotate`. Added `optionalAuth` middleware. Zod schemas in `packages/validation`, DTO types in `packages/types`. Documented in `docs/api/STREAMS.md`.
+  - **Tests:** `apps/api/tests/streams.test.ts` (18 integration tests: auth, validation, ownership, private visibility, live-delete guard, key issue/rotate/hash-only storage).
+- **Architectural decisions:** `docs/decisions/0002-stack-and-delivery-decisions.md`. New deviations discovered during this task (not yet in an ADR): (1) MinIO no longer publishes official Docker images, so the community `chainguard/minio` image is used for local dev; (2) FFmpeg runs through Docker because Homebrew on this machine is owned by another user and could not install it.
+- **Validation:**
+  - `pnpm test`: passed (web 14, auth 13, api 36 including 18 new).
+  - `pnpm typecheck`, `pnpm lint`, `pnpm build`: passed. `pnpm format:check` passed after formatting two files.
+  - `docker compose up -d`: postgres, redis, minio all healthy; MediaMTX running, control API answers on 127.0.0.1:9997.
+  - HLS proof: `ffprobe` confirmed three H.264 renditions (1280x720, 854x480, 640x360), 30s each; headless Chrome loaded the master playlist and listed all 3 levels. Actual video playback was **not** verified automatically (headless Chrome did not advance playback).
+- **Known limitations:**
+  - MediaMTX publishing/reading is unauthenticated (local dev only). Stream-key validation arrives in Phase 2.
+  - `Stream.status` cannot be changed through the API yet (Phase 2 media events).
+  - MinIO image is community-built and unpinned (`latest`).
+  - Follow API endpoints, viewer counts, and the web UI for streams are not built yet.
+
+### 2026-12-12 — Record stack decisions (ADR-0002) and roadmap
+
+- **Type:** Documentation / Architecture decision
+- **Status:** Documented (no code changed)
+- **Reason:** The PRD/stack document and the repository disagreed on several points (backend shape, auth, primary ingest, live delivery). Decisions were agreed with the project owner and need to be on record before streaming work starts.
+- **Changes made in this task:**
+  - **`docs/decisions/0002-stack-and-delivery-decisions.md`:** New ADR (see file for the 11 decisions).
+  - **`docs/development/ROADMAP.md`:** New roadmap with phase breakdown and deferred items.
+- **Architectural decisions:** `docs/decisions/0002-stack-and-delivery-decisions.md`
+- **Validation:** Not applicable (documentation only).
+- **Notes:** A throwaway HTML UI mockup was produced outside the repo (`/tmp/streamline-ui-v2.html`) and is not part of the codebase. The owner decided the current web UI stays as-is for now and will be redesigned after backend and streaming work.
+
+### 2026-12-12 — Add user roles and create-admin CLI
+
+- **Type:** Database / Auth tooling
+- **Status:** Validated (manual)
+- **Reason:** Investigation showed no admin account existed and the schema had no role concept. Needed an admin login for local development.
+- **Changes made in this task:**
+  - **`packages/database/prisma/schema.prisma`:** Added `UserRole` enum (`USER`, `ADMIN`; DB type `user_role`) and `User.role` (default `USER`).
+  - **`packages/database/prisma/migrations/20261212160000_add_user_role/migration.sql`:** Non-destructive migration (create enum, add column with default). Applied with `prisma migrate deploy`; `prisma migrate diff` reported no drift.
+  - **`apps/api/src/cli/create-admin.ts`:** New CLI that creates an ADMIN user, or promotes an existing user by email. Validates input with shared schemas, hashes with Argon2id, reads the password from a hidden prompt or `NEW_PASSWORD`.
+  - **`apps/api/src/cli/prompt.ts`:** Extracted shared hidden-prompt helper, now used by `reset-password.ts`.
+  - **`apps/api/package.json`:** Added `create-admin` script.
+- **Usage:** `pnpm --filter @streamline/api create-admin <email> <username>`
+- **Validation:** `@streamline/api` typecheck and lint passed. Manual: created `admin@streamline.local`, confirmed `role = ADMIN` in Postgres and a successful `POST /auth/login`. No automated tests added. No ADR written (small additive schema change).
+- **Known limitations:** The role is not yet included in the JWT/API responses, and no admin-only routes or UI exist, so ADMIN currently has no extra privileges. RBAC enforcement is a future task.
+
+### 2026-12-12 — Add operator password-reset CLI
+
+- **Type:** Feature / Auth tooling
+- **Status:** Validated (manual)
+- **Reason:** No password-reset flow or email service exists; a locked-out local user could not recover access.
+- **Changes made in this task:**
+  - **`apps/api/src/cli/reset-password.ts`:** New CLI. Looks up a user by email or username, reads the new password from a hidden prompt (or `NEW_PASSWORD` env var; never from argv), validates with `passwordSchema`, hashes with `hashPassword` (Argon2id), updates `users.password_hash`, and revokes all active refresh sessions in one transaction.
+  - **`apps/api/package.json`:** Added `reset-password` script.
+- **Usage:** `pnpm --filter @streamline/api reset-password <email-or-username>`
+- **Validation:** `typecheck` and `lint` for `@streamline/api` passed. Manual: reset the `shikhar` user with `NEW_PASSWORD`, then `POST /auth/login` returned success with the new password and 401 with a wrong one. No automated tests added.
+- **Known limitations:** Requires shell and DB access (operator tool, not a user-facing forgot-password flow). The app has no admin role yet. This does not change that. The `shikhar` password was reset to a random value during validation.
+
+### 2026-12-12 — Local environment bootstrap (install, Docker infra, migrations, dev servers)
+
+- **Type:** Infrastructure / Fix
+- **Status:** Validated (local only)
+- **Changes made in this task:**
+  - Created local `.env` from `.env.example` (gitignored); set `API_PORT=4001` and `NEXT_PUBLIC_API_URL=http://localhost:4001` because port 4000 was occupied by an unrelated local process.
+  - Ran `pnpm install`, `docker compose up -d` (PostgreSQL 16 on 5434, Redis 7 on 6379, both healthy), `prisma generate`, `prisma migrate deploy` (2 migrations applied).
+  - **`packages/database/package.json`, `pnpm-lock.yaml`:** Added missing `@types/node` devDependency; `@streamline/database` build previously failed with TS2580 (`process` not found).
+  - Started `pnpm dev` (web on 3000, API on 4001).
+- **Validation:**
+  - `pnpm build`: failed before the fix, passed (6/6 tasks) after.
+  - `GET http://localhost:4001/health` returned `status: ok`; `http://localhost:3000` returned 200; `POST /waitlist` returned success (test row deleted afterwards).
+  - Tests, lint, typecheck: not run in this task.
+- **Known limitations:** Port 4001 is a local-only override; the default remains 4000. MediaMTX/MinIO are not in `docker-compose.yml` yet.
+
 ### 2026-10-22 — Implement Streamline waitlist end-to-end (Database, API, and Homepage integration)
 
 - **Type:** Feature / Database / API / Frontend
@@ -31,11 +203,11 @@ This file records every meaningful technical and architectural change made to St
   - **`apps/api/src/app.ts`:** Mounted public endpoints at `/waitlist` and `/api/waitlist`.
   - **`apps/web/src/lib/api.ts`:** Added `api.waitlist.join({ email, source })` client method communicating with the backend API with CORS and CSRF credentials.
   - **`apps/web/src/components/Hero.tsx`:** Integrated live API submission and all 5 required user-facing states:
-    - *State A (Success):* Renders "You're on the list!" with "We'll let you know when Streamline is ready." upon confirmed database persistence.
-    - *State B (Duplicate):* Renders "You're already on the list." based on API HTTP 409 conflict response.
-    - *State C (Server/Network Error):* Renders "Something went wrong. Please try again." keeping the input populated and button re-enabled for retry.
-    - *State D (Invalid email):* Inline client-side validation message without submitting.
-    - *State E (Loading):* Button transitions to "Joining...", preventing duplicate clicks.
+    - _State A (Success):_ Renders "You're on the list!" with "We'll let you know when Streamline is ready." upon confirmed database persistence.
+    - _State B (Duplicate):_ Renders "You're already on the list." based on API HTTP 409 conflict response.
+    - _State C (Server/Network Error):_ Renders "Something went wrong. Please try again." keeping the input populated and button re-enabled for retry.
+    - _State D (Invalid email):_ Inline client-side validation message without submitting.
+    - _State E (Loading):_ Button transitions to "Joining...", preventing duplicate clicks.
   - **`apps/web/src/app/globals.css`:** Added styling for waitlist status cards, icons, typography, and retry controls matching the `#050505` space aesthetic.
   - **Testing Suites:**
     - `apps/api/tests/waitlist.test.ts`: Created 6 integration tests verifying 201 creation, 409 duplicate rejection, case/whitespace normalization, 400 validation rejection, empty payload rejection, and `/api/waitlist` routing.
