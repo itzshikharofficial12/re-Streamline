@@ -26,7 +26,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
       { href: '/studio', label: 'Studio', icon: 'cam' },
       { href: '/analytics', label: 'Analytics', icon: 'chart', soon: true },
       { href: '/recordings', label: 'Recordings', icon: 'film', soon: true },
-      { href: '/moderation', label: 'Moderation', icon: 'shield', soon: true }
+      { href: '/moderation', label: 'Moderation', icon: 'shield' }
     ]
   },
   {

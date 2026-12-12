@@ -953,14 +953,6 @@
   align-items: center;
   font-weight: 600;
 }
-.sl-chat-body {
-  flex: 1;
-  display: grid;
-  place-items: center;
-  text-align: center;
-  padding: 20px;
-  color: var(--text-muted);
-}
 .sl-chat-input {
   padding: 12px;
   border-top: 1px solid var(--border);
@@ -1191,4 +1183,196 @@
 /* The shared Logo hard-codes a white wordmark for the dark landing page. */
 .sl-app .streamline-wordmark {
   color: var(--text) !important;
+}
+
+/* ---------- chat ---------- */
+.sl-chat-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--amber);
+}
+.sl-chat-dot.connected {
+  background: var(--green);
+}
+.sl-chat-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.sl-chat-empty {
+  margin: auto;
+  text-align: center;
+  color: var(--text-muted);
+}
+.sl-chat-empty p {
+  margin-top: 10px;
+}
+.sl-chat-msg {
+  position: relative;
+  padding: 4px 28px 4px 6px;
+  border-radius: 8px;
+  word-wrap: break-word;
+}
+.sl-chat-msg:hover {
+  background: var(--soft);
+}
+.sl-chat-time {
+  color: var(--text-subtle);
+  font-size: 11px;
+  margin-right: 6px;
+}
+.sl-chat-role {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 5px;
+  margin-right: 5px;
+  vertical-align: 1px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.sl-chat-role.role-owner {
+  background: var(--live-soft);
+  color: var(--danger-text);
+}
+.sl-chat-role.role-admin {
+  background: color-mix(in srgb, var(--amber) 18%, transparent);
+  color: #b26b00;
+}
+.sl-chat-msg b {
+  font-weight: 600;
+  margin-right: 6px;
+}
+.sl-chat-text {
+  color: var(--text);
+}
+.sl-chat-actions {
+  position: absolute;
+  right: 4px;
+  top: 2px;
+  opacity: 0;
+}
+.sl-chat-msg:hover .sl-chat-actions,
+.sl-chat-actions:focus-within {
+  opacity: 1;
+}
+.sl-chat-actions > button {
+  border: 0;
+  background: var(--card);
+  border-radius: 6px;
+  width: 22px;
+  height: 22px;
+  color: var(--text-muted);
+  box-shadow: var(--shadow);
+}
+.sl-chat-menu {
+  position: absolute;
+  right: 0;
+  top: 26px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 30px rgba(20, 20, 40, 0.15);
+}
+.sl-chat-menu button {
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: 7px;
+  font-size: 13px;
+  color: var(--text);
+}
+.sl-chat-menu button:hover {
+  background: var(--soft);
+}
+.sl-chat-menu button.danger {
+  color: var(--danger-text);
+}
+.sl-chat-jump {
+  position: absolute;
+  left: 50%;
+  bottom: 78px;
+  transform: translateX(-50%);
+  border: 0;
+  border-radius: 99px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--text);
+  color: var(--app);
+}
+.sl-chat-error {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  background: var(--live-soft);
+  color: var(--danger-text);
+}
+.sl-chat-error button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 15px;
+  line-height: 1;
+}
+.sl-chat-note {
+  justify-content: center;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.sl-chat-modnote {
+  padding: 0 14px 10px;
+  font-size: 11.5px;
+  color: var(--text-subtle);
+}
+
+/* ---------- toggles ---------- */
+.sl-toggle {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  border-radius: 99px;
+  border: 0;
+  background: var(--border-strong);
+  flex: none;
+  transition: background 0.2s;
+}
+.sl-toggle::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: left 0.2s;
+}
+.sl-toggle.on {
+  background: var(--primary);
+}
+.sl-toggle.on::after {
+  left: 21px;
+}
+.sl-toggle:disabled {
+  opacity: 0.5;
 }

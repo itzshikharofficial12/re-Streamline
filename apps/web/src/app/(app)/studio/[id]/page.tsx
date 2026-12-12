@@ -9,6 +9,7 @@ import { WhipPublisher, type PublisherState, type PublisherStats } from '../../.
 import { useRequireSession } from '../../../../lib/session';
 import { Alert, StatusPill, formatViewers } from '../../../../components/app/ui';
 import { Icon } from '../../../../components/app/Icon';
+import { ChatPanel } from '../../../../components/app/ChatPanel';
 
 const RTMP_BASE = process.env.NEXT_PUBLIC_MEDIA_RTMP_URL || 'rtmp://localhost:1935';
 
@@ -677,14 +678,11 @@ export default function StudioPage() {
             </div>
           </div>
 
-          <div className="sl-card">
-            <div className="sl-card-head">
-              Chat <span className="sl-badge sl-badge-soft">Soon</span>
-            </div>
-            <div className="sl-card-body sl-subtle" style={{ fontSize: 13 }}>
-              Viewer chat arrives in Phase 4.
-            </div>
-          </div>
+          <ChatPanel
+            streamId={stream.id}
+            open={broadcasting}
+            style={{ height: 460, minHeight: 0, position: 'relative', top: 0 }}
+          />
         </div>
       </div>
     </>
