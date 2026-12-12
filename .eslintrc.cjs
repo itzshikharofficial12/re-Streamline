@@ -10,5 +10,5 @@ module.exports = {
   rules: {
     '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_' }]
   },
-  ignorePatterns: ['dist', '.next', 'node_modules', '*.min.js']
+  ignorePatterns: ['**/poc/out/**', 'dist', '.next', '.next-dev', 'node_modules', '*.min.js']
 };
