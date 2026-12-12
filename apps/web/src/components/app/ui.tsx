@@ -15,6 +15,13 @@ const MESHES = [
   ['#5B46F5', '#1B1040', '#E8648C']
 ];
 
+/** "1 watching", "1.2K watching". */
+export function formatViewers(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
+  return String(n);
+}
+
 const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 
 /** Deterministic gradient "thumbnail" until real stream thumbnails exist. */
@@ -67,9 +74,9 @@ export function StreamCard({ stream }: { stream: StreamDTO }) {
         {live && <span className="sl-badge sl-badge-live sl-thumb-tl">Live</span>}
         <span className="sl-thumb-bl">
           {live
-            ? stream.qualities.includes('source')
-              ? 'Live'
-              : `Up to ${stream.qualities[0] ?? ''}`
+            ? stream.reconnecting
+              ? 'Reconnecting…'
+              : `${formatViewers(stream.viewerCount)} watching`
             : stream.endedAt
               ? `Ended ${new Date(stream.endedAt).toLocaleDateString()}`
               : 'Offline'}
@@ -82,6 +89,7 @@ export function StreamCard({ stream }: { stream: StreamDTO }) {
           <small>
             {stream.creator.username}
             {stream.category ? ` · ${stream.category.name}` : ''}
+            {live && !stream.qualities.includes('source') ? ` · up to ${stream.qualities[0]}` : ''}
           </small>
         </div>
       </div>

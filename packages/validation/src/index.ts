@@ -107,8 +107,26 @@ export const listStreamsQuerySchema = z.object({
   category: z.string().trim().toLowerCase().max(50).optional(),
   tag: streamTagSchema.optional(),
   q: z.string().trim().min(1).max(100).optional(),
+  /** Only streams by this creator (username). */
+  creator: usernameSchema.optional(),
+  /** Only streams by creators the signed-in user follows. */
+  following: z
+    .enum(['true', '1'])
+    .optional()
+    .transform((v) => v !== undefined),
+  /** `viewers` (default for LIVE listings) or `recent`. */
+  sort: z.enum(['viewers', 'recent']).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(20)
 });
 
 export type ListStreamsQuery = z.infer<typeof listStreamsQuerySchema>;
+
+/**
+ * Viewer heartbeat: the watch page sends this periodically while playing.
+ */
+export const viewerHeartbeatSchema = z.object({
+  clientId: z.string().uuid('clientId must be a UUID')
+});
+
+export type ViewerHeartbeatInput = z.infer<typeof viewerHeartbeatSchema>;

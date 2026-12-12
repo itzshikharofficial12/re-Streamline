@@ -1,9 +1,14 @@
 import { prisma } from '@streamline/database';
 import { config } from '../../config/env.js';
 import { mediaMtx, type MediaPath } from './mediamtx.client.js';
+import { clearViewers, getViewerCounts } from '../viewers/viewers.service.js';
 
 export interface SyncDeps {
   listPaths: () => Promise<MediaPath[]>;
+  /** Restrict reconciliation to these streams (tests run in parallel against one database). */
+  streamIds?: string[];
+  /** Defaults to the Redis viewer counts; injectable for tests. */
+  viewerCounts?: (streamIds: string[]) => Promise<Map<string, number>>;
   now?: () => Date;
   graceMs?: number;
   /** A STARTING stream that never receives video is returned to OFFLINE after this long. */
@@ -39,7 +44,10 @@ export async function syncStreams(deps: SyncDeps): Promise<SyncResult> {
   );
 
   const active = await prisma.stream.findMany({
-    where: { status: { in: ['STARTING', 'LIVE'] } },
+    where: {
+      status: { in: ['STARTING', 'LIVE'] },
+      ...(deps.streamIds ? { id: { in: deps.streamIds } } : {})
+    },
     include: { user: { select: { username: true } } }
   });
 
@@ -73,6 +81,25 @@ export async function syncStreams(deps: SyncDeps): Promise<SyncResult> {
         data: { status: 'ENDED', endedAt: now, disconnectedAt: null }
       });
       result.ended.push(s.id);
+      await clearViewers(s.id);
+    }
+  }
+
+  // Record peak concurrent viewers for streams that are (still) live.
+  const liveIds = active
+    .filter((s) => s.status === 'LIVE' || result.wentLive.includes(s.id))
+    .map((s) => s.id)
+    .filter((id) => !result.ended.includes(id));
+  if (liveIds.length > 0) {
+    const counts = await (deps.viewerCounts ?? getViewerCounts)(liveIds);
+    for (const [id, count] of counts) {
+      if (count > 0) {
+        // Conditional update: never lowers the peak, safe under concurrent syncs.
+        await prisma.stream.updateMany({
+          where: { id, peakViewers: { lt: count } },
+          data: { peakViewers: count }
+        });
+      }
     }
   }
   return result;

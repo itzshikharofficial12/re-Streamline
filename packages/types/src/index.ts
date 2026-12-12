@@ -86,6 +86,12 @@ export interface StreamDTO {
   playbackUrl: string | null;
   /** Available qualities while LIVE, e.g. ["720p","480p","360p"], or ["source"]. */
   qualities: string[];
+  /** Current concurrent viewers (0 unless LIVE). */
+  viewerCount: number;
+  /** Highest concurrent viewers during the latest broadcast. */
+  peakViewers: number;
+  /** LIVE, but the creator's connection dropped and the reconnect grace period is running. */
+  reconnecting: boolean;
   startedAt: string | null;
   endedAt: string | null;
   createdAt: string;
@@ -123,4 +129,35 @@ export interface GoLiveResponse {
     /** RTMP server URL for OBS; use the stream key (`?pass=<key>`) as the password. */
     rtmpUrl: string;
   };
+}
+
+/**
+ * Channels & follows
+ */
+export interface ChannelProfile {
+  id: string;
+  username: string;
+  createdAt: string;
+  followerCount: number;
+  followingCount: number;
+  /** Whether the signed-in viewer follows this channel (false when signed out). */
+  isFollowing: boolean;
+  isSelf: boolean;
+  liveStream: StreamDTO | null;
+}
+
+export interface FollowResult {
+  following: boolean;
+  followerCount: number;
+}
+
+export interface FollowingEntry {
+  username: string;
+  followedAt: string;
+  liveStream: { id: string; title: string } | null;
+}
+
+export interface ViewerHeartbeatResponse {
+  /** Null when viewer counting is temporarily unavailable. */
+  viewerCount: number | null;
 }

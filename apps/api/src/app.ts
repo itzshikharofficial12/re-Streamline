@@ -11,6 +11,7 @@ import {
   createStreamKeyRouter,
   createStreamsRouter
 } from './modules/streams/streams.routes.js';
+import { createUsersRouter } from './modules/users/users.routes.js';
 import { createWaitlistRouter } from './modules/waitlist/waitlist.routes.js';
 
 export function createApp(): express.Application {
@@ -43,7 +44,8 @@ export function createApp(): express.Application {
         waitlist: '/waitlist',
         streams: '/streams',
         streamKey: '/stream-key',
-        categories: '/categories'
+        categories: '/categories',
+        users: '/users'
       }
     });
   });
@@ -65,6 +67,7 @@ export function createApp(): express.Application {
   app.use('/streams', createStreamsRouter());
   app.use('/stream-key', createStreamKeyRouter());
   app.use('/categories', createCategoriesRouter());
+  app.use('/users', createUsersRouter());
   app.use('/waitlist', createWaitlistRouter());
   app.use('/api/waitlist', createWaitlistRouter());
 

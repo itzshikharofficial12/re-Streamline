@@ -26,14 +26,18 @@ function BrowseContent() {
   useEffect(() => {
     setResults(null);
     setError(null);
-    api.streams
-      .list({
-        q: q || undefined,
-        category: category || undefined,
-        tag: tag || undefined,
-        limit: 50
-      })
-      .then((r) => setResults(r.streams))
+    const filters = {
+      q: q || undefined,
+      category: category || undefined,
+      tag: tag || undefined,
+      limit: 50
+    };
+    // Live streams come ranked by viewers (the API default for LIVE); past ones by recency.
+    Promise.all([
+      api.streams.list({ ...filters, status: 'LIVE' }),
+      api.streams.list({ ...filters, status: 'ENDED' })
+    ])
+      .then(([live, ended]) => setResults([...live.streams, ...ended.streams]))
       .catch(() => setError('Could not load streams.'));
   }, [q, category, tag]);
 
@@ -97,7 +101,8 @@ function BrowseContent() {
       )}
 
       <div className="sl-section-head">
-        <h2>{filterLabel ? `Results for ${filterLabel}` : 'Live now'}</h2>
+        <h2>{filterLabel ? `Live results for ${filterLabel}` : 'Trending now'}</h2>
+        {!filterLabel && <span className="sl-muted">Most watched first</span>}
       </div>
       {error && <p className="sl-muted">{error}</p>}
       {results === null ? (

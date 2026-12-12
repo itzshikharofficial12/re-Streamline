@@ -32,3 +32,17 @@ Lifecycle: `OFFLINE/ENDED -> STARTING -> LIVE -> ENDED`. `STARTING -> LIVE` happ
 - A test feed: `scripts/media/test-publish.sh <username> <stream-key>`.
 
 **Watching:** when `status` is `LIVE`, `playbackUrl` is an HLS manifest (hls.js, or native in Safari) and `qualities` lists what is available. When the transcoder's multi-quality ladder is ready, `playbackUrl` is `http://localhost:8080/hls/<username>/master.m3u8` and `qualities` is e.g. `["720p","480p","360p"]`; otherwise it is the single-quality MediaMTX passthrough and `qualities` is `["source"]` (see ADR-0004). The web app plays it at `/watch/<stream-id>`.
+
+### Viewers, channels and follows (Phase 3, ADR-0005)
+
+| Method | Path                             | Auth     | Description                                                                                                                                                     |
+| ------ | -------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/streams/:id/viewers/heartbeat` | optional | Body `{ clientId: uuid }`. Send every ~10 s while watching a LIVE stream. Returns `{ viewerCount }` (null if counting is unavailable). `409 NOT_LIVE` otherwise |
+| GET    | `/users/:username`               | optional | Channel profile: follower/following counts, `isFollowing`, `isSelf`, current `liveStream`                                                                       |
+| PUT    | `/users/:username/follow`        | required | Follow (idempotent). `400 CANNOT_FOLLOW_SELF`                                                                                                                   |
+| DELETE | `/users/:username/follow`        | required | Unfollow (idempotent)                                                                                                                                           |
+| GET    | `/users/me/following`            | required | Followed channels, live ones first                                                                                                                              |
+
+`GET /streams` also accepts `creator=<username>`, `following=true` (requires a session) and `sort=viewers|recent`. LIVE listings are sorted by viewers by default.
+
+Stream responses include `viewerCount`, `peakViewers` (latest broadcast) and `reconnecting` (LIVE but the creator's connection dropped; the stream ends if they do not return within 15 s).

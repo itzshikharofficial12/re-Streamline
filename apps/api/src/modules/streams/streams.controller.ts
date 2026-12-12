@@ -2,7 +2,8 @@ import type { Request, Response } from 'express';
 import {
   createStreamSchema,
   listStreamsQuerySchema,
-  updateStreamSchema
+  updateStreamSchema,
+  viewerHeartbeatSchema
 } from '@streamline/validation';
 import { streamsService, StreamError } from './streams.service.js';
 
@@ -45,8 +46,15 @@ export class StreamsController {
   async list(req: Request, res: Response): Promise<void> {
     const parsed = listStreamsQuerySchema.safeParse(req.query);
     if (!parsed.success) return invalid(res, parsed.error);
+    if (parsed.data.following && !req.user) {
+      res.status(401).json({
+        success: false,
+        error: { code: 'UNAUTHENTICATED', message: 'Sign in to see streams from people you follow' }
+      });
+      return;
+    }
     try {
-      res.json({ success: true, data: await streamsService.listPublic(parsed.data) });
+      res.json({ success: true, data: await streamsService.listPublic(parsed.data, req.user?.id) });
     } catch (err) {
       fail(res, err, 'list');
     }
@@ -86,6 +94,19 @@ export class StreamsController {
       res.status(204).end();
     } catch (err) {
       fail(res, err, 'remove');
+    }
+  }
+
+  async heartbeat(req: Request, res: Response): Promise<void> {
+    const parsed = viewerHeartbeatSchema.safeParse(req.body);
+    if (!parsed.success) return invalid(res, parsed.error);
+    // Signed-in viewers count once across tabs/devices; anonymous viewers count per tab.
+    const viewerKey = req.user ? `u:${req.user.id}` : `a:${parsed.data.clientId}`;
+    try {
+      const viewerCount = await streamsService.heartbeat(req.params.id, viewerKey, req.user?.id);
+      res.json({ success: true, data: { viewerCount } });
+    } catch (err) {
+      fail(res, err, 'heartbeat');
     }
   }
 

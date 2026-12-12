@@ -105,6 +105,8 @@ model Stream {
   endedAt        DateTime?        @map("ended_at")
   /// Set while a LIVE stream's publisher is gone; cleared on reconnect, ends the stream after a grace period.
   disconnectedAt DateTime?        @map("disconnected_at")
+  /// Highest concurrent viewer count seen during the latest broadcast.
+  peakViewers    Int              @default(0) @map("peak_viewers")
   createdAt      DateTime         @default(now()) @map("created_at")
   updatedAt      DateTime         @updatedAt @map("updated_at")
 

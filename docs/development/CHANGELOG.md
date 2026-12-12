@@ -14,6 +14,25 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — Phase 3: viewer counts, follows and channels, trending discovery, reconnect experience
+
+- **Type:** Feature / API / Database / Frontend / Testing
+- **Status:** Validated (automated tests and a multi-user headless-Chrome run). Branch `feat/viewer-experience`.
+- **Reason:** Phase 3 of `docs/development/ROADMAP.md`.
+- **Changes made in this task:**
+  - **Database:** migration `20261213090000_add_stream_peak_viewers` (`streams.peak_viewers`).
+  - **API:** `modules/viewers/viewers.service.ts` (Redis sorted-set presence); `POST /streams/:id/viewers/heartbeat`; `modules/users/` (`GET /users/:username`, `PUT`/`DELETE /users/:username/follow`, `GET /users/me/following`); `GET /streams` gains `creator`, `following`, `sort` (LIVE sorted by viewers by default) and now uses optional auth; DTO gains `viewerCount`, `peakViewers`, `reconnecting`; media sync records peak viewers and clears viewers when a broadcast ends; `goLive` resets the peak; config `VIEWER_WINDOW_MS`.
+  - **Shared packages:** new types (`ChannelProfile`, `FollowResult`, `FollowingEntry`, `ViewerHeartbeatResponse`) and schemas (`viewerHeartbeatSchema`, list query fields).
+  - **Web:** `hooks/useViewerHeartbeat.ts`; `components/app/FollowButton.tsx`; new `/channel/[username]`; real `/following` page (replaces "coming soon"); watch page shows viewer count, follower count, Follow button, channel links, a reconnecting overlay, and rebuilds the player after a reconnect; Studio shows viewers/peak and retries WHIP automatically (5 attempts) with a banner; `lib/whip.ts` treats a connection stuck in `disconnected` for 5 s as failed; Discover features the most-watched stream; Browse "Trending now"; Overview cards show followers and peak viewers; sidebar user block links to your channel; stream cards show "N watching".
+  - **Testing:** `apps/api/tests/viewers-follows.test.ts` (19 tests); `apps/api/scripts/run-tests.mjs` runs API tests against a dedicated `<db>_test` database; `syncStreams` gained an optional `streamIds` scope, used by all test calls.
+  - **Docs:** `docs/decisions/0005-viewer-presence-and-follows.md`, `docs/api/STREAMS.md`, `docs/development/DEVELOPMENT.md` (tests section), `docs/development/ROADMAP.md`, `.env.example`.
+- **Bugs found and fixed during validation:** API tests were intermittently failing because (a) the dev server's media sync loop shared the database and acted on test streams, and (b) two unscoped `syncStreams` calls in one test file ended another file's streams when files ran in parallel. Fixed with the test database and scoping; 6 consecutive full runs passed afterwards.
+- **Architectural decisions:** `docs/decisions/0005-viewer-presence-and-follows.md`.
+- **Validation:**
+  - API 72 (19 new), web 18, transcoder 13, auth 13: passing. `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm format:check`: passing. (The first `pnpm test` run had web failures because rebuilding shared packages restarted the dev API mid-run; the web suite passed on rerun, see DEVELOPMENT.md.)
+  - Headless Chrome, three users: creator streaming from a fake camera, two anonymous viewers plus one signed-in viewer showed "3 watching" on the watch page and Viewers 3 / Peak 3 in the Studio; follow from the watch page updated to "Following · 1 follower"; Following page and channel page reflected it; Discover featured the 3-viewer stream above an RTMP stream with 0 viewers; restarting the MediaMTX container mid-stream showed the viewer overlay and the Studio auto-reconnect banner, the stream stayed LIVE and the viewer's video resumed; ending kept Peak 3. No page errors. Test accounts deleted.
+- **Known limitations:** viewer counts lag up to about 30 s when someone leaves; anonymous viewers count once per tab; heartbeats are rate limited but can be scripted; live listing ranking is in memory (500 cap); web tests still need a running dev API.
+
 ### 2026-12-13 — Fix app shell top bar gap and link underline on hover
 
 - **Type:** Bug fix / Frontend

@@ -1,0 +1,76 @@
+import type { Request, Response } from 'express';
+import { usernameSchema } from '@streamline/validation';
+import { StreamError } from '../streams/streams.service.js';
+import { usersService } from './users.service.js';
+
+function fail(res: Response, err: unknown, ctx: string): void {
+  if (err instanceof StreamError) {
+    res
+      .status(err.status)
+      .json({ success: false, error: { code: err.code, message: err.message } });
+    return;
+  }
+  console.error(
+    `[UsersController.${ctx}] Unexpected error:`,
+    err instanceof Error ? err.message : err
+  );
+  res.status(500).json({
+    success: false,
+    error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' }
+  });
+}
+
+/** Validates :username so malformed values are a clean 404, never a query. */
+function username(req: Request, res: Response): string | null {
+  const parsed = usernameSchema.safeParse(req.params.username);
+  if (!parsed.success) {
+    res
+      .status(404)
+      .json({ success: false, error: { code: 'USER_NOT_FOUND', message: 'Channel not found' } });
+    return null;
+  }
+  return parsed.data;
+}
+
+export class UsersController {
+  async channel(req: Request, res: Response): Promise<void> {
+    const name = username(req, res);
+    if (!name) return;
+    try {
+      res.json({ success: true, data: await usersService.getChannel(name, req.user?.id) });
+    } catch (err) {
+      fail(res, err, 'channel');
+    }
+  }
+
+  async follow(req: Request, res: Response): Promise<void> {
+    const name = username(req, res);
+    if (!name) return;
+    try {
+      res.json({ success: true, data: await usersService.follow(req.user!.id, name) });
+    } catch (err) {
+      fail(res, err, 'follow');
+    }
+  }
+
+  async unfollow(req: Request, res: Response): Promise<void> {
+    const name = username(req, res);
+    if (!name) return;
+    try {
+      res.json({ success: true, data: await usersService.unfollow(req.user!.id, name) });
+    } catch (err) {
+      fail(res, err, 'unfollow');
+    }
+  }
+
+  async following(req: Request, res: Response): Promise<void> {
+    try {
+      const following = await usersService.listFollowing(req.user!.id);
+      res.json({ success: true, data: { following } });
+    } catch (err) {
+      fail(res, err, 'following');
+    }
+  }
+}
+
+export const usersController = new UsersController();

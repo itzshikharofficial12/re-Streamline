@@ -132,7 +132,12 @@ describe('Media: go-live, publish auth and stream sync', () => {
     const grace = 15000;
 
     it('keeps STARTING while no video is arriving', async () => {
-      const r = await syncStreams({ listPaths: async () => [], now: at(0), graceMs: grace });
+      const r = await syncStreams({
+        streamIds: [streamId, secondStreamId],
+        listPaths: async () => [],
+        now: at(0),
+        graceMs: grace
+      });
       assert.equal(r.wentLive.length + r.ended.length, 0);
       const s = await prisma.stream.findUniqueOrThrow({ where: { id: streamId } });
       assert.equal(s.status, 'STARTING');
@@ -140,6 +145,7 @@ describe('Media: go-live, publish auth and stream sync', () => {
 
     it('goes LIVE once the media server is receiving video', async () => {
       const r = await syncStreams({
+        streamIds: [streamId, secondStreamId],
         listPaths: async () => [path()],
         now: at(1000),
         graceMs: grace
@@ -190,24 +196,45 @@ describe('Media: go-live, publish auth and stream sync', () => {
     });
 
     it('tolerates a short disconnect and clears it on reconnect', async () => {
-      await syncStreams({ listPaths: async () => [], now: at(2000), graceMs: grace });
+      await syncStreams({
+        streamIds: [streamId, secondStreamId],
+        listPaths: async () => [],
+        now: at(2000),
+        graceMs: grace
+      });
       let s = await prisma.stream.findUniqueOrThrow({ where: { id: streamId } });
       assert.equal(s.status, 'LIVE');
       assert.ok(s.disconnectedAt);
 
-      await syncStreams({ listPaths: async () => [], now: at(2000 + grace - 1), graceMs: grace });
+      await syncStreams({
+        streamIds: [streamId, secondStreamId],
+        listPaths: async () => [],
+        now: at(2000 + grace - 1),
+        graceMs: grace
+      });
       s = await prisma.stream.findUniqueOrThrow({ where: { id: streamId } });
       assert.equal(s.status, 'LIVE'); // still inside the grace window
 
-      await syncStreams({ listPaths: async () => [path()], now: at(9000), graceMs: grace });
+      await syncStreams({
+        streamIds: [streamId, secondStreamId],
+        listPaths: async () => [path()],
+        now: at(9000),
+        graceMs: grace
+      });
       s = await prisma.stream.findUniqueOrThrow({ where: { id: streamId } });
       assert.equal(s.status, 'LIVE');
       assert.equal(s.disconnectedAt, null);
     });
 
     it('ends the stream when the publisher stays away past the grace period', async () => {
-      await syncStreams({ listPaths: async () => [], now: at(10000), graceMs: grace });
+      await syncStreams({
+        streamIds: [streamId, secondStreamId],
+        listPaths: async () => [],
+        now: at(10000),
+        graceMs: grace
+      });
       const r = await syncStreams({
+        streamIds: [streamId, secondStreamId],
         listPaths: async () => [],
         now: at(10000 + grace),
         graceMs: grace
@@ -226,6 +253,7 @@ describe('Media: go-live, publish auth and stream sync', () => {
     it('returns a never-started STARTING stream to OFFLINE after the timeout', async () => {
       await post(owner, `/streams/${secondStreamId}/go-live`);
       const r = await syncStreams({
+        streamIds: [streamId, secondStreamId],
         listPaths: async () => [],
         now: () => new Date(Date.now() + 11 * 60 * 1000),
         startTimeoutMs: 10 * 60 * 1000

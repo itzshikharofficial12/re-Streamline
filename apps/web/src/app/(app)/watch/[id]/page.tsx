@@ -4,10 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import Hls from 'hls.js';
-import type { StreamDTO } from '@streamline/types';
+import type { ChannelProfile, StreamDTO } from '@streamline/types';
 import { api, ApiError } from '../../../../lib/api';
-import { Avatar, StatusPill } from '../../../../components/app/ui';
+import { Avatar, StatusPill, formatViewers } from '../../../../components/app/ui';
 import { Icon } from '../../../../components/app/Icon';
+import { FollowButton } from '../../../../components/app/FollowButton';
+import { useViewerHeartbeat } from '../../../../hooks/useViewerHeartbeat';
 
 interface Level {
   index: number;
@@ -34,6 +36,28 @@ export default function WatchPage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [latency, setLatency] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
+  const [channel, setChannel] = useState<ChannelProfile | null>(null);
+  // Bumped when the creator comes back from a reconnect, to rebuild the player cleanly.
+  const [playerEpoch, setPlayerEpoch] = useState(0);
+  const wasReconnecting = useRef(false);
+
+  const live = stream?.status === 'LIVE';
+  const heartbeatCount = useViewerHeartbeat(id, live && !stream?.reconnecting);
+  const creatorName = stream?.creator.username;
+
+  useEffect(() => {
+    if (!creatorName) return;
+    api.users
+      .channel(creatorName)
+      .then(setChannel)
+      .catch(() => undefined);
+  }, [creatorName]);
+
+  useEffect(() => {
+    const reconnecting = !!stream?.reconnecting;
+    if (wasReconnecting.current && !reconnecting) setPlayerEpoch((n) => n + 1);
+    wasReconnecting.current = reconnecting;
+  }, [stream?.reconnecting]);
 
   // Poll the stream record so the page reacts to go-live / end / ladder becoming ready.
   useEffect(() => {
@@ -62,7 +86,7 @@ export default function WatchPage() {
     };
   }, [id]);
 
-  const playbackUrl = stream?.playbackUrl ?? null;
+  const playbackUrl = stream?.reconnecting ? null : (stream?.playbackUrl ?? null);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -104,7 +128,7 @@ export default function WatchPage() {
       video.src = playbackUrl; // Safari plays HLS natively (it picks the quality itself)
     }
     return undefined;
-  }, [playbackUrl]);
+  }, [playbackUrl, playerEpoch]);
 
   const choose = (index: number) => {
     if (hlsRef.current) hlsRef.current.currentLevel = index;
@@ -136,7 +160,7 @@ export default function WatchPage() {
   }
   if (!stream) return <p className="sl-muted">Loading stream…</p>;
 
-  const live = stream.status === 'LIVE';
+  const viewers = heartbeatCount ?? stream.viewerCount;
   const playingHeight = levels.find((l) => l.index === current)?.height;
   const [offTitle, offText] = OFFLINE_TEXT[stream.status];
 
@@ -144,8 +168,15 @@ export default function WatchPage() {
     <div className="sl-watch">
       <div>
         <div className="sl-player">
-          {live ? (
-            <video ref={videoRef} controls autoPlay muted playsInline />
+          {live && stream.reconnecting ? (
+            <div className="sl-player-state">
+              <div>
+                <b>The creator is reconnecting…</b>
+                The stream will resume automatically.
+              </div>
+            </div>
+          ) : live ? (
+            <video key={playerEpoch} ref={videoRef} controls autoPlay muted playsInline />
           ) : (
             <div className="sl-player-state">
               <div>
@@ -157,12 +188,16 @@ export default function WatchPage() {
           {live && (
             <div className="sl-player-tl">
               <span className="sl-badge sl-badge-live">Live</span>
-              {latency !== null && (
+              <span className="sl-badge sl-badge-dark">
+                <Icon name="eye" size={13} />
+                {formatViewers(viewers)} watching
+              </span>
+              {latency !== null && !stream.reconnecting && (
                 <span className="sl-badge sl-badge-dark">{latency.toFixed(1)}s behind</span>
               )}
             </div>
           )}
-          {live && levels.length > 1 && (
+          {live && !stream.reconnecting && levels.length > 1 && (
             <div className="sl-player-tr">
               <button
                 type="button"
@@ -214,9 +249,22 @@ export default function WatchPage() {
               {stream.title}
             </h2>
             <div className="sl-row" style={{ gap: 12 }}>
-              <Avatar name={stream.creator.username} size={46} />
+              <Link
+                href={`/channel/${stream.creator.username}`}
+                aria-label={`${stream.creator.username}'s channel`}
+              >
+                <Avatar name={stream.creator.username} size={46} />
+              </Link>
               <div>
-                <b>{stream.creator.username}</b>
+                <Link href={`/channel/${stream.creator.username}`}>
+                  <b>{stream.creator.username}</b>
+                </Link>
+                {channel && (
+                  <span className="sl-muted" style={{ fontSize: 13, marginLeft: 8 }}>
+                    {formatViewers(channel.followerCount)} follower
+                    {channel.followerCount === 1 ? '' : 's'}
+                  </span>
+                )}
                 <div className="sl-row" style={{ gap: 8, marginTop: 4 }}>
                   <StatusPill status={stream.status} />
                   {stream.category && (
@@ -231,10 +279,22 @@ export default function WatchPage() {
               </div>
             </div>
           </div>
-          <button type="button" className="sl-btn" onClick={share}>
-            <Icon name="share" />
-            {copied ? 'Link copied' : 'Share'}
-          </button>
+          <div className="sl-row">
+            <button type="button" className="sl-btn" onClick={share}>
+              <Icon name="share" />
+              {copied ? 'Link copied' : 'Share'}
+            </button>
+            {channel && (
+              <FollowButton
+                key={channel.username}
+                username={channel.username}
+                initialFollowing={channel.isFollowing}
+                onChange={(_f, followerCount) =>
+                  setChannel((c) => (c ? { ...c, followerCount } : c))
+                }
+              />
+            )}
+          </div>
         </div>
 
         {(stream.description || live) && (

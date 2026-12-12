@@ -7,13 +7,22 @@ import { createRateLimiter } from '../../middleware/rateLimit.js';
 export function createStreamsRouter(): Router {
   const router = Router();
 
-  router.get('/', (req, res) => c.list(req, res));
+  router.get('/', optionalAuth, (req, res) => c.list(req, res));
   router.post('/', requireAuth, (req, res) => c.create(req, res));
   // Must be registered before '/:id'
   router.get('/me', requireAuth, (req, res) => c.listMine(req, res));
   router.get('/:id', optionalAuth, (req, res) => c.get(req, res));
   router.patch('/:id', requireAuth, (req, res) => c.update(req, res));
   router.delete('/:id', requireAuth, (req, res) => c.remove(req, res));
+  // Viewers ping every ~10s; generous enough for several tabs behind one IP.
+  const heartbeatLimiter = createRateLimiter({
+    windowMs: 60 * 1000,
+    max: 120,
+    message: 'Too many heartbeats.'
+  });
+  router.post('/:id/viewers/heartbeat', heartbeatLimiter, optionalAuth, (req, res) =>
+    c.heartbeat(req, res)
+  );
   router.post('/:id/go-live', requireAuth, (req, res) => c.goLive(req, res));
   router.post('/:id/end', requireAuth, (req, res) => c.end(req, res));
 
