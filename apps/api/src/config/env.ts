@@ -20,6 +20,10 @@ export interface AppConfig {
     expiresDays: number;
   };
   redisUrl: string;
+  viewers: {
+    /** A viewer counts as watching if they sent a heartbeat within this window. */
+    windowMs: number;
+  };
   media: {
     apiUrl: string;
     hlsOriginUrl: string;
@@ -65,6 +69,9 @@ export const config: AppConfig = {
     expiresDays: Number(process.env.REFRESH_TOKEN_EXPIRES_DAYS || 30)
   },
   redisUrl: process.env.REDIS_URL || 'redis://localhost:6379',
+  viewers: {
+    windowMs: Number(process.env.VIEWER_WINDOW_MS || 30000)
+  },
   media: {
     apiUrl: process.env.MEDIAMTX_API_URL || 'http://localhost:9997',
     hlsOriginUrl: process.env.HLS_ORIGIN_URL || 'http://localhost:8080',
