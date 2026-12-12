@@ -130,3 +130,47 @@ export const viewerHeartbeatSchema = z.object({
 });
 
 export type ViewerHeartbeatInput = z.infer<typeof viewerHeartbeatSchema>;
+
+/**
+ * Chat & moderation
+ */
+export const CHAT_MESSAGE_MAX_LENGTH = 500;
+
+/** Trims, removes control characters, then enforces 1-500 characters. */
+export const chatMessageBodySchema = z
+  .string()
+  // eslint-disable-next-line no-control-regex
+  .transform((v) => v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '').trim())
+  .pipe(
+    z
+      .string()
+      .min(1, 'Message cannot be empty')
+      .max(CHAT_MESSAGE_MAX_LENGTH, `Messages can be at most ${CHAT_MESSAGE_MAX_LENGTH} characters`)
+  );
+
+export const chatSettingsSchema = z
+  .object({
+    slowModeSeconds: z.number().int().min(0).max(300),
+    followersOnly: z.boolean(),
+    blockLinks: z.boolean()
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, { message: 'At least one setting must be provided' });
+
+export type ChatSettingsInput = z.infer<typeof chatSettingsSchema>;
+
+/** Timeout durations offered in the UI, in seconds (max 7 days). */
+export const timeoutSecondsSchema = z
+  .number()
+  .int()
+  .min(10)
+  .max(7 * 24 * 3600);
+
+export const banRequestSchema = z.object({
+  username: usernameSchema,
+  /** Omit for a permanent ban. */
+  durationSeconds: timeoutSecondsSchema.optional(),
+  reason: z.string().trim().max(200).optional()
+});
+
+export type BanRequestInput = z.infer<typeof banRequestSchema>;

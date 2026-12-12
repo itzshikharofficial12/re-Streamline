@@ -161,3 +161,120 @@ export interface ViewerHeartbeatResponse {
   /** Null when viewer counting is temporarily unavailable. */
   viewerCount: number | null;
 }
+
+/**
+ * Chat & moderation (Phase 4)
+ */
+export type ChatRole = 'owner' | 'moderator' | 'admin' | 'viewer';
+
+export interface ChatUser {
+  id: string;
+  username: string;
+  role: ChatRole;
+}
+
+export interface ChatMessageDTO {
+  id: string;
+  streamId: string;
+  user: ChatUser;
+  body: string;
+  createdAt: string;
+}
+
+export interface ChatSettings {
+  slowModeSeconds: number;
+  followersOnly: boolean;
+  blockLinks: boolean;
+}
+
+/** What the signed-in (or anonymous) participant may do in a stream's chat. */
+export interface ChatPermissions {
+  signedIn: boolean;
+  role: ChatRole | null;
+  canModerate: boolean;
+  /** Present when the user is banned or timed out; null `until` = permanent. */
+  restriction: { until: string | null } | null;
+}
+
+export interface ChatJoinResult {
+  streamId: string;
+  channelId: string;
+  history: ChatMessageDTO[];
+  settings: ChatSettings;
+  me: ChatPermissions;
+}
+
+export type ChatErrorCode =
+  | 'UNAUTHENTICATED'
+  | 'NOT_FOUND'
+  | 'CHAT_CLOSED'
+  | 'INVALID_MESSAGE'
+  | 'RATE_LIMITED'
+  | 'SLOW_MODE'
+  | 'FOLLOWERS_ONLY'
+  | 'LINKS_BLOCKED'
+  | 'BANNED'
+  | 'TIMED_OUT'
+  | 'FORBIDDEN'
+  | 'INTERNAL_ERROR';
+
+export interface ChatAck<T = undefined> {
+  ok: boolean;
+  data?: T;
+  error?: { code: ChatErrorCode; message: string; retryAfterMs?: number };
+}
+
+/** Socket.IO events: client -> server */
+export interface ChatClientEvents {
+  'chat:join': (p: { streamId: string }, ack: (r: ChatAck<ChatJoinResult>) => void) => void;
+  'chat:leave': (p: { streamId: string }) => void;
+  'chat:send': (p: { streamId: string; body: string }, ack: (r: ChatAck) => void) => void;
+  'mod:delete': (p: { messageId: string }, ack: (r: ChatAck) => void) => void;
+  'mod:timeout': (
+    p: { streamId: string; userId: string; seconds: number },
+    ack: (r: ChatAck) => void
+  ) => void;
+  'mod:ban': (p: { streamId: string; userId: string }, ack: (r: ChatAck) => void) => void;
+}
+
+/** Socket.IO events: server -> client */
+export interface ChatServerEvents {
+  'chat:message': (m: ChatMessageDTO) => void;
+  'chat:deleted': (p: { messageId: string }) => void;
+  /** All messages from a user were removed (timeout/ban). */
+  'chat:user-cleared': (p: { userId: string }) => void;
+  'chat:settings': (p: { channelId: string; settings: ChatSettings }) => void;
+  /** Sent only to the affected user: banned/timed out (`restriction`) or lifted (null). */
+  'chat:restriction': (p: {
+    channelId: string;
+    restriction: { until: string | null } | null;
+  }) => void;
+}
+
+export interface ModeratorEntry {
+  username: string;
+  addedAt: string;
+}
+
+export interface BanEntry {
+  username: string;
+  expiresAt: string | null;
+  reason: string | null;
+  createdAt: string;
+}
+
+/** Redis pub/sub channel for chat moderation events (apps/api -> services/realtime). */
+export const CHAT_EVENTS_CHANNEL = 'streamline:chat-events';
+
+export type ChatBusEvent =
+  | { type: 'settings'; channelId: string }
+  | { type: 'moderators'; channelId: string }
+  | {
+      type: 'restriction';
+      channelId: string;
+      userId: string;
+      /** ISO date for a timeout, null for a permanent ban, absent when lifted. */
+      until?: string | null;
+      /** Remove the user's messages from open chats. */
+      clear?: boolean;
+    };

@@ -26,8 +26,14 @@ model User {
   refreshSessions RefreshSession[]
   streams         Stream[]
   streamKey       StreamKey?
-  following       Follow[]         @relation("Follower")
-  followers       Follow[]         @relation("Following")
+  following       Follow[]             @relation("Follower")
+  chatMessages    ChatMessage[]        @relation("ChatAuthor")
+  moderatorOf     ChannelModerator[]   @relation("ModeratorUser")
+  moderators      ChannelModerator[]   @relation("ModeratedChannel")
+  bansReceived    ChannelBan[]         @relation("BannedUser")
+  bansIssued      ChannelBan[]         @relation("BannedInChannel")
+  chatSettings    ChannelChatSettings?
+  followers       Follow[]             @relation("Following")
 
   @@map("users")
 }
@@ -110,6 +116,8 @@ model Stream {
   createdAt      DateTime         @default(now()) @map("created_at")
   updatedAt      DateTime         @updatedAt @map("updated_at")
 
+  chatMessages ChatMessage[]
+
   @@index([userId])
   @@index([status, visibility])
   @@index([categoryId])
@@ -141,4 +149,61 @@ model Follow {
   @@id([followerId, followingId])
   @@index([followingId])
   @@map("follows")
+}
+
+/// A chat message sent in a stream's live chat. Soft-deleted by moderators.
+model ChatMessage {
+  id          String    @id
+  streamId    String    @map("stream_id")
+  stream      Stream    @relation(fields: [streamId], references: [id], onDelete: Cascade)
+  userId      String    @map("user_id")
+  user        User      @relation("ChatAuthor", fields: [userId], references: [id], onDelete: Cascade)
+  body        String
+  createdAt   DateTime  @default(now()) @map("created_at")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
+
+  @@index([streamId, createdAt])
+  @@index([userId])
+  @@map("chat_messages")
+}
+
+/// A user allowed to moderate a creator's chat.
+model ChannelModerator {
+  channelId String   @map("channel_id")
+  channel   User     @relation("ModeratedChannel", fields: [channelId], references: [id], onDelete: Cascade)
+  userId    String   @map("user_id")
+  user      User     @relation("ModeratorUser", fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@id([channelId, userId])
+  @@index([userId])
+  @@map("channel_moderators")
+}
+
+/// A ban (expiresAt null) or timeout (expiresAt set) from a creator's chat.
+model ChannelBan {
+  channelId   String    @map("channel_id")
+  channel     User      @relation("BannedInChannel", fields: [channelId], references: [id], onDelete: Cascade)
+  userId      String    @map("user_id")
+  user        User      @relation("BannedUser", fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt   DateTime? @map("expires_at")
+  reason      String?
+  createdById String    @map("created_by_id")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@id([channelId, userId])
+  @@map("channel_bans")
+}
+
+/// Per-channel chat rules.
+model ChannelChatSettings {
+  channelId       String   @id @map("channel_id")
+  channel         User     @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  slowModeSeconds Int      @default(0) @map("slow_mode_seconds")
+  followersOnly   Boolean  @default(false) @map("followers_only")
+  blockLinks      Boolean  @default(false) @map("block_links")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("channel_chat_settings")
 }
