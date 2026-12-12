@@ -1,0 +1,43 @@
+import { Router } from 'express';
+import { streamsController as c } from './streams.controller.js';
+import { optionalAuth, requireAuth } from '../../middleware/auth.js';
+import { createRateLimiter } from '../../middleware/rateLimit.js';
+
+/** /streams — CRUD + discovery listing */
+export function createStreamsRouter(): Router {
+  const router = Router();
+
+  router.get('/', (req, res) => c.list(req, res));
+  router.post('/', requireAuth, (req, res) => c.create(req, res));
+  // Must be registered before '/:id'
+  router.get('/me', requireAuth, (req, res) => c.listMine(req, res));
+  router.get('/:id', optionalAuth, (req, res) => c.get(req, res));
+  router.patch('/:id', requireAuth, (req, res) => c.update(req, res));
+  router.delete('/:id', requireAuth, (req, res) => c.remove(req, res));
+  router.post('/:id/go-live', requireAuth, (req, res) => c.goLive(req, res));
+  router.post('/:id/end', requireAuth, (req, res) => c.end(req, res));
+
+  return router;
+}
+
+/** /stream-key — the signed-in creator's publishing key */
+export function createStreamKeyRouter(): Router {
+  const router = Router();
+  const rotateLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    message: 'Too many key rotations. Please try again later.'
+  });
+
+  router.get('/', requireAuth, (req, res) => c.getKey(req, res));
+  router.post('/rotate', requireAuth, rotateLimiter, (req, res) => c.rotateKey(req, res));
+
+  return router;
+}
+
+/** /categories — public list */
+export function createCategoriesRouter(): Router {
+  const router = Router();
+  router.get('/', (req, res) => c.categories(req, res));
+  return router;
+}
