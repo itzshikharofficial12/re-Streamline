@@ -11,7 +11,10 @@ import type {
   ChannelProfile,
   FollowResult,
   FollowingEntry,
-  ViewerHeartbeatResponse
+  ViewerHeartbeatResponse,
+  ChatSettings,
+  ModeratorEntry,
+  BanEntry
 } from '@streamline/types';
 import type {
   SignupInput,
@@ -297,6 +300,48 @@ export const api = {
       );
       return res.data.following;
     }
+  },
+
+  /** Moderation of the signed-in creator's own channel. */
+  moderation: {
+    settings: async (): Promise<ChatSettings> =>
+      (await api.get<{ success: true; data: ChatSettings }>('/moderation/settings')).data,
+    updateSettings: async (patch: Partial<ChatSettings>): Promise<ChatSettings> =>
+      (await api.patch<{ success: true; data: ChatSettings }>('/moderation/settings', patch)).data,
+    moderators: async (): Promise<ModeratorEntry[]> =>
+      (
+        await api.get<{ success: true; data: { moderators: ModeratorEntry[] } }>(
+          '/moderation/moderators'
+        )
+      ).data.moderators,
+    addModerator: async (username: string): Promise<ModeratorEntry[]> =>
+      (
+        await request<{ success: true; data: { moderators: ModeratorEntry[] } }>(
+          `/moderation/moderators/${encodeURIComponent(username)}`,
+          { method: 'PUT' }
+        )
+      ).data.moderators,
+    removeModerator: async (username: string): Promise<ModeratorEntry[]> =>
+      (
+        await api.delete<{ success: true; data: { moderators: ModeratorEntry[] } }>(
+          `/moderation/moderators/${encodeURIComponent(username)}`
+        )
+      ).data.moderators,
+    bans: async (): Promise<BanEntry[]> =>
+      (await api.get<{ success: true; data: { bans: BanEntry[] } }>('/moderation/bans')).data.bans,
+    ban: async (input: {
+      username: string;
+      durationSeconds?: number;
+      reason?: string;
+    }): Promise<BanEntry[]> =>
+      (await api.post<{ success: true; data: { bans: BanEntry[] } }>('/moderation/bans', input))
+        .data.bans,
+    unban: async (username: string): Promise<BanEntry[]> =>
+      (
+        await api.delete<{ success: true; data: { bans: BanEntry[] } }>(
+          `/moderation/bans/${encodeURIComponent(username)}`
+        )
+      ).data.bans
   },
 
   waitlist: {

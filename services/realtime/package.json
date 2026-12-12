@@ -1,0 +1,34 @@
+{
+  "name": "@streamline/realtime",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Realtime service: Socket.IO live chat and moderation",
+  "main": "./dist/index.js",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "test": "node scripts/run-tests.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@socket.io/redis-adapter": "^8.3.0",
+    "@streamline/auth": "workspace:*",
+    "@streamline/database": "workspace:*",
+    "@streamline/types": "workspace:*",
+    "@streamline/validation": "workspace:*",
+    "cookie": "^1.0.2",
+    "dotenv": "^16.4.7",
+    "ioredis": "^5.4.2",
+    "socket.io": "^4.8.1"
+  },
+  "devDependencies": {
+    "@streamline/config": "workspace:*",
+    "@types/node": "^20.17.19",
+    "socket.io-client": "^4.8.1",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3"
+  }
+}

@@ -14,6 +14,34 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — Fix chat saying "Log in to chat" for signed-in users
+
+- **Type:** Bug fix / Frontend
+- **Status:** Validated
+- **Reason:** Reported by the owner: signed in, but sending a chat message returned "Log in to chat".
+- **Root cause:** the web app shares one Socket.IO connection per tab, and the realtime service fixes a socket's identity at handshake. If a watch page had been opened while signed out, logging in through client-side navigation (no page reload) kept the anonymous socket. The same flaw would have kept the previous account after logging out and into a different one.
+- **Changes made in this task:** `apps/web/src/lib/chat.ts`: remember which account the socket authenticated as (from the `getMe()` call made before every connect); `useChat` takes the session user id and reconnects whenever it differs; if a send still returns `UNAUTHENTICATED` while signed in, reconnect and retry once. `components/app/ChatPanel.tsx` passes the session user.
+- **Validation:** reproduced first in headless Chrome (anonymous watch page, client-side login, send -> "Log in to chat"). After the fix: the message was sent as the signed-in user; then signing out and in as another account without a reload sent the next message under the new account. Web typecheck and lint passed.
+
+### 2026-12-13 — Phase 4: live chat and community moderation
+
+- **Type:** Feature / New service / API / Database / Frontend
+- **Status:** Validated (automated tests and a three-user headless-Chrome run). Branch `feat/chat-moderation`.
+- **Reason:** Phase 4 of `docs/development/ROADMAP.md` (PRD 6.6 real-time chat, 6.7 community moderation).
+- **Changes made in this task:**
+  - **Database:** migration `20261213120000_add_chat_and_moderation`: `chat_messages`, `channel_moderators`, `channel_bans` (timeouts and bans), `channel_chat_settings`.
+  - **New service `services/realtime` (`@streamline/realtime`):** Socket.IO server (port 4002) with Redis adapter; cookie auth (`src/auth.ts`); origin check; `chat/service.ts` (join/history, send with all rules, delete, timeout/ban with hierarchy); `chat/buffer.ts` (batched `createMany` every 300 ms); `chat/limits.ts` (Redis rate limit and slow mode, link detection); `chat/permissions.ts` (roles, bans, followers, settings with 10 s caches); `bus.ts` (Redis pub/sub `streamline:chat-events`, local emission per instance); `scripts/run-tests.mjs`; 13 integration tests.
+  - **API:** `modules/moderation/` (`GET/PATCH /moderation/settings`, moderators, bans), publishing chat events; 6 tests.
+  - **Shared packages:** chat types and Socket.IO event maps, `CHAT_EVENTS_CHANNEL`/`ChatBusEvent`, moderation DTOs (`packages/types`); `chatMessageBodySchema`, `chatSettingsSchema`, `banRequestSchema` (`packages/validation`).
+  - **Web:** `socket.io-client`; `lib/chat.ts` (`useChat`, shared socket, session refresh before connect); `components/app/ChatPanel.tsx` (badges, moderation menu, slow-mode countdown, restriction/closed/signed-out states, auto-scroll); chat on the watch page and in the Studio; real `/moderation` page (rules, moderators, bans/timeouts); sidebar no longer marks Moderation "soon"; toggle and chat styles.
+  - **Config/docs:** `REALTIME_PORT`, `NEXT_PUBLIC_REALTIME_URL` in `.env.example`; `docs/decisions/0006-realtime-chat-service.md`; `docs/realtime/REALTIME.md` (protocol); `docs/development/DEVELOPMENT.md`; `docs/development/ROADMAP.md`.
+- **Bugs found and fixed during validation:** slow-mode countdown briefly showed a stale value (15 s for a 10 s slow mode); new `.sl-chat-body` class collided with an old placeholder rule (message text centered on its own line); chat panel offset 20 px on the watch page (`position: relative` combined with `top: 20px`); the API moderation test read events published by the realtime test suite running in parallel (now filtered by channel).
+- **Architectural decisions:** `docs/decisions/0006-realtime-chat-service.md`.
+- **Validation:**
+  - api 78 (6 new), realtime 13 (new), web 18, transcoder 13, auth 13: passing; 3 consecutive full `pnpm test` runs green. `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm format:check`: passing.
+  - Headless Chrome (creator on a fake camera, signed-in viewer, anonymous viewer): anonymous viewer saw "Log in to chat"; messages reached everyone instantly with the CREATOR badge; enabling slow mode on the Moderation page updated the open chat header live and the viewer's send button counted down 10 s; a 1-minute timeout from the Studio's ⋯ menu removed the viewer's messages for everyone and showed "You are timed out"; the Moderation page listed the timeout and "Lift" restored chat immediately; adding the viewer as moderator gave their next message a MOD badge and moderation controls. No page errors. Test accounts deleted.
+- **Known limitations:** viewer counts still use HTTP heartbeats; up to 300 ms of messages can be lost on a crash; socket auth relies on a shared cookie domain in production; no reporting or blocked-words list yet; permission caches may lag up to 10 s if a Redis event is missed.
+
 ### 2026-12-13 — Phase 3: viewer counts, follows and channels, trending discovery, reconnect experience
 
 - **Type:** Feature / API / Database / Frontend / Testing

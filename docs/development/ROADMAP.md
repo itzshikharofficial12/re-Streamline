@@ -34,7 +34,7 @@ Status: done (see ADR-0005). Live viewer counts (Redis heartbeats) and peak view
 
 ## Phase 4 — Chat and moderation
 
-Socket.io + Redis adapter, persisted chat, per-channel moderators, timeouts/bans, chat rate limiting.
+Status: done (ADR-0006). `services/realtime` (Socket.IO + Redis adapter), batched chat persistence, chat panel on the watch page and in the Studio, per-channel moderators, timeouts/bans, slow mode, followers-only chat, link blocking, rate limiting, Moderation page. Presence still uses HTTP heartbeats.
 
 ## Phase 5 — Recording, VOD, analytics
 

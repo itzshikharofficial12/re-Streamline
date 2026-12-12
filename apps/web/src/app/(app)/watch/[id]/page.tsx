@@ -9,6 +9,7 @@ import { api, ApiError } from '../../../../lib/api';
 import { Avatar, StatusPill, formatViewers } from '../../../../components/app/ui';
 import { Icon } from '../../../../components/app/Icon';
 import { FollowButton } from '../../../../components/app/FollowButton';
+import { ChatPanel } from '../../../../components/app/ChatPanel';
 import { useViewerHeartbeat } from '../../../../hooks/useViewerHeartbeat';
 
 interface Level {
@@ -317,24 +318,7 @@ export default function WatchPage() {
         )}
       </div>
 
-      <aside className="sl-card sl-chat" aria-label="Live chat">
-        <div className="sl-chat-head">
-          <span>Live chat</span>
-          <span className="sl-badge sl-badge-soft">Soon</span>
-        </div>
-        <div className="sl-chat-body">
-          <div>
-            <Icon name="msg" size={28} />
-            <p style={{ marginTop: 10 }}>Live chat is coming in Phase 4.</p>
-          </div>
-        </div>
-        <div className="sl-chat-input">
-          <input className="sl-input" placeholder="Chat is not available yet" disabled />
-          <button type="button" className="sl-btn sl-btn-primary" disabled>
-            Chat
-          </button>
-        </div>
-      </aside>
+      <ChatPanel streamId={stream.id} open={live} />
     </div>
   );
 }
