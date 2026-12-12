@@ -12,6 +12,7 @@ import {
   createStreamsRouter
 } from './modules/streams/streams.routes.js';
 import { createUsersRouter } from './modules/users/users.routes.js';
+import { createModerationRouter } from './modules/moderation/moderation.routes.js';
 import { createWaitlistRouter } from './modules/waitlist/waitlist.routes.js';
 
 export function createApp(): express.Application {
@@ -45,7 +46,8 @@ export function createApp(): express.Application {
         streams: '/streams',
         streamKey: '/stream-key',
         categories: '/categories',
-        users: '/users'
+        users: '/users',
+        moderation: '/moderation'
       }
     });
   });
@@ -68,6 +70,7 @@ export function createApp(): express.Application {
   app.use('/stream-key', createStreamKeyRouter());
   app.use('/categories', createCategoriesRouter());
   app.use('/users', createUsersRouter());
+  app.use('/moderation', createModerationRouter());
   app.use('/waitlist', createWaitlistRouter());
   app.use('/api/waitlist', createWaitlistRouter());
 
