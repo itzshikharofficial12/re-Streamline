@@ -34,6 +34,7 @@ const GROUPS: NavGroup[] = [
 const TITLES: [RegExp, string][] = [
   [/^\/studio$/, 'Dashboard'],
   [/^\/studio\/streams\/new/, 'Create stream'],
+  [/^\/studio\/streams\/[^/]+\/edit/, 'Edit stream'],
   [/^\/studio\/streams/, 'Streams'],
   [UUID, 'Stream manager'],
   [/^\/studio\/analytics\/.+/, 'Stream analytics'],

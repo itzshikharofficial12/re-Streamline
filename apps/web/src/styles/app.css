@@ -3842,3 +3842,122 @@
     border-bottom: 1px solid var(--border);
   }
 }
+
+/* ---------- Studio: Streams (content) page ---------- */
+.sl-content-panel {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+.sl-content-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+}
+.sl-filter-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sl-filter-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.sl-filter-tabs button:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+.sl-filter-tabs button.on {
+  color: var(--text);
+  background: var(--soft);
+}
+.sl-filter-tabs button span {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  font-size: 12px;
+  background: var(--soft);
+  color: var(--text-muted);
+}
+.sl-filter-tabs button.on span {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.sl-content-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sl-content-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 280px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text-subtle);
+}
+.sl-content-search:focus-within {
+  border-color: var(--primary);
+}
+.sl-content-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+}
+.sl-app .sl-content-sort {
+  width: auto;
+  height: 38px;
+  border-radius: 999px;
+  padding: 0 34px 0 14px;
+  font-size: 13.5px;
+}
+.sl-content-panel .sl-streams-table th:first-child,
+.sl-content-panel .sl-streams-table td:first-child {
+  padding-left: 18px;
+}
+.sl-content-panel .sl-streams-table th:last-child,
+.sl-content-panel .sl-streams-table td:last-child {
+  padding-right: 18px;
+}
+.sl-content-empty {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 56px 24px;
+  text-align: center;
+  color: var(--text-muted);
+}
+.sl-content-empty p {
+  margin: 0;
+  max-width: 420px;
+}
+@media (max-width: 900px) {
+  .sl-content-tools,
+  .sl-content-search {
+    width: 100%;
+  }
+}

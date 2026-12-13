@@ -3,7 +3,9 @@
 import Link from 'next/link';
 import type { StreamDTO } from '@streamline/types';
 import { thumbStyle } from './ui';
-import { Icon } from './Icon';
+import { toast } from 'sonner';
+import { ChartNoAxesColumn, ExternalLink, Link2, MoreVertical, Pencil, Trash2 } from 'lucide-react';
+import { Menu, MenuItem, MenuSeparator } from './primitives';
 
 /** Status label in creator terms: Live / Starting / Scheduled / Draft / Ended. */
 export function streamState(s: StreamDTO): {
@@ -16,6 +18,63 @@ export function streamState(s: StreamDTO): {
     return { label: 'Scheduled', tone: 'info' };
   if (s.status === 'ENDED') return { label: 'Ended', tone: 'muted' };
   return { label: 'Draft', tone: 'ok' };
+}
+
+/** Primary action plus a ⋯ menu with everything else (YouTube Studio style). */
+export function StreamActions({
+  stream: s,
+  onDelete
+}: {
+  stream: StreamDTO;
+  onDelete?: (s: StreamDTO) => void;
+}) {
+  const active = s.status === 'LIVE' || s.status === 'STARTING';
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/watch/${s.id}`);
+      toast.success('Watch link copied.');
+    } catch {
+      toast.error('Could not copy the link.');
+    }
+  };
+  return (
+    <div className="sl-row" style={{ justifyContent: 'flex-end', gap: 6, flexWrap: 'nowrap' }}>
+      <Link href={`/studio/${s.id}`} className="sl-btn sl-btn-sm">
+        {active ? 'Manage' : 'Go live'}
+      </Link>
+      <Menu
+        width={210}
+        trigger={
+          <button type="button" className="sl-icon-btn" aria-label={`More actions for ${s.title}`}>
+            <MoreVertical size={17} />
+          </button>
+        }
+      >
+        <MenuItem href={`/studio/streams/${s.id}/edit`} icon={<Pencil size={15} />}>
+          Edit details
+        </MenuItem>
+        <MenuItem href={`/watch/${s.id}`} icon={<ExternalLink size={15} />}>
+          Open watch page
+        </MenuItem>
+        <MenuItem onSelect={() => void copyLink()} icon={<Link2 size={15} />}>
+          Copy link
+        </MenuItem>
+        {s.status === 'ENDED' && (
+          <MenuItem href={`/studio/analytics/${s.id}`} icon={<ChartNoAxesColumn size={15} />}>
+            Analytics
+          </MenuItem>
+        )}
+        {onDelete && !active && (
+          <>
+            <MenuSeparator />
+            <MenuItem danger onSelect={() => onDelete(s)} icon={<Trash2 size={15} />}>
+              Delete
+            </MenuItem>
+          </>
+        )}
+      </Menu>
+    </div>
+  );
 }
 
 export function StreamsTable({
@@ -78,29 +137,7 @@ export function StreamsTable({
                 {s.status === 'LIVE' ? s.viewerCount : s.peakViewers || '—'}
               </td>
               <td className="right">
-                <div
-                  className="sl-row"
-                  style={{ justifyContent: 'flex-end', gap: 6, flexWrap: 'nowrap' }}
-                >
-                  <Link href={`/studio/${s.id}`} className="sl-btn sl-btn-sm">
-                    {s.status === 'LIVE' || s.status === 'STARTING' ? 'Manage' : 'Go live'}
-                  </Link>
-                  {s.status === 'ENDED' && (
-                    <Link href={`/studio/analytics/${s.id}`} className="sl-btn sl-btn-sm">
-                      Stats
-                    </Link>
-                  )}
-                  {onDelete && s.status !== 'LIVE' && s.status !== 'STARTING' && (
-                    <button
-                      type="button"
-                      className="sl-btn sl-btn-sm sl-btn-danger"
-                      onClick={() => onDelete(s)}
-                      aria-label={`Delete ${s.title}`}
-                    >
-                      <Icon name="trash" size={15} />
-                    </button>
-                  )}
-                </div>
+                <StreamActions stream={s} onDelete={onDelete} />
               </td>
             </tr>
           );
@@ -149,26 +186,7 @@ export function StreamsList({
                 </small>
               </span>
             </Link>
-            <div className="sl-row" style={{ gap: 6, flexWrap: 'nowrap' }}>
-              <Link href={`/studio/${s.id}`} className="sl-btn sl-btn-sm">
-                {s.status === 'LIVE' || s.status === 'STARTING' ? 'Manage' : 'Go live'}
-              </Link>
-              {s.status === 'ENDED' && (
-                <Link href={`/studio/analytics/${s.id}`} className="sl-btn sl-btn-sm">
-                  Stats
-                </Link>
-              )}
-              {onDelete && s.status !== 'LIVE' && s.status !== 'STARTING' && (
-                <button
-                  type="button"
-                  className="sl-btn sl-btn-sm sl-btn-danger"
-                  onClick={() => onDelete(s)}
-                  aria-label={`Delete ${s.title}`}
-                >
-                  <Icon name="trash" size={15} />
-                </button>
-              )}
-            </div>
+            <StreamActions stream={s} onDelete={onDelete} />
           </div>
         );
       })}

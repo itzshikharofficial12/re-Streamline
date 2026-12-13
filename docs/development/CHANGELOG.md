@@ -14,6 +14,30 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — Studio Streams page completed: filters, search, sort, actions menu, edit details
+
+- **Type:** Frontend / UX
+- **Status:** Validated, awaiting owner review. Branch `feat/studio-dashboard`.
+- **Changes made in this task:**
+  - **Streams page** (`/studio/streams`, YouTube Studio "Content" style, on TanStack Query):
+    - Header with counts ("5 streams · 2 scheduled · N live now") and **Create stream**.
+    - **Filter tabs with counts:** All / Live (includes starting) / Scheduled / Drafts / Ended.
+    - **Search** across title, tags and description.
+    - **Sort:** newest (live first) / oldest / most viewers / title A–Z.
+    - A specific empty state per filter, with a CTA.
+  - **Row actions** (new `StreamActions`, used by the streams table and the dashboard list): a primary **Go live / Manage** button plus a ⋯ menu with **Edit details**, **Open watch page**, **Copy link** (toast), **Analytics** (ended streams) and **Delete** (with confirmation).
+  - **Edit details** page (`/studio/streams/[id]/edit`):
+    - The create form became a shared `components/studio/StreamDetailsForm.tsx` used for both creating and editing.
+    - Edit mode prefills every field (including the current custom thumbnail, which can be replaced or removed) and saves with `PATCH`. The schedule is only sent when it changed.
+    - Buttons: **Save changes** / **Open stream manager**.
+    - This closes the earlier gap where the new fields couldn't be edited after creation.
+  - The Studio top bar title reads "Edit stream" on that route.
+- **Validation:** web typecheck and lint pass. Headless Chrome with 5 streams (2 ended, 2 scheduled, 1 draft):
+  - Tab counts are correct, and the Scheduled, Drafts and Live filters work (Live shows its empty state).
+  - Searching "gsoc" leaves 2 rows. The ⋯ menu shows the correct items.
+  - Edit details opened prefilled; changing the title and turning on 18+ saved (API shows the new title, `isMature: true`, description kept) and returned to `/studio/streams`.
+  - Screenshots checked. The temporary account was deleted.
+
 ### 2026-12-13 — Studio analytics: metric-tab chart, compact stats
 
 - **Type:** Frontend / UX
