@@ -10,6 +10,9 @@ x-node-env: &node-env
   JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET (32+ chars)}
   MEDIA_AUTH_SECRET: ${MEDIA_AUTH_SECRET:?set MEDIA_AUTH_SECRET}
   HLS_SIGNING_SECRET: ${HLS_SIGNING_SECRET:?set HLS_SIGNING_SECRET}
+  # Optional: error monitoring and log verbosity
+  SENTRY_DSN: ${SENTRY_DSN:-}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
   FRONTEND_URL: ${PUBLIC_URL:?set PUBLIC_URL, e.g. https://stream.example.com}
 
 x-build: &build

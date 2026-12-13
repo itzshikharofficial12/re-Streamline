@@ -5,6 +5,7 @@ import { createRateLimiter } from '../../middleware/rateLimit.js';
 import { StreamError } from '../streams/streams.service.js';
 import { reportsService } from '../reports/reports.service.js';
 import { adminService as svc } from './admin.service.js';
+import { reportError } from '../../lib/monitoring.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -23,7 +24,7 @@ function wrap(fn: (req: Request) => Promise<unknown>, status = 200) {
           .json({ success: false, error: { code: err.code, message: err.message } });
         return;
       }
-      console.error('[Admin]', err instanceof Error ? err.message : err);
+      reportError(err, '[Admin]');
       res.status(500).json({
         success: false,
         error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' }

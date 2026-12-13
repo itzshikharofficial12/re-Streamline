@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { waitlistSchema } from '@streamline/validation';
 import { waitlistService, WaitlistConflictError } from './waitlist.service.js';
+import { reportError } from '../../lib/monitoring.js';
 
 export class WaitlistController {
   async join(req: Request, res: Response): Promise<void> {
@@ -42,10 +43,7 @@ export class WaitlistController {
       }
 
       // Log server diagnostic without exposing internal error or sensitive data
-      console.error(
-        '[WaitlistController.join] Unexpected error:',
-        err instanceof Error ? err.message : err
-      );
+      reportError(err, '[WaitlistController.join] Unexpected error');
 
       res.status(500).json({
         success: false,

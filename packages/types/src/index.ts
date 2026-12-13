@@ -412,7 +412,15 @@ export interface NotificationPushEvent {
 /**
  * Reports & admin (launch blockers)
  */
-export const REPORT_REASONS = ['spam', 'harassment', 'hate', 'sexual', 'violence', 'self_harm', 'other'] as const;
+export const REPORT_REASONS = [
+  'spam',
+  'harassment',
+  'hate',
+  'sexual',
+  'violence',
+  'self_harm',
+  'other'
+] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
 export type ReportTargetType = 'STREAM' | 'MESSAGE' | 'USER';
 

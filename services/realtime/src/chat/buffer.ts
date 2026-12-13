@@ -1,4 +1,5 @@
 import { prisma } from '@streamline/database';
+import { reportError } from '../monitoring.js';
 
 export interface PendingMessage {
   id: string;
@@ -69,10 +70,7 @@ export class MessageBuffer {
       } catch (err) {
         // Put the batch back so the next flush retries it.
         for (const m of batch) if (!this.pending.has(m.id)) this.pending.set(m.id, m);
-        console.error(
-          '[chat] failed to persist messages:',
-          err instanceof Error ? err.message : err
-        );
+        reportError(err, '[chat] failed to persist messages');
       }
     });
     return this.flushing;

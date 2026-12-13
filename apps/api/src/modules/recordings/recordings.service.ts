@@ -5,6 +5,7 @@ import { config } from '../../config/env.js';
 import { deleteObject, deletePrefix } from '../../lib/storage.js';
 import { imageUrl } from '../../lib/user.js';
 import { StreamError } from '../streams/streams.service.js';
+import { reportError } from '../../lib/monitoring.js';
 
 const include = {
   stream: {
@@ -104,10 +105,7 @@ export class RecordingsService {
     await prisma.recording.delete({ where: { id } });
     await deleteObject(`thumbnails/rec-${id}.jpg`).catch(() => undefined);
     await deletePrefix(`recordings/${id}/`).catch((err) =>
-      console.error(
-        '[Recordings] failed to delete objects:',
-        err instanceof Error ? err.message : err
-      )
+      reportError(err, '[Recordings] failed to delete objects')
     );
   }
 

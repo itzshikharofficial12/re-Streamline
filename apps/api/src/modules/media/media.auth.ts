@@ -8,6 +8,7 @@ import { hashStreamKey } from '../streams/streams.service.js';
 import { recordingCompleteSchema, usernameSchema } from '@streamline/validation';
 import { recordingsService } from '../recordings/recordings.service.js';
 import { onRecordingReady } from '../notifications/notifications.service.js';
+import { reportError } from '../../lib/monitoring.js';
 
 /** Publishing happens on `live/<username>`; viewers read the same path over HLS. */
 export const PUBLISH_PATH = /^live\/([a-z0-9_]{3,30})$/;
@@ -122,7 +123,7 @@ export function createMediaAuthRouter(): Router {
             : false;
       res.status(allowed ? 200 : 401).end();
     } catch (err) {
-      console.error('[MediaAuth] error:', err instanceof Error ? err.message : err);
+      reportError(err, '[MediaAuth] error');
       res.status(500).end();
     }
   });
@@ -138,10 +139,7 @@ export function createMediaAuthRouter(): Router {
       if (!recordingId) return void res.status(409).json({ success: false });
       res.json({ success: true, data: { recordingId } });
     } catch (err) {
-      console.error(
-        '[MediaAuth] recording start failed:',
-        err instanceof Error ? err.message : err
-      );
+      reportError(err, '[MediaAuth] recording start failed');
       res.status(500).end();
     }
   });
@@ -158,10 +156,7 @@ export function createMediaAuthRouter(): Router {
       if (recording?.status === 'READY') await onRecordingReady(recording).catch(() => undefined);
       res.json({ success: true, data: { recording } });
     } catch (err) {
-      console.error(
-        '[MediaAuth] recording complete failed:',
-        err instanceof Error ? err.message : err
-      );
+      reportError(err, '[MediaAuth] recording complete failed');
       res.status(500).end();
     }
   });

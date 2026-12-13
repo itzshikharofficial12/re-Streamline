@@ -3,6 +3,7 @@ import { analyticsRangeSchema } from '@streamline/validation';
 import { requireAuth } from '../../middleware/auth.js';
 import { StreamError } from '../streams/streams.service.js';
 import { analyticsService as svc } from './analytics.service.js';
+import { reportError } from '../../lib/monitoring.js';
 
 /** /analytics — the signed-in creator's own analytics */
 export function createAnalyticsRouter(): Router {
@@ -21,7 +22,7 @@ export function createAnalyticsRouter(): Router {
     try {
       res.json({ success: true, data: await svc.overview(req.user!.id, range.data) });
     } catch (err) {
-      console.error('[Analytics]', err instanceof Error ? err.message : err);
+      reportError(err, '[Analytics]');
       res.status(500).json({ success: false, error: { code: 'INTERNAL_ERROR', message: 'Error' } });
     }
   });
@@ -42,7 +43,7 @@ export function createAnalyticsRouter(): Router {
           .json({ success: false, error: { code: err.code, message: err.message } });
         return;
       }
-      console.error('[Analytics]', err instanceof Error ? err.message : err);
+      reportError(err, '[Analytics]');
       res.status(500).json({ success: false, error: { code: 'INTERNAL_ERROR', message: 'Error' } });
     }
   });

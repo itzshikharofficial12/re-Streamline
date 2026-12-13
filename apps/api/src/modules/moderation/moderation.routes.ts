@@ -4,6 +4,7 @@ import { requireAuth } from '../../middleware/auth.js';
 import { createRateLimiter } from '../../middleware/rateLimit.js';
 import { StreamError } from '../streams/streams.service.js';
 import { moderationService as svc } from './moderation.service.js';
+import { reportError } from '../../lib/monitoring.js';
 
 function fail(res: Response, err: unknown): void {
   if (err instanceof StreamError) {
@@ -12,7 +13,7 @@ function fail(res: Response, err: unknown): void {
       .json({ success: false, error: { code: err.code, message: err.message } });
     return;
   }
-  console.error('[Moderation] Unexpected error:', err instanceof Error ? err.message : err);
+  reportError(err, '[Moderation] Unexpected error');
   res.status(500).json({
     success: false,
     error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' }

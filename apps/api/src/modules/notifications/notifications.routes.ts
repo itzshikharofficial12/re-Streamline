@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import { requireAuth } from '../../middleware/auth.js';
 import { notificationsService as svc } from './notifications.service.js';
+import { reportError } from '../../lib/monitoring.js';
 
 const internalError = (res: import('express').Response, err: unknown) => {
-  console.error('[Notifications]', err instanceof Error ? err.message : err);
+  reportError(err, '[Notifications]');
   res.status(500).json({
     success: false,
     error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' }

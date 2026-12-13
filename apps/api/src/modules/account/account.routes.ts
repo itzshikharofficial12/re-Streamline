@@ -13,6 +13,7 @@ import { StreamError } from '../streams/streams.service.js';
 import { authService } from '../auth/auth.service.js';
 import { clearAuthCookies, setAuthCookies } from '../auth/auth.controller.js';
 import { AVATAR_MAX_BYTES, accountService as svc } from './account.service.js';
+import { reportError } from '../../lib/monitoring.js';
 
 type Schema<T> = {
   safeParse: (
@@ -52,7 +53,7 @@ function handle<T>(
           .json({ success: false, error: { code: err.code, message: err.message } });
         return;
       }
-      console.error('[Account]', err instanceof Error ? err.message : err);
+      reportError(err, '[Account]');
       res.status(500).json({
         success: false,
         error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' }

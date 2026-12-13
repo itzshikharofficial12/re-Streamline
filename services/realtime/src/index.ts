@@ -1,7 +1,12 @@
 import http from 'node:http';
+import { initMonitoring, installProcessHandlers, flushMonitoring } from './monitoring.js';
 import { Redis } from 'ioredis';
 import { config } from './config.js';
 import { createRealtimeServer } from './server.js';
+import { logger, errMessage } from './monitoring.js';
+
+initMonitoring();
+installProcessHandlers();
 
 const httpServer = http.createServer((req, res) => {
   if (req.url === '/health') {
@@ -19,7 +24,7 @@ const adapterSub = new Redis(config.redisUrl, redisOpts);
 let warned = false;
 for (const r of [pub, sub, adapterSub]) {
   r.on('error', (err) => {
-    if (!warned) console.warn('[realtime] Redis unavailable:', err.message);
+    if (!warned) logger.warn({ err: errMessage(err) }, '[realtime] Redis unavailable');
     warned = true;
   });
   r.on('ready', () => (warned = false));
@@ -28,13 +33,14 @@ for (const r of [pub, sub, adapterSub]) {
 const realtime = await createRealtimeServer(httpServer, { redis: { pub, sub, adapterSub } });
 
 httpServer.listen(config.port, () => {
-  console.log(`[Streamline Realtime] Socket.IO on http://localhost:${config.port}`);
+  logger.info(`[Streamline Realtime] Socket.IO on http://localhost:${config.port}`);
 });
 
 const shutdown = async (signal: string) => {
-  console.log(`[Streamline Realtime] ${signal} received, shutting down`);
+  logger.info(`[Streamline Realtime] ${signal} received, shutting down`);
   await realtime.close();
   for (const r of [pub, sub, adapterSub]) r.disconnect();
+  await flushMonitoring();
   process.exit(0);
 };
 process.on('SIGTERM', () => void shutdown('SIGTERM'));

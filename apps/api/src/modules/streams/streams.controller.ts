@@ -6,6 +6,7 @@ import {
   viewerHeartbeatSchema
 } from '@streamline/validation';
 import { streamsService, StreamError } from './streams.service.js';
+import { reportError } from '../../lib/monitoring.js';
 
 function fail(res: Response, err: unknown, ctx: string): void {
   if (err instanceof StreamError) {
@@ -14,10 +15,7 @@ function fail(res: Response, err: unknown, ctx: string): void {
       .json({ success: false, error: { code: err.code, message: err.message } });
     return;
   }
-  console.error(
-    `[StreamsController.${ctx}] Unexpected error:`,
-    err instanceof Error ? err.message : err
-  );
+  reportError(err, `[StreamsController.${ctx}] Unexpected error`);
   res.status(500).json({
     success: false,
     error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' }

@@ -1,5 +1,6 @@
 import nodemailer, { type Transporter } from 'nodemailer';
 import { config } from '../config/env.js';
+import { logger } from './monitoring.js';
 
 let transport: Transporter | null = null;
 
@@ -23,7 +24,7 @@ export async function sendMail(mail: Mail): Promise<void> {
     return;
   }
   if (!config.mail.smtpUrl) {
-    console.log(`[mail] (SMTP_URL not set) to=${mail.to} subject="${mail.subject}"\n${mail.text}`);
+    logger.info(`[mail] (SMTP_URL not set) to=${mail.to} subject="${mail.subject}"\n${mail.text}`);
     return;
   }
   transport ??= nodemailer.createTransport(config.mail.smtpUrl);

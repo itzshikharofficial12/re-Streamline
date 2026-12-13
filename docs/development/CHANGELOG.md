@@ -14,6 +14,39 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — Launch blockers (6/6): structured logs, error monitoring, error pages
+
+- **Type:** Observability / Reliability / Frontend
+- **Status:** Validated. Branch `feat/launch-blockers`.
+- **Changes made in this task:**
+  - **API and realtime:** new `monitoring.ts` in each service (`apps/api/src/lib/`, `services/realtime/src/`):
+    - Pino logger: JSON in production, single-line pretty output in development (`pino-pretty`, dev dependency), silent in tests. Cookie, authorization and set-cookie headers are redacted.
+    - Optional Sentry (`@sentry/node`), enabled only when `SENTRY_DSN` is set. No tracing by default.
+    - `reportError()` logs the error and sends it to Sentry. Unhandled rejections and uncaught exceptions are also captured, and Sentry is flushed on shutdown.
+    - Every `console.*` call in both services (except the CLIs) now goes through the logger. Unexpected-error branches use `reportError`.
+  - **API middleware** (`middleware/observability.ts`):
+    - `pino-http` writes one log line per request, skipping health checks and heartbeats.
+    - `X-Request-Id`: a well-formed incoming id is reused, otherwise one is generated. It is echoed in the response and exposed through CORS.
+    - Unknown routes return a JSON 404 instead of the Express HTML page.
+    - Malformed JSON returns 400 `INVALID_JSON`, and oversized bodies return 413.
+    - The last-resort error handler returns a generic 500 that includes `requestId`.
+    - The `x-powered-by` header is disabled.
+  - **Web:**
+    - `app/not-found.tsx`: a branded 404 inside the app shell.
+    - `app/(app)/error.tsx`: an error boundary that keeps the shell and offers "Try again".
+    - `app/global-error.tsx`.
+  - **Config:** `LOG_LEVEL` and `SENTRY_DSN` added to the env examples and to `docker-compose.prod.yml`. `DEPLOYMENT.md` has a new "Logs and error monitoring" section.
+- **Validation:**
+  - Tests: API 110 passing (new `observability.test.ts`), realtime 14, web 18 (with `.env` loaded), transcoder 21.
+  - Lint, typecheck and Prettier pass.
+  - A fake Sentry ingest endpoint received the error envelope from `reportError` with `NODE_ENV=production`, and the JSON log line contained the stack.
+  - Dev logs show `WARN: GET /nope 404 1ms`, and `/nope` returns `X-Request-Id`.
+  - Headless Chrome showed the branded 404 page (screenshot checked).
+- **Known limitations:**
+  - The web app has no Sentry SDK yet; browser errors only reach the error boundary and the console.
+  - The transcoder keeps its plain `console` logger.
+  - Logs go to stdout only; there is no log shipping or retention.
+
 ### 2026-12-13 — Launch blockers (5/6): private streams — signed live playback
 
 - **Type:** Security / Media

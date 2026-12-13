@@ -3,6 +3,7 @@ import { signupSchema, loginSchema } from '@streamline/validation';
 import { authService, AuthenticationError } from './auth.service.js';
 import { config } from '../../config/env.js';
 import { accountService } from '../account/account.service.js';
+import { reportError } from '../../lib/monitoring.js';
 
 const ACCESS_TOKEN_COOKIE = 'access_token';
 const REFRESH_TOKEN_COOKIE = 'refresh_token';
@@ -67,12 +68,7 @@ export class AuthController {
       // Verification email is best effort: signup must not fail if mail is down.
       void accountService
         .sendVerification(result.user.id)
-        .catch((err) =>
-          console.error(
-            '[Auth] verification email failed:',
-            err instanceof Error ? err.message : err
-          )
-        );
+        .catch((err) => reportError(err, '[Auth] verification email failed'));
 
       res.status(201).json({
         success: true,
@@ -92,7 +88,7 @@ export class AuthController {
         return;
       }
 
-      console.error('[AuthController.signup]', err);
+      reportError(err, '[AuthController.signup]');
       res.status(500).json({
         success: false,
         error: {
@@ -139,7 +135,7 @@ export class AuthController {
         return;
       }
 
-      console.error('[AuthController.login]', err);
+      reportError(err, '[AuthController.login]');
       res.status(500).json({
         success: false,
         error: {
@@ -191,7 +187,7 @@ export class AuthController {
         return;
       }
 
-      console.error('[AuthController.refresh]', err);
+      reportError(err, '[AuthController.refresh]');
       res.status(500).json({
         success: false,
         error: {

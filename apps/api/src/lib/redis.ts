@@ -1,5 +1,6 @@
 import { Redis } from 'ioredis';
 import { config } from '../config/env.js';
+import { logger, errMessage } from './monitoring.js';
 
 let client: Redis | null = null;
 let warned = false;
@@ -20,7 +21,7 @@ export function getRedis(): Redis {
       warned = false;
     });
     client.on('error', (err) => {
-      if (!warned) console.warn('[Redis] unavailable:', err.message);
+      if (!warned) logger.warn({ err: errMessage(err) }, '[Redis] unavailable');
       warned = true;
     });
   }
