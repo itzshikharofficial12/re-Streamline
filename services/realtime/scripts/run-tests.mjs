@@ -36,7 +36,20 @@ const run = (cmd, args, cwd) => {
 };
 
 console.log(`[tests] database: ${new URL(env.DATABASE_URL).pathname.slice(1)}`);
-run('pnpm', ['exec', 'prisma', 'migrate', 'deploy'], path.join(root, 'packages/database'));
+// The API and realtime suites run in parallel (turbo) and both may try to create the test
+// database on a fresh machine; the loser fails with "unique constraint (datname)". Retry.
+for (let attempt = 1; ; attempt++) {
+  const r = spawnSync('pnpm', ['exec', 'prisma', 'migrate', 'deploy'], {
+    cwd: path.join(root, 'packages/database'),
+    env,
+    stdio: 'inherit',
+    shell: process.platform === 'win32'
+  });
+  if (r.status === 0) break;
+  if (attempt >= 3) process.exit(r.status ?? 1);
+  console.log(`[tests] migrate failed (attempt ${attempt}), retrying…`);
+  await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));
+}
 run(
   'pnpm',
   [

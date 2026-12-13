@@ -14,6 +14,13 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — CI: fix a race creating the test database
+
+- **Type:** CI / Testing
+- **Status:** Validated. Branch `feat/launch-blockers` (PR #9).
+- **Changes made in this task:** `apps/api/scripts/run-tests.mjs` and `services/realtime/scripts/run-tests.mjs` now retry `prisma migrate deploy` up to 3 times. Turbo runs both suites in parallel, and on a fresh CI database both runners tried to create `<db>_test` at the same time. The loser failed with `P2002 Unique constraint failed on the fields: (datname)`; that was the PR #9 CI failure.
+- **Validation:** after dropping `streamline_test` locally and running both suites at once, the API runner logged "migrate failed (attempt 1), retrying…" and then passed (110). Realtime passed (14).
+
 ### 2026-12-13 — Email verification prompt moved to Settings
 
 - **Type:** UI
