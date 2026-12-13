@@ -1,0 +1,102 @@
+import { Router, type Request, type Response } from 'express';
+import { listRecordingsQuerySchema, updateRecordingSchema } from '@streamline/validation';
+import { optionalAuth, requireAuth } from '../../middleware/auth.js';
+import { StreamError } from '../streams/streams.service.js';
+import { recordingsService as svc } from './recordings.service.js';
+
+function fail(res: Response, err: unknown): void {
+  if (err instanceof StreamError) {
+    res
+      .status(err.status)
+      .json({ success: false, error: { code: err.code, message: err.message } });
+    return;
+  }
+  console.error('[Recordings] Unexpected error:', err instanceof Error ? err.message : err);
+  res.status(500).json({
+    success: false,
+    error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' }
+  });
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const notFound = (res: Response) =>
+  res.status(404).json({
+    success: false,
+    error: { code: 'RECORDING_NOT_FOUND', message: 'Recording not found' }
+  });
+
+/** /recordings — VOD of past broadcasts */
+export function createRecordingsRouter(): Router {
+  const router = Router();
+
+  router.get('/', async (req: Request, res: Response) => {
+    const parsed = listRecordingsQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Invalid request',
+          details: parsed.error.format()
+        }
+      });
+      return;
+    }
+    try {
+      res.json({ success: true, data: await svc.list(parsed.data) });
+    } catch (err) {
+      fail(res, err);
+    }
+  });
+
+  router.get('/me', requireAuth, async (req, res) => {
+    try {
+      res.json({ success: true, data: { recordings: await svc.listMine(req.user!.id) } });
+    } catch (err) {
+      fail(res, err);
+    }
+  });
+
+  router.get('/:id', optionalAuth, async (req, res) => {
+    if (!UUID.test(req.params.id)) return void notFound(res);
+    try {
+      res.json({ success: true, data: { recording: await svc.get(req.params.id, req.user?.id) } });
+    } catch (err) {
+      fail(res, err);
+    }
+  });
+
+  router.patch('/:id', requireAuth, async (req, res) => {
+    if (!UUID.test(req.params.id)) return void notFound(res);
+    const parsed = updateRecordingSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Invalid request',
+          details: parsed.error.format()
+        }
+      });
+      return;
+    }
+    try {
+      const recording = await svc.setPublished(req.params.id, req.user!.id, parsed.data.published);
+      res.json({ success: true, data: { recording } });
+    } catch (err) {
+      fail(res, err);
+    }
+  });
+
+  router.delete('/:id', requireAuth, async (req, res) => {
+    if (!UUID.test(req.params.id)) return void notFound(res);
+    try {
+      await svc.remove(req.params.id, req.user!.id);
+      res.status(204).end();
+    } catch (err) {
+      fail(res, err);
+    }
+  });
+
+  return router;
+}

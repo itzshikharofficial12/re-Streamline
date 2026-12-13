@@ -13,6 +13,9 @@ import {
 } from './modules/streams/streams.routes.js';
 import { createUsersRouter } from './modules/users/users.routes.js';
 import { createModerationRouter } from './modules/moderation/moderation.routes.js';
+import { createRecordingsRouter } from './modules/recordings/recordings.routes.js';
+import { createAnalyticsRouter } from './modules/analytics/analytics.routes.js';
+import { createNotificationsRouter } from './modules/notifications/notifications.routes.js';
 import { createWaitlistRouter } from './modules/waitlist/waitlist.routes.js';
 
 export function createApp(): express.Application {
@@ -47,7 +50,10 @@ export function createApp(): express.Application {
         streamKey: '/stream-key',
         categories: '/categories',
         users: '/users',
-        moderation: '/moderation'
+        moderation: '/moderation',
+        recordings: '/recordings',
+        analytics: '/analytics',
+        notifications: '/notifications'
       }
     });
   });
@@ -71,6 +77,9 @@ export function createApp(): express.Application {
   app.use('/categories', createCategoriesRouter());
   app.use('/users', createUsersRouter());
   app.use('/moderation', createModerationRouter());
+  app.use('/recordings', createRecordingsRouter());
+  app.use('/analytics', createAnalyticsRouter());
+  app.use('/notifications', createNotificationsRouter());
   app.use('/waitlist', createWaitlistRouter());
   app.use('/api/waitlist', createWaitlistRouter());
 

@@ -5,6 +5,9 @@ import { prisma } from '@streamline/database';
 import { verifyPublishToken } from '@streamline/auth';
 import { config } from '../../config/env.js';
 import { hashStreamKey } from '../streams/streams.service.js';
+import { recordingCompleteSchema, usernameSchema } from '@streamline/validation';
+import { recordingsService } from '../recordings/recordings.service.js';
+import { onRecordingReady } from '../notifications/notifications.service.js';
 
 /** Publishing happens on `live/<username>`; viewers read the same path over HLS. */
 export const PUBLISH_PATH = /^live\/([a-z0-9_]{3,30})$/;
@@ -89,6 +92,45 @@ export function createMediaAuthRouter(): Router {
       res.status(allowed ? 200 : 401).end();
     } catch (err) {
       console.error('[MediaAuth] error:', err instanceof Error ? err.message : err);
+      res.status(500).end();
+    }
+  });
+
+  // ---- recordings (called by the transcoder, ADR-0007) ---------------------
+
+  router.post('/recordings/start', async (req: Request, res: Response) => {
+    if (!secretMatches(req.query.secret)) return void res.status(401).end();
+    const username = usernameSchema.safeParse(req.body?.username);
+    if (!username.success) return void res.status(400).end();
+    try {
+      const recordingId = await recordingsService.startForUser(username.data);
+      if (!recordingId) return void res.status(409).json({ success: false });
+      res.json({ success: true, data: { recordingId } });
+    } catch (err) {
+      console.error(
+        '[MediaAuth] recording start failed:',
+        err instanceof Error ? err.message : err
+      );
+      res.status(500).end();
+    }
+  });
+
+  router.post('/recordings/:id/complete', async (req: Request, res: Response) => {
+    if (!secretMatches(req.query.secret)) return void res.status(401).end();
+    const stats = recordingCompleteSchema.safeParse(req.body);
+    if (!stats.success || !/^[0-9a-f-]{36}$/i.test(req.params.id))
+      return void res.status(400).end();
+    try {
+      const { result, recording } = await recordingsService.complete(req.params.id, stats.data);
+      if (result === 'gone') return void res.status(404).end();
+      if (result === 'still-live') return void res.status(409).end();
+      if (recording?.status === 'READY') await onRecordingReady(recording).catch(() => undefined);
+      res.json({ success: true, data: { recording } });
+    } catch (err) {
+      console.error(
+        '[MediaAuth] recording complete failed:',
+        err instanceof Error ? err.message : err
+      );
       res.status(500).end();
     }
   });

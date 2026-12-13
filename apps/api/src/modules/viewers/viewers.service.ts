@@ -11,6 +11,11 @@ import { getRedis, redisReady } from '../../lib/redis.js';
  */
 const key = (streamId: string) => `viewers:${streamId}`;
 
+/** Per-stream, per-day HyperLogLog of viewer keys (unique viewers for analytics). */
+export const uniqueKey = (streamId: string, day: Date) =>
+  `uv:${streamId}:${day.toISOString().slice(0, 10)}`;
+const UNIQUE_TTL_SECONDS = 400 * 24 * 3600;
+
 export async function recordHeartbeat(
   streamId: string,
   viewerKey: string,
@@ -24,6 +29,8 @@ export async function recordHeartbeat(
       .zremrangebyscore(key(streamId), 0, now - config.viewers.windowMs)
       .pexpire(key(streamId), config.viewers.windowMs * 4)
       .zcard(key(streamId))
+      .pfadd(uniqueKey(streamId, new Date(now)), viewerKey)
+      .expire(uniqueKey(streamId, new Date(now)), UNIQUE_TTL_SECONDS)
       .exec();
     const count = results?.[3]?.[1];
     return typeof count === 'number' ? count : null;
@@ -58,4 +65,23 @@ export async function clearViewers(streamId: string): Promise<void> {
   await getRedis()
     .del(key(streamId))
     .catch(() => undefined);
+}
+
+/** Unique viewers across the given streams and days (HyperLogLog union). */
+export async function countUniqueViewers(streamIds: string[], days: Date[]): Promise<number> {
+  if (streamIds.length === 0 || days.length === 0 || !redisReady()) return 0;
+  const keys = streamIds.flatMap((id) => days.map((d) => uniqueKey(id, d)));
+  try {
+    let total = 0;
+    // PFCOUNT over many keys is a union; chunk to keep commands reasonable.
+    if (keys.length <= 2000) return await getRedis().pfcount(...keys);
+    const tmp = `uv:tmp:${Date.now()}:${Math.random()}`;
+    for (let i = 0; i < keys.length; i += 2000)
+      await getRedis().pfmerge(tmp, ...keys.slice(i, i + 2000));
+    total = await getRedis().pfcount(tmp);
+    await getRedis().del(tmp);
+    return total;
+  } catch {
+    return 0;
+  }
 }
