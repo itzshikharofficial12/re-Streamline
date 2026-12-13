@@ -5,22 +5,23 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ChevronRight,
+  ChevronDown,
   Clapperboard,
   Compass,
   Heart,
-  LayoutList,
-  Radio,
+  Home,
+  Play,
   Search,
   Settings,
-  Shield
+  Shield,
+  UserRound
 } from 'lucide-react';
 import { isStaff } from '@streamline/types';
 import { categoryMeta } from '@/lib/categories';
-import { Tip } from '@/components/app/primitives';
+import { Menu, MenuItem, MenuSeparator } from '@/components/app/primitives';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
-import { Avatar } from '@/components/app/ui';
+import { Avatar, formatDuration, thumbStyle } from '@/components/app/ui';
 import {
   GoLiveButton,
   NotificationsBell,
@@ -33,9 +34,9 @@ import {
 const GROUPS: NavGroup[] = [
   {
     items: [
-      { href: '/discover', label: 'Discover', icon: <Compass size={20} />, match: /^\/watch\// },
-      { href: '/following', label: 'Following', icon: <Heart size={20} /> },
-      { href: '/browse', label: 'Browse', icon: <LayoutList size={20} />, exact: true }
+      { href: '/discover', label: 'Home', icon: <Home size={21} />, match: /^\/watch\// },
+      { href: '/browse', label: 'Explore', icon: <Compass size={21} /> },
+      { href: '/following', label: 'Following', icon: <Heart size={21} /> }
     ]
   }
 ];
@@ -71,7 +72,7 @@ function SearchBox() {
         ref={ref}
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="Search streams, channels, tags"
+        placeholder="Search"
         aria-label="Search streams"
       />
       <kbd>⌘K</kbd>
@@ -88,52 +89,46 @@ export function useLiveStreams() {
   });
 }
 
-function CategoryNav() {
+/** "All ▾" category picker next to the search bar. */
+function CategoryMenu() {
+  const router = useRouter();
   const params = useSearchParams();
-  const pathname = usePathname();
-  const active = pathname === '/browse' ? params?.get('category') : null;
   const { data: categories } = useQuery({
     queryKey: ['categories'],
     queryFn: api.streams.categories,
     staleTime: 300_000
   });
-  const { data: live } = useLiveStreams();
-  if (!categories?.length) return null;
-  const counts = new Map<string, number>();
-  for (const s of live ?? [])
-    if (s.category) counts.set(s.category.slug, (counts.get(s.category.slug) ?? 0) + 1);
+  const current = categories?.find((c) => c.slug === params?.get('category'));
   return (
-    <nav className="sl-nav-group" aria-label="Categories">
-      <div className="sl-nav-label">Categories</div>
-      {categories.map((c) => {
+    <Menu
+      align="start"
+      width={220}
+      trigger={
+        <button type="button" className="sl-pill-select" aria-label="Choose a category">
+          {current?.name ?? 'All'}
+          <ChevronDown size={16} />
+        </button>
+      }
+    >
+      <MenuItem onSelect={() => router.push('/browse')}>All categories</MenuItem>
+      <MenuSeparator />
+      {(categories ?? []).map((c) => {
         const { icon: CatIcon, tint } = categoryMeta(c.slug);
-        const n = counts.get(c.slug) ?? 0;
         return (
-          <Link
+          <MenuItem
             key={c.id}
-            href={`/browse?category=${c.slug}`}
-            className={`sl-nav-item sl-cat-item ${active === c.slug ? 'on' : ''}`}
+            icon={<CatIcon size={16} style={{ color: tint }} />}
+            onSelect={() => router.push(`/browse?category=${c.slug}`)}
           >
-            <span
-              className="sl-cat-ic"
-              style={{ color: tint, background: `color-mix(in srgb, ${tint} 14%, transparent)` }}
-            >
-              <CatIcon size={15} />
-            </span>
             {c.name}
-            {n > 0 && (
-              <span className="sl-live-count" aria-label={`${n} live`}>
-                {n}
-              </span>
-            )}
-          </Link>
+          </MenuItem>
         );
       })}
-    </nav>
+    </Menu>
   );
 }
 
-/** Followed channels, live ones first (Twitch-style). Hidden until you follow someone. */
+/** Followed channels, live ones first. Hidden until you follow someone. */
 function FollowedChannels() {
   const { user } = useSession();
   const { data } = useQuery({
@@ -145,9 +140,9 @@ function FollowedChannels() {
   if (!user || !data?.length) return null;
   const list = [...data].sort((a, b) => Number(!!b.liveStream) - Number(!!a.liveStream));
   return (
-    <div className="sl-nav-group">
-      <div className="sl-nav-label">Followed channels</div>
-      {list.slice(0, 8).map((c) => (
+    <div className="sl-side-section">
+      <div className="sl-side-title">Following</div>
+      {list.slice(0, 6).map((c) => (
         <Link
           key={c.username}
           href={c.liveStream ? `/watch/${c.liveStream.id}` : `/channel/${c.username}`}
@@ -155,7 +150,7 @@ function FollowedChannels() {
           title={c.liveStream ? `${c.username} — ${c.liveStream.title}` : c.username}
         >
           <span className={`sl-chan-av ${c.liveStream ? 'live' : ''}`}>
-            <Avatar name={c.username} size={26} />
+            <Avatar name={c.username} size={28} />
           </span>
           <span className="sl-chan-meta">
             <b>{c.username}</b>
@@ -168,64 +163,88 @@ function FollowedChannels() {
   );
 }
 
-/** Bottom of the sidebar: Creator Studio card, admin link and the profile row (or sign-up). */
-function SidebarFooter() {
+/** Account links (profile, settings) and the special areas (Creator Studio, Admin console). */
+function AccountNav() {
   const { user, loading } = useSession();
-  if (loading) return null;
-  if (!user) {
-    return (
-      <div className="sl-side-foot">
-        <div className="sl-studio-card guest">
-          <span className="sl-studio-ic">
-            <Radio size={18} />
-          </span>
-          <b>Stream on StreamLine</b>
-          <span>Go live from your browser in seconds. No software needed.</span>
-        </div>
-        <div className="sl-row" style={{ gap: 8, flexWrap: 'nowrap' }}>
-          <Link href="/login" className="sl-btn sl-btn-sm" style={{ flex: 1 }}>
-            Log in
-          </Link>
-          <Link href="/signup" className="sl-btn sl-btn-sm sl-btn-primary" style={{ flex: 1 }}>
-            Sign up
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  const pathname = usePathname() ?? '';
+  if (loading || !user) return null;
+  const on = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   return (
-    <div className="sl-side-foot">
-      <Link href="/studio" className="sl-studio-card">
-        <span className="sl-studio-ic">
-          <Clapperboard size={18} />
-        </span>
-        <span className="sl-studio-text">
-          <b>Creator Studio</b>
-          <span>Go live, analytics, recordings</span>
-        </span>
-        <ChevronRight size={16} className="sl-studio-arrow" />
+    <nav className="sl-nav-group" aria-label="Account">
+      <Link
+        href={`/channel/${user.username}`}
+        className={`sl-nav-item ${on(`/channel/${user.username}`) ? 'on' : ''}`}
+      >
+        <UserRound size={21} />
+        Profile
+      </Link>
+      <Link href="/settings" className={`sl-nav-item ${on('/settings') ? 'on' : ''}`}>
+        <Settings size={21} />
+        Settings
+      </Link>
+      <Link href="/studio" className="sl-nav-item sl-nav-special">
+        <Clapperboard size={21} />
+        Creator Studio
+        <span className="sl-tag-accent">Create</span>
       </Link>
       {isStaff(user.role) && (
-        <Link href="/admin" className="sl-nav-item sl-admin-link">
-          <Shield size={18} />
+        <Link href="/admin" className="sl-nav-item sl-nav-special">
+          <Shield size={21} />
           Admin console
-          <span className="sl-mini-badge">{user.role === 'SUPER_ADMIN' ? 'Super' : 'Staff'}</span>
+          <span className="sl-tag-amber">{user.role === 'SUPER_ADMIN' ? 'Super' : 'Staff'}</span>
         </Link>
       )}
-      <div className="sl-profile">
-        <Link href={`/channel/${user.username}`} className="sl-profile-main" title="Your channel">
-          <Avatar name={user.username} size={36} src={user.avatarUrl} />
-          <span>
-            <b>{user.displayName || user.username}</b>
-            <small>@{user.username}</small>
-          </span>
-        </Link>
-        <Tip label="Settings">
-          <Link href="/settings" className="sl-icon-btn" aria-label="Settings">
-            <Settings size={18} />
-          </Link>
-        </Tip>
-      </div>
+    </nav>
+  );
+}
+
+/** Bottom of the sidebar: latest replays with play buttons (like "continue watching"). */
+function SidebarReplays() {
+  const { user, loading } = useSession();
+  const { data } = useQuery({
+    queryKey: ['recordings', 'recent'],
+    queryFn: async () => (await api.recordings.list({ limit: 9 })).recordings,
+    refetchInterval: 60_000
+  });
+  if (loading) return null;
+  const list = (data ?? []).slice(0, 3);
+  return (
+    <div className="sl-side-foot">
+      {list.length > 0 && (
+        <div className="sl-side-section">
+          <div className="sl-side-title">Recent replays</div>
+          {list.map((r) => (
+            <Link key={r.id} href={`/vod/${r.id}`} className="sl-mini-replay">
+              <span className="sl-mini-thumb" style={thumbStyle(r.id)}>
+                {r.thumbnailUrl && <img src={r.thumbnailUrl} alt="" loading="lazy" />}
+              </span>
+              <span className="sl-mini-meta">
+                <b>{r.title}</b>
+                <small>
+                  {r.creator.username} · {formatDuration(r.durationSeconds)}
+                </small>
+              </span>
+              <span className="sl-mini-play" aria-hidden="true">
+                <Play size={12} fill="currentColor" />
+              </span>
+            </Link>
+          ))}
+        </div>
+      )}
+      {!user && (
+        <div className="sl-side-guest">
+          <b>Join StreamLine</b>
+          <span>Follow channels, chat live and go live from your browser.</span>
+          <div className="sl-row" style={{ gap: 8, flexWrap: 'nowrap' }}>
+            <Link href="/login" className="sl-btn sl-btn-sm" style={{ flex: 1 }}>
+              Log in
+            </Link>
+            <Link href="/signup" className="sl-btn sl-btn-sm sl-btn-primary" style={{ flex: 1 }}>
+              Sign up
+            </Link>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -238,15 +257,18 @@ export function ViewerShell({ children }: { children: ReactNode }) {
       home="/discover"
       groups={GROUPS}
       sidebarExtra={
-        <Suspense fallback={null}>
+        <>
+          <AccountNav />
           <FollowedChannels />
-          <CategoryNav />
-        </Suspense>
+        </>
       }
-      sidebarFooter={<SidebarFooter />}
+      sidebarFooter={<SidebarReplays />}
       topLeft={
         <Suspense fallback={<div className="sl-search" />}>
-          <SearchBox />
+          <div className="sl-top-search">
+            <CategoryMenu />
+            <SearchBox />
+          </div>
         </Suspense>
       }
       topRight={
@@ -254,10 +276,7 @@ export function ViewerShell({ children }: { children: ReactNode }) {
           {user && <GoLiveButton />}
           <ThemeToggle />
           {user && <NotificationsBell />}
-          {/* On desktop the profile lives in the sidebar; the avatar menu is for small screens. */}
-          <span className="sl-only-compact">
-            <UserMenu />
-          </span>
+          <UserMenu />
         </>
       }
     >

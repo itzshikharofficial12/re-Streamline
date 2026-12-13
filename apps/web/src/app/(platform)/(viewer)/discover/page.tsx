@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Clapperboard, Eye, Play, Radio, Video } from 'lucide-react';
 import type { CategoryDTO, RecordingDTO, StreamDTO } from '@streamline/types';
@@ -28,122 +29,155 @@ function timeAgo(iso: string): string {
   return d === 1 ? 'yesterday' : `${d} days ago`;
 }
 
-/** Big featured slot: the most-watched live stream. */
-function LiveHero({ stream }: { stream: StreamDTO }) {
+/** Full-bleed featured banner with the text over the image (shared by live / replay). */
+function Banner({
+  href,
+  seed,
+  image,
+  live,
+  badge,
+  chips,
+  title,
+  creator,
+  meta,
+  description,
+  primary,
+  secondary
+}: {
+  href: string;
+  seed: string;
+  image: string | null;
+  live?: boolean;
+  badge: ReactNode;
+  chips: string[];
+  title: string;
+  creator: string;
+  meta: string;
+  description?: string | null;
+  primary: string;
+  secondary?: { href: string; label: string };
+}) {
   return (
-    <section className="sl-hero" aria-label="Featured live stream">
+    <section className="sl-banner2" aria-label={title}>
       <Link
-        href={`/watch/${stream.id}`}
-        className="sl-hero-media sl-thumb"
-        style={thumbStyle(stream.id)}
+        href={href}
+        className="sl-banner2-media"
+        style={thumbStyle(seed)}
+        tabIndex={-1}
+        aria-hidden="true"
       >
-        <ThumbImage src={stream.thumbnailUrl} live />
-        <span className="sl-hero-play" aria-hidden="true">
-          <Play size={26} fill="currentColor" />
-        </span>
-        <span className="sl-badge sl-badge-live sl-thumb-tl">Live</span>
-        <span className="sl-thumb-bl">
-          <Eye size={13} /> {formatViewers(stream.viewerCount)} watching
-        </span>
+        <ThumbImage src={image} live={live} />
       </Link>
-      <div className="sl-hero-info">
-        <span className="sl-eyebrow live">
-          <span className="sl-live-dot" /> Live now
-          {stream.category ? ` · ${stream.category.name}` : ''}
-        </span>
-        <h1>{stream.title}</h1>
-        <Link href={`/channel/${stream.creator.username}`} className="sl-hero-creator">
-          <Avatar name={stream.creator.username} size={40} />
-          <span>
-            <b>{stream.creator.username}</b>
-            {stream.startedAt && <small>Started {timeAgo(stream.startedAt)}</small>}
-          </span>
-        </Link>
-        {stream.description && <p className="sl-hero-desc">{stream.description}</p>}
-        {stream.tags.length > 0 && (
-          <div className="sl-row" style={{ gap: 6 }}>
-            {stream.tags.slice(0, 4).map((t) => (
-              <Link key={t} href={`/browse?tag=${t}`} className="sl-badge sl-badge-soft">
-                #{t}
-              </Link>
+      <div className="sl-banner2-scrim" aria-hidden="true" />
+      <div className="sl-banner2-top">{badge}</div>
+      <div className="sl-banner2-body">
+        {chips.length > 0 && (
+          <div className="sl-banner2-chips">
+            {chips.map((c) => (
+              <span key={c} className="sl-glass-chip">
+                {c}
+              </span>
             ))}
           </div>
         )}
-        <div className="sl-hero-actions">
-          <Link href={`/watch/${stream.id}`} className="sl-btn sl-btn-primary sl-btn-lg">
+        <h1>{title}</h1>
+        <Link href={`/channel/${creator}`} className="sl-banner2-creator">
+          <Avatar name={creator} size={30} />
+          <b>{creator}</b>
+          <span>· {meta}</span>
+        </Link>
+        {description && <p>{description}</p>}
+        <div className="sl-banner2-actions">
+          <Link href={href} className="sl-btn-white">
             <Play size={16} fill="currentColor" />
-            Watch now
+            {primary}
           </Link>
+          {secondary && (
+            <Link href={secondary.href} className="sl-btn-glass">
+              <Video size={16} />
+              {secondary.label}
+            </Link>
+          )}
         </div>
       </div>
     </section>
   );
 }
 
-/** When nobody is live: feature the latest replay so the page never looks empty. */
+function LiveHero({ stream }: { stream: StreamDTO }) {
+  return (
+    <Banner
+      href={`/watch/${stream.id}`}
+      seed={stream.id}
+      image={stream.thumbnailUrl}
+      live
+      badge={
+        <>
+          <span className="sl-glass-chip live">
+            <span className="sl-live-dot" /> Live now
+          </span>
+          <span className="sl-glass-chip">
+            <Eye size={14} /> {formatViewers(stream.viewerCount)} watching
+          </span>
+        </>
+      }
+      chips={[
+        ...(stream.category ? [stream.category.name] : []),
+        ...stream.tags.slice(0, 3).map((t) => `#${t}`)
+      ]}
+      title={stream.title}
+      creator={stream.creator.username}
+      meta={stream.startedAt ? `started ${timeAgo(stream.startedAt)}` : 'live'}
+      description={stream.description}
+      primary="Watch now"
+    />
+  );
+}
+
 function ReplayHero({ rec, signedIn }: { rec: RecordingDTO; signedIn: boolean }) {
   return (
-    <section className="sl-hero" aria-label="Latest replay">
-      <Link href={`/vod/${rec.id}`} className="sl-hero-media sl-thumb" style={thumbStyle(rec.id)}>
-        <ThumbImage src={rec.thumbnailUrl} />
-        <span className="sl-hero-play" aria-hidden="true">
-          <Play size={26} fill="currentColor" />
-        </span>
-        <span className="sl-badge sl-badge-dark sl-thumb-tl">Replay</span>
-        <span className="sl-thumb-bl">{formatDuration(rec.durationSeconds)}</span>
-      </Link>
-      <div className="sl-hero-info">
-        <span className="sl-eyebrow">
-          <Radio size={14} /> Nobody&apos;s live right now · catch up on the latest
-        </span>
-        <h1>{rec.title}</h1>
-        <Link href={`/channel/${rec.creator.username}`} className="sl-hero-creator">
-          <Avatar name={rec.creator.username} size={40} />
-          <span>
-            <b>{rec.creator.username}</b>
-            <small>
-              Streamed {timeAgo(rec.startedAt)}
-              {rec.category ? ` · ${rec.category.name}` : ''}
-            </small>
+    <Banner
+      href={`/vod/${rec.id}`}
+      seed={rec.id}
+      image={rec.thumbnailUrl}
+      badge={
+        <>
+          <span className="sl-glass-chip">
+            <Clapperboard size={14} /> Latest replay
           </span>
-        </Link>
-        <div className="sl-hero-actions">
-          <Link href={`/vod/${rec.id}`} className="sl-btn sl-btn-primary sl-btn-lg">
-            <Play size={16} fill="currentColor" />
-            Watch replay
-          </Link>
-          <Link href={signedIn ? '/studio/streams' : '/signup'} className="sl-btn sl-btn-lg">
-            <Video size={16} />
-            {signedIn ? 'Go live yourself' : 'Start streaming'}
-          </Link>
-        </div>
-      </div>
-    </section>
+          <span className="sl-glass-chip">{formatDuration(rec.durationSeconds)}</span>
+        </>
+      }
+      chips={rec.category ? [rec.category.name] : []}
+      title={rec.title}
+      creator={rec.creator.username}
+      meta={`streamed ${timeAgo(rec.startedAt)}`}
+      description="Nobody is live right now. Catch up on the latest broadcast."
+      primary="Watch replay"
+      secondary={{
+        href: signedIn ? '/studio/streams' : '/signup',
+        label: signedIn ? 'Go live yourself' : 'Start streaming'
+      }}
+    />
   );
 }
 
 /** Nothing live and no replays yet (fresh install). */
 function WelcomeHero({ signedIn }: { signedIn: boolean }) {
   return (
-    <section className="sl-hero sl-hero-welcome" aria-label="Welcome">
-      <div className="sl-hero-info">
-        <span className="sl-eyebrow">
-          <Radio size={14} /> Welcome to StreamLine
-        </span>
-        <h1>Live streams, straight from the browser.</h1>
-        <p className="sl-hero-desc">
-          Nobody is live yet. Start the first stream: no software to install, just your camera.
-        </p>
-        <div className="sl-hero-actions">
-          <Link
-            href={signedIn ? '/studio/streams' : '/signup'}
-            className="sl-btn sl-btn-primary sl-btn-lg"
-          >
-            <Video size={16} />
-            {signedIn ? 'Go live' : 'Create an account'}
-          </Link>
-        </div>
-      </div>
+    <section className="sl-welcome">
+      <span className="sl-glass-chip">
+        <Radio size={14} /> Welcome to StreamLine
+      </span>
+      <h1>Live streams, straight from the browser.</h1>
+      <p>Nobody is live yet. Start the first stream: no software to install, just your camera.</p>
+      <Link
+        href={signedIn ? '/studio/streams' : '/signup'}
+        className="sl-btn sl-btn-primary sl-btn-lg"
+      >
+        <Video size={16} />
+        {signedIn ? 'Go live' : 'Create an account'}
+      </Link>
     </section>
   );
 }
@@ -167,8 +201,10 @@ function CategoryTiles({ categories, live }: { categories: CategoryDTO[]; live: 
             <span className="sl-cat-tile-ic">
               <CatIcon size={22} />
             </span>
-            <b>{c.name}</b>
-            <small>{n > 0 ? `${n} live now` : 'Browse replays'}</small>
+            <span className="sl-cat-tile-text">
+              <b>{c.name}</b>
+              <small>{n > 0 ? `${n} live now` : 'Browse replays'}</small>
+            </span>
           </Link>
         );
       })}

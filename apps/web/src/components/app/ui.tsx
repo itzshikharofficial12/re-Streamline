@@ -4,16 +4,6 @@ import type { RecordingDTO, StreamDTO, StreamStatus } from '@streamline/types';
 import { Icon, type IconName } from './Icon';
 
 const AVATAR_COLORS = ['#8B7BFF', '#4FB99F', '#6FB1EE', '#E8648C', '#F2A33A', '#5B46F5', '#22A06B'];
-const MESHES = [
-  ['#7C6BFF', '#2A1B6B', '#4FB99F'],
-  ['#E8648C', '#3B1B4F', '#F2A33A'],
-  ['#4FB99F', '#0E3B4A', '#6FB1EE'],
-  ['#6FB1EE', '#1B2A6B', '#A394F0'],
-  ['#F2A33A', '#4A1B3B', '#E8648C'],
-  ['#A394F0', '#1B1B4F', '#6FB1EE'],
-  ['#22A06B', '#0F2A3B', '#4FB99F'],
-  ['#5B46F5', '#1B1040', '#E8648C']
-];
 
 /** "1 watching", "1.2K watching". */
 export function formatViewers(n: number): string {
@@ -40,11 +30,10 @@ export function formatBytes(bytes: number): string {
 const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 
 /** Deterministic gradient "thumbnail" until real stream thumbnails exist. */
+/** Flat placeholder colour for a thumbnail that has no image yet (no decorative gradients). */
+const FLATS = ['#2b2f33', '#2e2b33', '#2b3330', '#33302b', '#2b2e36', '#332b2f'];
 export function thumbStyle(seed: string): React.CSSProperties {
-  const [a, b, c] = MESHES[hash(seed) % MESHES.length];
-  return {
-    background: `radial-gradient(70% 90% at 15% 15%, ${a}cc, transparent 60%), radial-gradient(60% 80% at 90% 90%, ${c}99, transparent 60%), linear-gradient(135deg, ${b}, #0b0b16)`
-  };
+  return { background: FLATS[hash(seed) % FLATS.length] };
 }
 
 export function Avatar({

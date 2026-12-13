@@ -14,6 +14,35 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — Theme v3 (owner's reference): neutral charcoal + mint, floating sidebar, banner hero, no gradients
+
+- **Type:** Frontend / Design
+- **Status:** Validated, awaiting owner review. Branch `feat/ui-foundation` (PR #10).
+- **Changes made in this task** (follows the owner's reference screenshot and the "no gradient stuff" request):
+  - **Theme tokens** (appended "Theme v3" layer in `styles/app.css`): neutral charcoal dark (`#141416` / `#1d1d20`) and a neutral light theme, with a single **mint** accent (`#5fe0bf` dark / `#0f9f7f` light).
+    - Body font is now **Outfit** (`next/font`); Geist Mono stays for code.
+    - **Removed every decorative gradient:** primary buttons (also the dark override), Creator Studio card, hero radial, category tiles, creator band, and the mesh placeholders behind thumbnails (now flat colours).
+    - Kept: image scrims for text legibility and the skeleton shimmer.
+  - **Layout:**
+    - The sidebar is a floating rounded panel (28px). The main area has no frame.
+    - Top bar: an "All ▾" category pill (Radix menu → `/browse?category=`), a wide pill search, round icon buttons and the avatar.
+    - Pill buttons and inputs, 22px cards, 18px thumbnails, no shadows.
+  - **Viewer sidebar:**
+    - Home / Explore / Following, using large items with the accent colour for the active item and no pill.
+    - Profile and Settings.
+    - **Creator Studio** with a mint "Create" tag; **Admin console** with an amber "Super"/"Staff" tag (staff only).
+    - Followed channels (only when following someone).
+    - A **Recent replays** list at the bottom with thumbnails and round play buttons ("continue watching"-style).
+    - Guests get a "Join StreamLine" box.
+    - The categories list moved out of the sidebar into the top-bar menu and the Discover tiles.
+  - **Discover hero:** a full-bleed image banner with glass chips (Live now · viewers, or Latest replay · duration), category/tag chips, a large title, creator, description, a **white "Watch now/replay" pill** and a glass secondary button. The text block grows with its content, so it doesn't overlap on phones.
+  - **Category tiles:** horizontal, flat, with a tinted icon.
+  - Studio and Admin pick up the same look automatically.
+- **Validation:**
+  - Web typecheck and lint pass; web tests pass.
+  - Headless Chrome screenshots checked: dark and light Discover as a signed-in super admin (with follows), page bottom, a 420px phone (overlap fixed), and the Studio dashboard in the new theme.
+  - Temporary accounts were deleted.
+
 ### 2026-12-13 — Discover page and viewer sidebar redesign
 
 - **Type:** Frontend / UX
