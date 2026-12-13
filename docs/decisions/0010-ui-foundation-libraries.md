@@ -27,7 +27,11 @@ Added in the foundation step:
 | `@radix-ui/react-dropdown-menu`, `react-dialog`, `react-tooltip` | Accessible unstyled primitives, wrapped in `components/app/primitives.tsx` (`Menu`, `Modal`, `Tip`, `Skeleton`) |
 | `@tanstack/react-query`                                          | Shared data cache. Pages move onto it as they are refactored                                                    |
 
-Planned for later steps, each added only when used: `@vidstack/react` (player), `cmdk`
+**Player (step 3):** `@videojs/react` + `@videojs/hlsjs-video` (Video.js 10, neutral skin) in
+`components/app/VideoPlayer.tsx`. Vidstack was evaluated first but is deprecated (security-only
+until January 2028), and its maintainers point to Video.js 10 as the successor.
+
+Planned for later steps, each added only when used: `cmdk`
 (⌘K), `motion`, `react-hook-form` + `@hookform/resolvers`, `date-fns`, `vaul`, `recharts`,
 `eslint-plugin-jsx-a11y`, Playwright.
 

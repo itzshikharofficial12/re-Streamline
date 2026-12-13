@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import type { RecordingDTO } from '@streamline/types';
 import { api, ApiError } from '@/lib/api';
-import { HlsPlayer } from '@/components/app/HlsPlayer';
+import { VideoPlayer } from '@/components/app/VideoPlayer';
+import { PlayerSkeleton } from '@/components/app/primitives';
 import { Avatar, EmptyState, RecordingCard, formatDuration } from '@/components/app/ui';
 
 export default function VodPage() {
@@ -42,12 +43,14 @@ export default function VodPage() {
       </div>
     );
   }
-  if (!rec) return <p className="sl-muted">Loading recording…</p>;
+  if (!rec) return <PlayerSkeleton />;
 
   return (
     <>
       {rec.playbackUrl ? (
-        <HlsPlayer src={rec.playbackUrl} />
+        <div className="sl-player">
+          <VideoPlayer src={rec.playbackUrl} title={rec.title} />
+        </div>
       ) : (
         <div className="sl-player">
           <div className="sl-player-state">

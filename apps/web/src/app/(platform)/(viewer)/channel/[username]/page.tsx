@@ -17,6 +17,7 @@ import { FollowButton } from '@/components/app/FollowButton';
 import { ReportDialog } from '@/components/app/ReportDialog';
 import { useSession } from '@/lib/session';
 import { Icon } from '@/components/app/Icon';
+import { CardGridSkeleton, Skeleton } from '@/components/app/primitives';
 
 export default function ChannelPage() {
   const { username } = useParams<{ username: string }>();
@@ -62,7 +63,13 @@ export default function ChannelPage() {
       </div>
     );
   }
-  if (!channel) return <p className="sl-muted">Loading channel…</p>;
+  if (!channel)
+    return (
+      <div role="status" aria-label="Loading channel">
+        <Skeleton height={220} radius={16} style={{ marginBottom: 24 }} />
+        <CardGridSkeleton count={4} />
+      </div>
+    );
 
   const live = channel.liveStream;
 

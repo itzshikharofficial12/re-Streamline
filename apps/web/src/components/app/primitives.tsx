@@ -203,3 +203,19 @@ export function CardGridSkeleton({ count = 8 }: { count?: number }) {
     </div>
   );
 }
+
+/** Placeholder for a player page (video + title) while data loads. */
+export function PlayerSkeleton() {
+  return (
+    <div role="status" aria-label="Loading">
+      <Skeleton height="auto" radius={14} style={{ aspectRatio: '16 / 9' }} />
+      <div style={{ display: 'flex', gap: 12, marginTop: 18, alignItems: 'center' }}>
+        <Skeleton width={46} height={46} radius={23} />
+        <div style={{ flex: 1, display: 'grid', gap: 8 }}>
+          <Skeleton width="45%" height={18} />
+          <Skeleton width="25%" height={12} />
+        </div>
+      </div>
+    </div>
+  );
+}

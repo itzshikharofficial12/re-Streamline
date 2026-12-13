@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import type { CategoryDTO, StreamDTO } from '@streamline/types';
 import { api } from '@/lib/api';
 import { EmptyState, StreamCard, thumbStyle } from '@/components/app/ui';
+import { CardGridSkeleton } from '@/components/app/primitives';
 
 function BrowseContent() {
   const params = useSearchParams();
@@ -106,7 +107,7 @@ function BrowseContent() {
       </div>
       {error && <p className="sl-muted">{error}</p>}
       {results === null ? (
-        <p className="sl-muted">Loading…</p>
+        <CardGridSkeleton count={8} />
       ) : live.length === 0 ? (
         <div className="sl-card">
           <EmptyState title="No live streams match" />
@@ -137,7 +138,7 @@ function BrowseContent() {
 
 export default function BrowsePage() {
   return (
-    <Suspense fallback={<p className="sl-muted">Loading…</p>}>
+    <Suspense fallback={<CardGridSkeleton count={8} />}>
       <BrowseContent />
     </Suspense>
   );

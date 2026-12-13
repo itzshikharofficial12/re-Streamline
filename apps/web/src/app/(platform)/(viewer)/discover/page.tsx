@@ -14,6 +14,7 @@ import {
   thumbStyle
 } from '@/components/app/ui';
 import { Icon } from '@/components/app/Icon';
+import { CardGridSkeleton, Skeleton } from '@/components/app/primitives';
 
 export default function DiscoverPage() {
   const [categories, setCategories] = useState<CategoryDTO[]>([]);
@@ -70,8 +71,9 @@ export default function DiscoverPage() {
       </div>
 
       {live === null ? (
-        <div className="sl-card">
-          <EmptyState title="Loading live streams…" />
+        <div role="status" aria-label="Loading live streams">
+          <Skeleton height={320} radius={16} style={{ marginBottom: 24 }} />
+          <CardGridSkeleton count={4} />
         </div>
       ) : featured ? (
         <div className="sl-card sl-feature">

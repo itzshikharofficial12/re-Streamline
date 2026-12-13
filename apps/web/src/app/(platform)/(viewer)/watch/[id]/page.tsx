@@ -3,22 +3,17 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import Hls from 'hls.js';
 import type { ChannelProfile, RecordingDTO, StreamDTO } from '@streamline/types';
 import { api, ApiError } from '@/lib/api';
 import { Avatar, StatusPill, formatViewers } from '@/components/app/ui';
 import { Icon } from '@/components/app/Icon';
 import { FollowButton } from '@/components/app/FollowButton';
 import { ChatPanel } from '@/components/app/ChatPanel';
+import { VideoPlayer } from '@/components/app/VideoPlayer';
+import { PlayerSkeleton } from '@/components/app/primitives';
 import { ReportDialog } from '@/components/app/ReportDialog';
 import { useSession } from '@/lib/session';
 import { useViewerHeartbeat } from '@/hooks/useViewerHeartbeat';
-
-interface Level {
-  index: number;
-  height: number;
-  bitrate: number;
-}
 
 const OFFLINE_TEXT: Record<StreamDTO['status'], [string, string]> = {
   OFFLINE: ['This stream is offline', 'Check back later.'],
@@ -29,14 +24,8 @@ const OFFLINE_TEXT: Record<StreamDTO['status'], [string, string]> = {
 
 export default function WatchPage() {
   const { id } = useParams<{ id: string }>();
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const hlsRef = useRef<Hls | null>(null);
   const [stream, setStream] = useState<StreamDTO | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [levels, setLevels] = useState<Level[]>([]);
-  const [current, setCurrent] = useState<number>(-1); // level actually playing
-  const [chosen, setChosen] = useState<number>(-1); // -1 = auto
-  const [menuOpen, setMenuOpen] = useState(false);
   const [latency, setLatency] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
   const [channel, setChannel] = useState<ChannelProfile | null>(null);
@@ -109,57 +98,6 @@ export default function WatchPage() {
   const latestUrl = useRef(playbackUrl);
   latestUrl.current = playbackUrl;
 
-  useEffect(() => {
-    const video = videoRef.current;
-    setLevels([]);
-    setCurrent(-1);
-    setChosen(-1);
-    const src = latestUrl.current;
-    if (!video || !playbackKey || !src) return;
-
-    if (Hls.isSupported()) {
-      const hls = new Hls({ lowLatencyMode: true });
-      hlsRef.current = hls;
-      hls.loadSource(src);
-      hls.attachMedia(video);
-      hls.on(Hls.Events.MANIFEST_PARSED, (_e, data) => {
-        setLevels(
-          data.levels
-            .map((l, index) => ({ index, height: l.height, bitrate: l.bitrate }))
-            .sort((a, b) => b.height - a.height)
-        );
-        video.play().catch(() => undefined);
-      });
-      hls.on(Hls.Events.LEVEL_SWITCHED, (_e, data) => setCurrent(data.level));
-      hls.on(Hls.Events.ERROR, (_e, data) => {
-        if (!data.fatal) return;
-        const code = data.response?.code;
-        if (code === 403 || code === 410) setPlayerEpoch((n) => n + 1);
-        else if (data.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
-        else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
-        else hls.destroy();
-      });
-      const timer = setInterval(() => {
-        setLatency(Number.isFinite(hls.latency) && hls.latency > 0 ? hls.latency : null);
-      }, 1000);
-      return () => {
-        clearInterval(timer);
-        hls.destroy();
-        hlsRef.current = null;
-      };
-    }
-    if (video.canPlayType('application/vnd.apple.mpegurl')) {
-      video.src = src; // Safari plays HLS natively (it picks the quality itself)
-    }
-    return undefined;
-  }, [playbackKey, playerEpoch]);
-
-  const choose = (index: number) => {
-    if (hlsRef.current) hlsRef.current.currentLevel = index;
-    setChosen(index);
-    setMenuOpen(false);
-  };
-
   const share = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
@@ -182,10 +120,9 @@ export default function WatchPage() {
       </div>
     );
   }
-  if (!stream) return <p className="sl-muted">Loading stream…</p>;
+  if (!stream) return <PlayerSkeleton />;
 
   const viewers = heartbeatCount ?? stream.viewerCount;
-  const playingHeight = levels.find((l) => l.index === current)?.height;
   const [offTitle, offText] = OFFLINE_TEXT[stream.status];
 
   return (
@@ -199,8 +136,21 @@ export default function WatchPage() {
                 The stream will resume automatically.
               </div>
             </div>
+          ) : live && playbackKey && latestUrl.current ? (
+            <VideoPlayer
+              key={`${playbackKey}#${playerEpoch}`}
+              src={latestUrl.current}
+              live
+              title={stream.title}
+              onLatency={setLatency}
+              onAuthExpired={() => setPlayerEpoch((n) => n + 1)}
+            />
           ) : live ? (
-            <video key={playerEpoch} ref={videoRef} controls autoPlay muted playsInline />
+            <div className="sl-player-state">
+              <div>
+                <b>Starting the video…</b>
+              </div>
+            </div>
           ) : (
             <div className="sl-player-state">
               <div>
@@ -228,45 +178,6 @@ export default function WatchPage() {
               </span>
               {latency !== null && !stream.reconnecting && (
                 <span className="sl-badge sl-badge-dark">{latency.toFixed(1)}s behind</span>
-              )}
-            </div>
-          )}
-          {live && !stream.reconnecting && levels.length > 1 && (
-            <div className="sl-player-tr">
-              <button
-                type="button"
-                className="sl-qbtn"
-                onClick={() => setMenuOpen((v) => !v)}
-                aria-haspopup="menu"
-                aria-expanded={menuOpen}
-              >
-                <Icon name="gear" size={15} />
-                {chosen === -1
-                  ? `Auto${playingHeight ? ` (${playingHeight}p)` : ''}`
-                  : `${playingHeight ?? ''}p`}
-              </button>
-              {menuOpen && (
-                <div className="sl-qmenu" role="menu">
-                  <button
-                    type="button"
-                    className={chosen === -1 ? 'on' : ''}
-                    onClick={() => choose(-1)}
-                    role="menuitem"
-                  >
-                    Auto <span>{chosen === -1 && playingHeight ? `${playingHeight}p` : ''}</span>
-                  </button>
-                  {levels.map((l) => (
-                    <button
-                      type="button"
-                      key={l.index}
-                      className={chosen === l.index ? 'on' : ''}
-                      onClick={() => choose(l.index)}
-                      role="menuitem"
-                    >
-                      {l.height}p <span>{(l.bitrate / 1_000_000).toFixed(1)} Mbps</span>
-                    </button>
-                  ))}
-                </div>
               )}
             </div>
           )}

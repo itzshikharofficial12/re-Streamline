@@ -17,6 +17,8 @@
     "@streamline/types": "workspace:*",
     "@streamline/validation": "workspace:*",
     "@tanstack/react-query": "^5.108.7",
+    "@videojs/hlsjs-video": "10.9.0",
+    "@videojs/react": "10.9.0",
     "geist": "^1.10.0",
     "hls.js": "^1.5.0",
     "lucide-react": "^1.91.0",

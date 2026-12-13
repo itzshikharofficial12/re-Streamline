@@ -14,6 +14,37 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — UI refactor (3/6): viewer pages — Video.js player, skeletons, guest chat
+
+- **Type:** Frontend / UX
+- **Status:** Validated. Branch `feat/ui-foundation`.
+- **Architectural decision:** [ADR-0010](../decisions/0010-ui-foundation-libraries.md), updated: the player uses Video.js 10. Vidstack was installed and then removed because it is deprecated.
+- **Changes made in this task:**
+  - **Player:** new `components/app/VideoPlayer.tsx`, using Video.js 10 (`@videojs/react` 10.9 and `@videojs/hlsjs-video`) with the neutral skin and our accent colour and font.
+    - **Live:** the live preset, with a live-edge button, low-latency hls.js and muted autoplay.
+    - **Replays:** the on-demand preset, with a timeline.
+    - **Controls:** settings and quality, volume, cast, picture-in-picture, fullscreen, keyboard shortcuts and an error dialog.
+    - It reports live latency and signals expired signed links (403/410) through the engine.
+  - **Watch page:** the duplicated hand-rolled hls.js player and quality menu are gone; it now uses `VideoPlayer`.
+    - The signed-link handling (a stable key plus reload on expiry) and the reconnect epoch are kept.
+    - The overlay badges stay: live, viewers and seconds behind.
+  - **Replay page:** uses `VideoPlayer`. `HlsPlayer.tsx` and the old quality-menu CSS were removed.
+  - **Skeletons:**
+    - New `PlayerSkeleton` (watch and VOD).
+    - Card-grid skeletons on Discover, Browse and Following.
+    - Channel and notifications skeletons.
+  - **Guest chat:** "You're watching as a guest", with **Sign in to chat** and **Create account** buttons.
+- **Validation:**
+  - Web typecheck, lint, tests and the production build pass.
+  - **Real RTMP stream through the transcoder:** played at 1280×720, with currentTime advancing. Badges showed "Live · 1 watching · 6.3s behind". 17 signed HLS responses, all 200, and no page errors.
+  - **Skin controls present:** pause, Playing live, unmute, settings, cast, picture-in-picture, fullscreen.
+  - **Replay `/vod/<id>`:** played with a 260 s duration, a timeline and controls.
+  - Screenshot checked.
+- **Known limitations:**
+  - Viewer pages still poll manually rather than using TanStack Query.
+  - Theater mode isn't built yet.
+  - Safari's native HLS path doesn't get the expired-link reload.
+
 ### 2026-12-13 — UI refactor (2/6): separate viewer app, Creator Studio and Admin console
 
 - **Type:** Frontend / UX

@@ -213,10 +213,17 @@ export function ChatPanel({
       )}
 
       {!user ? (
-        <div className="sl-chat-input sl-chat-note">
-          <Link href="/login" className="sl-btn sl-btn-primary sl-btn-block">
-            Log in to chat
-          </Link>
+        <div className="sl-chat-input sl-chat-guest">
+          <b>You&apos;re watching as a guest</b>
+          <span>Sign in to chat, follow channels and get notified when they go live.</span>
+          <div className="sl-row" style={{ gap: 8, flexWrap: 'nowrap' }}>
+            <Link href="/login" className="sl-btn sl-btn-primary sl-btn-sm" style={{ flex: 1 }}>
+              Sign in to chat
+            </Link>
+            <Link href="/signup" className="sl-btn sl-btn-sm" style={{ flex: 1 }}>
+              Create account
+            </Link>
+          </div>
         </div>
       ) : restrictionText ? (
         <div className="sl-chat-input sl-chat-note">{restrictionText}</div>

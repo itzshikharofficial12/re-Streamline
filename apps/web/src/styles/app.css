@@ -875,6 +875,7 @@
   display: flex;
   gap: 8px;
   z-index: 3;
+  pointer-events: none;
 }
 .sl-player-tr {
   position: absolute;
@@ -896,49 +897,6 @@
   color: #fff;
   font-size: 17px;
   margin-bottom: 6px;
-}
-.sl-qbtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 10px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(10, 10, 18, 0.65);
-  color: #fff;
-  font-size: 12.5px;
-  font-weight: 600;
-  backdrop-filter: blur(8px);
-}
-.sl-qmenu {
-  position: absolute;
-  right: 0;
-  top: 36px;
-  width: 170px;
-  padding: 6px;
-  border-radius: 12px;
-  background: rgba(17, 17, 26, 0.97);
-  color: #ddd;
-  border: 1px solid #2a2a3c;
-}
-.sl-qmenu button {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  color: #ddd;
-  padding: 8px 10px;
-  border-radius: 7px;
-  display: flex;
-  justify-content: space-between;
-  font-size: 13px;
-  text-align: left;
-}
-.sl-qmenu button:hover {
-  background: #262638;
-}
-.sl-qmenu button.on {
-  color: #a99dff;
 }
 .sl-chat {
   display: flex;
@@ -1841,4 +1799,24 @@
   .sl-hide-sm {
     display: none;
   }
+}
+
+/* Video.js player (UI refactor 3/6) */
+.sl-vplayer {
+  position: absolute;
+  inset: 0;
+  background: #000;
+}
+.sl-vplayer > * {
+  height: 100%;
+}
+
+.sl-chat-guest {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.sl-chat-guest > span {
+  color: var(--text-muted);
+  margin-bottom: 4px;
 }

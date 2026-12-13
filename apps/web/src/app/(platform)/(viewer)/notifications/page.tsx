@@ -8,6 +8,7 @@ import { useRequireSession } from '@/lib/session';
 import { NOTIFICATIONS_READ_EVENT, notificationHref, notificationText } from '@/lib/notifications';
 import { Avatar, EmptyState } from '@/components/app/ui';
 import { Icon } from '@/components/app/Icon';
+import { Skeleton } from '@/components/app/primitives';
 
 function ago(iso: string): string {
   const s = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
@@ -41,7 +42,16 @@ export default function NotificationsPage() {
     load();
   };
 
-  if (!user || items === null) return <p className="sl-muted">Loading…</p>;
+  if (!user || items === null)
+    return (
+      <div className="sl-card" role="status" aria-label="Loading notifications">
+        <div className="sl-card-body" style={{ display: 'grid', gap: 14 }}>
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} height={42} radius={10} />
+          ))}
+        </div>
+      </div>
+    );
   const unread = items.filter((n) => !n.read).length;
 
   return (

@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { Avatar, EmptyState, StreamCard } from '@/components/app/ui';
 import { Icon } from '@/components/app/Icon';
+import { CardGridSkeleton } from '@/components/app/primitives';
 
 export default function FollowingPage() {
   const { user, loading } = useSession();
@@ -41,7 +42,7 @@ export default function FollowingPage() {
     load();
   };
 
-  if (loading) return <p className="sl-muted">Loading…</p>;
+  if (loading) return <CardGridSkeleton count={4} />;
   if (!user) {
     return (
       <div className="sl-card">
@@ -56,7 +57,7 @@ export default function FollowingPage() {
       </div>
     );
   }
-  if (following === null) return <p className="sl-muted">Loading…</p>;
+  if (following === null) return <CardGridSkeleton count={4} />;
 
   return (
     <div className="sl-grid-main" style={{ gridTemplateColumns: '280px minmax(0, 1fr)' }}>
