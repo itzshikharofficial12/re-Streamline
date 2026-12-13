@@ -42,7 +42,7 @@ Status: done (ADR-0007). Ladder segments archived to MinIO with VOD playlists an
 
 ## Phase 6 — Hardening and delivery
 
-Load test (about 20-50 streams, a few thousand viewers), deployment, API docs (OpenAPI), ADRs, UI polish.
+Status: done (ADR-0008). CI on every PR; OpenAPI spec + docs page with a coverage test; production Docker images, Caddy edge and `docker-compose.prod.yml` smoke-tested end to end; load-test tooling with results in `LOAD_TESTING.md` (6 streams, 300 viewers, 200 chat users on one laptop). Not done: deployment to a public server (needs the owner's server and domain) and a multi-host load test.
 
 UI: the approved v2 design (app shell, light/dark) is implemented for all built features; unbuilt features show "coming soon" pages.
 

@@ -4,7 +4,7 @@
 
 <br/>
 
-[![Status](https://img.shields.io/badge/status-Phase%200%20%7C%20Initialization-6ee7ff?style=for-the-badge)](#project-status)
+[![Status](https://img.shields.io/badge/status-Phases%201--6%20complete-6ee7ff?style=for-the-badge)](#project-status)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Ready-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](#technology)
 [![Next.js](https://img.shields.io/badge/Next.js-Ready-000000?style=for-the-badge&logo=next.js&logoColor=white)](#technology)
 [![License](https://img.shields.io/badge/license-TBD-lightgrey?style=for-the-badge)](#license)
@@ -231,109 +231,44 @@ streamline/
 
 ## Project Status
 
-StreamLine is currently in **Phase 0 — Project Initialization**.
+All six planned phases are implemented (see `docs/development/ROADMAP.md` and `docs/development/CHANGELOG.md`):
 
-The planned progression is:
+| Phase                   | Delivered                                                                                             |
+| ----------------------- | ----------------------------------------------------------------------------------------------------- |
+| 1 Foundations           | Monorepo, auth, data model, Docker infrastructure, HLS proof of concept                               |
+| 2 Live pipeline         | Browser (WHIP) and OBS (RTMP) ingest, publish authorisation, live lifecycle, multi-quality HLS ladder |
+| 3 Viewer experience     | Viewer counts, follows, channel pages, trending discovery, reconnect handling                         |
+| 4 Chat & moderation     | Socket.IO chat service, moderators, timeouts/bans, slow mode, followers-only, link blocking           |
+| 5 Recordings & insights | Recordings/VOD with the same ladder, creator analytics, live notifications                            |
+| 6 Delivery              | CI, OpenAPI docs, production Docker images + Caddy edge, load testing                                 |
 
-```text
-Phase 0
-Project Initialization
-       │
-       ▼
-Phase 1
-Foundations + HLS Proof of Concept
-       │
-       ▼
-Phase 2
-Live Ingest Pipeline
-       │
-       ▼
-Phase 3
-Viewer Experience + Creator Dashboard
-       │
-       ▼
-Phase 4
-Realtime Chat + Moderation
-       │
-       ▼
-Phase 5
-Recording + VOD + Analytics + Notifications
-       │
-       ▼
-Phase 6
-Polish + Load Testing + Documentation + Deployment
-```
-
-### Phase 1 milestone
-
-The first media milestone is intentionally isolated:
-
-```text
-Local video
-     ↓
-FFmpeg
-     ↓
-Multi-quality HLS
-     ↓
-hls.js
-```
-
-The core Phase 2 unlock is:
-
-```text
-Browser Creator Studio (getUserMedia)
- ↓ [WebRTC + Signaling]
-MediaMTX (Ingest & Routing)
- ↓
-FFmpeg (when required)
- ↓
-HLS (.m3u8 + segments)
- ↓
-Viewer Browser (hls.js)
-```
+Measured on a single laptop: 6 concurrent streams, 300 HLS viewers and 200 chat users (`docs/development/LOAD_TESTING.md`). The PRD scale targets remain design goals.
 
 ---
 
 ## Getting Started
 
-> The exact setup commands will be finalized during Phase 0/Phase 1 initialization.
-
 ### Prerequisites
 
-Expected local tooling:
+- Node.js 20+ (24 recommended) and pnpm 9 (`corepack enable`)
+- Docker with Compose v2
+- A browser with camera access (or OBS) to go live
 
-- Node.js
-- pnpm
-- Docker / Docker Compose
-- Git
-- FFmpeg for local media testing
-
-### Clone
+### Run locally
 
 ```bash
-git clone <repository-url>
-cd streamline
-```
-
-### Install dependencies
-
-```bash
-pnpm install
-```
-
-### Environment
-
-Create your local environment file from the example:
-
-```bash
+git clone https://github.com/itzshikharofficial12/re-Streamline.git
+cd re-Streamline
 cp .env.example .env
+pnpm install
+docker compose up -d                                   # Postgres, Redis, MinIO, MediaMTX, transcoder, HLS origin
+pnpm --filter @streamline/database exec prisma migrate deploy
+pnpm dev                                               # web :3000, API :4000, realtime :4002
 ```
 
-Never commit `.env` or real credentials.
+Open http://localhost:3000, sign up, then **Go live** from the Studio. API docs: http://localhost:4000/docs.
 
-### Development
-
-The final development command will be documented here once the application scaffolding is initialized.
+More: `docs/development/DEVELOPMENT.md` (development), `docs/deployment/DEPLOYMENT.md` (production).
 
 ---
 
