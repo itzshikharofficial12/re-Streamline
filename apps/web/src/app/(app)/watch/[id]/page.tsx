@@ -102,18 +102,25 @@ export default function WatchPage() {
   }, [id]);
 
   const playbackUrl = stream?.reconnecting ? null : (stream?.playbackUrl ?? null);
+  // Live links are signed and re-signed hourly (`/hls/<expires>/<sig>/<user>/…`). Only
+  // restart the player when the stream itself changes, not when the signature rotates;
+  // an expired link (403/410) reloads with the latest one.
+  const playbackKey = playbackUrl?.replace(/\/hls\/\d+\/[^/]+\//, '/hls/') ?? null;
+  const latestUrl = useRef(playbackUrl);
+  latestUrl.current = playbackUrl;
 
   useEffect(() => {
     const video = videoRef.current;
     setLevels([]);
     setCurrent(-1);
     setChosen(-1);
-    if (!video || !playbackUrl) return;
+    const src = latestUrl.current;
+    if (!video || !playbackKey || !src) return;
 
     if (Hls.isSupported()) {
       const hls = new Hls({ lowLatencyMode: true });
       hlsRef.current = hls;
-      hls.loadSource(playbackUrl);
+      hls.loadSource(src);
       hls.attachMedia(video);
       hls.on(Hls.Events.MANIFEST_PARSED, (_e, data) => {
         setLevels(
@@ -126,7 +133,9 @@ export default function WatchPage() {
       hls.on(Hls.Events.LEVEL_SWITCHED, (_e, data) => setCurrent(data.level));
       hls.on(Hls.Events.ERROR, (_e, data) => {
         if (!data.fatal) return;
-        if (data.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
+        const code = data.response?.code;
+        if (code === 403 || code === 410) setPlayerEpoch((n) => n + 1);
+        else if (data.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
         else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
         else hls.destroy();
       });
@@ -140,10 +149,10 @@ export default function WatchPage() {
       };
     }
     if (video.canPlayType('application/vnd.apple.mpegurl')) {
-      video.src = playbackUrl; // Safari plays HLS natively (it picks the quality itself)
+      video.src = src; // Safari plays HLS natively (it picks the quality itself)
     }
     return undefined;
-  }, [playbackUrl, playerEpoch]);
+  }, [playbackKey, playerEpoch]);
 
   const choose = (index: number) => {
     if (hlsRef.current) hlsRef.current.currentLevel = index;

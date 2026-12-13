@@ -4,7 +4,6 @@ import crypto from 'node:crypto';
 import request from 'supertest';
 import { prisma } from '@streamline/database';
 import { createApp } from '../src/app.js';
-import { closeRedis } from '../src/lib/redis.js';
 
 const ORIGIN = 'http://localhost:3000';
 

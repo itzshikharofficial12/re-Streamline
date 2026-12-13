@@ -14,6 +14,29 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — Launch blockers (5/6): private streams — signed live playback
+
+- **Type:** Security / Media
+- **Status:** Validated. Branch `feat/launch-blockers`.
+- **Architectural decision:** [ADR-0009](../decisions/0009-signed-live-playback.md).
+- **Changes made in this task:**
+  - **API:** `lib/mediaSign.ts` signs live playback links: `/hls/<expires>/<sig>/<user>/master.m3u8`, hour-aligned, valid for 6–7 hours. It also generates unguessable live thumbnail keys (`thumbnails/live-<user>-<hmac>.jpg`). The MediaMTX auth callback now handles `read`: RTSP is allowed (internal only), and HLS/WebRTC reads are refused while the channel's broadcast is PRIVATE (10 s cache). Private streams no longer advertise the unsigned passthrough. New `HLS_SIGNING_SECRET`, required in production.
+  - **Media:** `infrastructure/nginx/hls-origin.conf` became `hls-origin.conf.template`, rendered by envsubst, with `secure_link` plus an internal rewrite; unsigned `/hls/<user>/…` now returns 404. In `mediamtx.yml`, `read` is no longer excluded from auth, and the unused internal read user was removed. The transcoder uploads live thumbnails under the HMAC key.
+  - **Web:** the watch page player restarts on a stable key (the URL without its signature), so the hourly re-signing doesn't interrupt playback. A 403/410 reloads with the latest link.
+  - **Config:** `HLS_SIGNING_SECRET` added to `.env`, `.env.example`, `.env.production.example`, both compose files, CI and `DEPLOYMENT.md`.
+- **Validation:** API tests 107 passing (new `media-sign.test.ts`, plus read-auth tests in `media.test.ts`); transcoder tests 21 passing (thumbnail-key vector shared with the API). Checked against the live stack with a private RTMP stream:
+  - Anonymous detail request: 404.
+  - Signed master, variant and segment: 200.
+  - Unsigned path: 404.
+  - Bad signature, tampered expiry, and a signature reused on another channel: 403.
+  - MediaMTX HLS passthrough: 401 while private, 200 after switching to public.
+  - HMAC thumbnail: 200; the old guessable name: 404.
+  - Headless Chrome played a public stream through signed links for 12 s across polling: 15 HLS responses, all 200, no reloads.
+- **Known limitations:**
+  - Anyone holding a signed link can share it until it expires.
+  - Safari's native HLS doesn't get the 403-reload path.
+  - The 10 s read cache means the passthrough can stay open for up to 10 s after a stream is switched to private.
+
 ### 2026-12-13 — Launch blockers (4/6): reports and admin dashboard
 
 - **Type:** Feature / Trust & safety / Frontend

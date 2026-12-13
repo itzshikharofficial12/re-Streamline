@@ -122,7 +122,35 @@ describe('Media: go-live, publish auth and stream sync', () => {
       (await mediaAuth({ action: 'publish', path: 'other/x', password: key })).status,
       401
     );
-    assert.equal((await mediaAuth({ action: 'read', path })).status, 401);
+    assert.equal((await mediaAuth({ action: 'api', path })).status, 401);
+  });
+
+  it('media auth — reads: RTSP always, HLS/WebRTC unless the broadcast is private', async () => {
+    const path = `live/${otherName}`; // a different channel so the 10 s cache starts clean
+    assert.equal((await mediaAuth({ action: 'read', path, protocol: 'hls' })).status, 200);
+    assert.equal((await mediaAuth({ action: 'read', path: 'x/y', protocol: 'hls' })).status, 401);
+    const s = await post(other, '/streams', { title: 'Private one', visibility: 'PRIVATE' });
+    const privateId = s.body.data.stream.id;
+    await prisma.stream.update({ where: { id: privateId }, data: { status: 'LIVE' } });
+    const priv = `live/${otherName}x`; // uncached path for the same rule
+    await prisma.user.update({
+      where: { username: otherName },
+      data: { username: `${otherName}x` }
+    });
+    try {
+      assert.equal((await mediaAuth({ action: 'read', path: priv, protocol: 'hls' })).status, 401);
+      assert.equal(
+        (await mediaAuth({ action: 'read', path: priv, protocol: 'webrtc' })).status,
+        401
+      );
+      assert.equal((await mediaAuth({ action: 'read', path: priv, protocol: 'rtsp' })).status, 200);
+    } finally {
+      await prisma.user.update({
+        where: { username: `${otherName}x` },
+        data: { username: otherName }
+      });
+      await prisma.stream.delete({ where: { id: privateId } });
+    }
   });
 
   describe('sync (STARTING -> LIVE -> reconnect / ended)', () => {
@@ -175,9 +203,9 @@ describe('Media: go-live, publish auth and stream sync', () => {
         30
       );
       const res = await request(app).get(`/streams/${streamId}`);
-      assert.equal(
+      assert.match(
         res.body.data.stream.playbackUrl,
-        `${config.media.hlsOriginUrl}/hls/${ownerName}/master.m3u8`
+        new RegExp(`^${config.media.hlsOriginUrl}/hls/\\d+/[\\w-]+/${ownerName}/master\\.m3u8$`)
       );
       assert.deepEqual(res.body.data.stream.qualities, ['720p', '360p']);
 

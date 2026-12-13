@@ -50,15 +50,15 @@ Migrations run automatically before the new API starts. Media in flight (live st
 
 ## Configuration reference
 
-| Variable                                                                                 | Purpose                                                                                                                                                         |
-| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PUBLIC_HOST`, `PUBLIC_URL`                                                              | Public hostname and base URL (used for HTTPS, cookies/CSRF, playback and WHIP URLs, and baked into the web bundle at build time — rebuild `web` after changing) |
-| `JWT_SECRET`, `MEDIA_AUTH_SECRET`, `POSTGRES_PASSWORD`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Secrets (required)                                                                                                                                              |
-| `COOKIE_SECURE`                                                                          | `true` in production (HTTPS)                                                                                                                                    |
-| `LADDER_MAX_JOBS`                                                                        | Concurrent multi-quality ladders (≈ 1 CPU core each at 720p30)                                                                                                  |
-| `RECORDING_ENABLED`                                                                      | Archive broadcasts to MinIO                                                                                                                                     |
-| `RTMP_PORT`, `WEBRTC_ICE_PORT`, `EDGE_HTTP_PORT`, `EDGE_HTTPS_PORT`                      | Host ports                                                                                                                                                      |
-| `SITE_ADDRESS`                                                                           | Caddy site address override (local smoke tests: `http://localhost:8088`)                                                                                        |
+| Variable                                                                                                       | Purpose                                                                                                                                                         |
+| -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_HOST`, `PUBLIC_URL`                                                                                    | Public hostname and base URL (used for HTTPS, cookies/CSRF, playback and WHIP URLs, and baked into the web bundle at build time — rebuild `web` after changing) |
+| `JWT_SECRET`, `MEDIA_AUTH_SECRET`, `HLS_SIGNING_SECRET`, `POSTGRES_PASSWORD`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Secrets (required)                                                                                                                                              |
+| `COOKIE_SECURE`                                                                                                | `true` in production (HTTPS)                                                                                                                                    |
+| `LADDER_MAX_JOBS`                                                                                              | Concurrent multi-quality ladders (≈ 1 CPU core each at 720p30)                                                                                                  |
+| `RECORDING_ENABLED`                                                                                            | Archive broadcasts to MinIO                                                                                                                                     |
+| `RTMP_PORT`, `WEBRTC_ICE_PORT`, `EDGE_HTTP_PORT`, `EDGE_HTTPS_PORT`                                            | Host ports                                                                                                                                                      |
+| `SITE_ADDRESS`                                                                                                 | Caddy site address override (local smoke tests: `http://localhost:8088`)                                                                                        |
 
 ## Local production smoke test
 
@@ -72,6 +72,7 @@ SITE_ADDRESS=http://localhost:8088
 COOKIE_SECURE=false
 JWT_SECRET=smoke_test_secret_value_that_is_long_enough_123456
 MEDIA_AUTH_SECRET=smoke_media_secret
+HLS_SIGNING_SECRET=smoke_hls_signing_secret
 POSTGRES_PASSWORD=smoke_pg_password
 S3_ACCESS_KEY=smokeaccess
 S3_SECRET_KEY=smokesecretkey123

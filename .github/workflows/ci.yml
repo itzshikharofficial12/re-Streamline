@@ -38,6 +38,7 @@ jobs:
       REDIS_URL: redis://localhost:6379
       JWT_SECRET: ci_only_secret_value_that_is_long_enough_for_hs256_tokens
       MEDIA_AUTH_SECRET: ci_media_secret
+      HLS_SIGNING_SECRET: ci_hls_signing_secret
       API_PORT: '4000'
       FRONTEND_URL: http://localhost:3000
       NEXT_PUBLIC_API_URL: http://localhost:4000

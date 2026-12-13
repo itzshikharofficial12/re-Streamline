@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import crypto from 'node:crypto';
 import { parseMediaPlaylist } from './recorder.ts';
 
 export interface ThumbnailDeps {
@@ -7,7 +8,22 @@ export interface ThumbnailDeps {
   readPlaylist: (username: string, rendition: string) => Promise<string | null>;
   segmentPath: (username: string, rendition: string, file: string) => string;
   put: (key: string, body: Uint8Array, contentType: string) => Promise<void>;
+  /** HLS_SIGNING_SECRET, shared with the API. */
+  secret: string;
   log?: (msg: string) => void;
+}
+
+/**
+ * Object key of a channel's live thumbnail: includes an HMAC so the URL cannot be guessed
+ * from the username (private streams). Must match apps/api/src/lib/mediaSign.ts.
+ */
+export function liveThumbnailKey(secret: string, username: string): string {
+  const mac = crypto
+    .createHmac('sha256', secret)
+    .update(`thumb:${username}`)
+    .digest('hex')
+    .slice(0, 20);
+  return `thumbnails/live-${username}-${mac}.jpg`;
 }
 
 /** Decodes one frame of a segment into a 640px-wide JPEG. */
@@ -39,7 +55,7 @@ export function grabFrame(ffmpegPath: string, segmentFile: string): Promise<Uint
 }
 
 /**
- * Refreshes `thumbnails/<username>.jpg` for every live ladder, and stores one cover image
+ * Refreshes the live thumbnail (`liveThumbnailKey`) for every live ladder, and stores one cover image
  * per recording (`thumbnails/rec-<recordingId>.jpg`) the first time a frame is available.
  */
 export class ThumbnailMaker {
@@ -63,7 +79,7 @@ export class ThumbnailMaker {
           this.deps.segmentPath(username, rendition, latest.file)
         );
         if (jpeg.byteLength < 100) continue;
-        await this.deps.put(`thumbnails/${username}.jpg`, jpeg, 'image/jpeg');
+        await this.deps.put(liveThumbnailKey(this.deps.secret, username), jpeg, 'image/jpeg');
         if (recordingId && !this.recordingCovers.has(recordingId)) {
           await this.deps.put(`thumbnails/rec-${recordingId}.jpg`, jpeg, 'image/jpeg');
           this.recordingCovers.add(recordingId);

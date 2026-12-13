@@ -17,13 +17,31 @@ server {
     return 200 'ok';
   }
 
-  location ~ ^/hls/[a-z0-9_]+/.*\.m3u8$ {
+  # Live ABR output, only through signed links issued by the API (apps/api/src/lib/mediaSign.ts):
+  #   /hls/<expires>/<sig>/<username>/<file>   sig = base64url(md5("<expires>/<username> <secret>"))
+  # The signature covers the channel directory, so relative variant/segment URLs inherit it.
+  # (This file is a template: the nginx entrypoint substitutes HLS_SIGNING_SECRET.)
+  location ~ "^/hls/(?<hls_exp>[0-9]+)/(?<hls_sig>[A-Za-z0-9_-]+)/(?<hls_chan>[a-z0-9_]+)/(?<hls_file>[a-z0-9_/]+\.(m3u8|ts))$" {
+    secure_link $hls_sig,$hls_exp;
+    secure_link_md5 "$hls_exp/$hls_chan ${HLS_SIGNING_SECRET}";
+    if ($secure_link = "") { return 403; }
+    if ($secure_link = "0") { return 410; }
+    rewrite ^ /_live/$hls_chan/$hls_file last;
+  }
+
+  location ~ ^/_live/.*\.m3u8$ {
+    internal;
+    rewrite ^/_live/(.*)$ /hls/$1 break;
+    root /srv;
     types { application/vnd.apple.mpegurl m3u8; }
     add_header Cache-Control "no-cache, no-store" always;
     add_header Access-Control-Allow-Origin "*" always;
   }
 
-  location ~ ^/hls/[a-z0-9_]+/.*\.ts$ {
+  location ~ ^/_live/.*\.ts$ {
+    internal;
+    rewrite ^/_live/(.*)$ /hls/$1 break;
+    root /srv;
     types { video/mp2t ts; }
     add_header Cache-Control "public, max-age=30" always;
     add_header Access-Control-Allow-Origin "*" always;

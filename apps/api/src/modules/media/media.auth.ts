@@ -75,6 +75,34 @@ export async function authorizePublish(body: MediaAuthRequest): Promise<boolean>
   return stream !== null;
 }
 
+/** Short cache so HLS passthrough requests don't each hit the database. */
+const readCache = new Map<string, { allowed: boolean; at: number }>();
+const READ_CACHE_MS = 10_000;
+
+/**
+ * Decides whether a viewer may read `path` directly from MediaMTX (single-quality HLS
+ * passthrough or WebRTC). RTSP is only reachable inside the Docker network (the
+ * transcoder), so it is always allowed. Over HLS/WebRTC, a channel's path is readable
+ * unless its current broadcast is PRIVATE — private streams are only playable through
+ * the signed multi-quality origin.
+ */
+export async function authorizeRead(body: MediaAuthRequest): Promise<boolean> {
+  if (body.protocol === 'rtsp') return true;
+  const match = PUBLISH_PATH.exec(body.path ?? '');
+  if (!match) return false;
+  const username = match[1];
+  const cached = readCache.get(username);
+  if (cached && Date.now() - cached.at < READ_CACHE_MS) return cached.allowed;
+  const privateLive = await prisma.stream.findFirst({
+    where: { user: { username }, status: { in: ['STARTING', 'LIVE'] }, visibility: 'PRIVATE' },
+    select: { id: true }
+  });
+  const allowed = privateLive === null;
+  readCache.set(username, { allowed, at: Date.now() });
+  if (readCache.size > 5000) readCache.clear();
+  return allowed;
+}
+
 /** Callback target for MediaMTX `authMethod: http`. Not part of the public API. */
 export function createMediaAuthRouter(): Router {
   const router = Router();
@@ -86,9 +114,12 @@ export function createMediaAuthRouter(): Router {
     }
     const body = (req.body ?? {}) as MediaAuthRequest;
     try {
-      // Reads (HLS/WebRTC playback) are excluded from HTTP auth in mediamtx.yml; any other
-      // non-publish action reaching here is denied.
-      const allowed = body.action === 'publish' && (await authorizePublish(body));
+      const allowed =
+        body.action === 'publish'
+          ? await authorizePublish(body)
+          : body.action === 'read'
+            ? await authorizeRead(body)
+            : false;
       res.status(allowed ? 200 : 401).end();
     } catch (err) {
       console.error('[MediaAuth] error:', err instanceof Error ? err.message : err);

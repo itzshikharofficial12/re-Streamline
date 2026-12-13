@@ -109,6 +109,7 @@ const thumbnails = new ThumbnailMaker({
   segmentPath: (username, rendition, file) =>
     path.join(dirFor(username), rendition, path.basename(file)),
   put: (key, body, contentType) => storage.put(key, body, contentType),
+  secret: config.hlsSigningSecret,
   log
 });
 /** Latest renditions per running ladder, for thumbnails (filled by onRunning). */
