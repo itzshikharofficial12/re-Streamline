@@ -14,6 +14,21 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — Following page: spacing, compact status pills, no empty areas
+
+- **Type:** Frontend / UX
+- **Status:** Validated, awaiting owner review.
+- **Changes made in this task:**
+  - **Spacing:**
+    - More room below the top bar on every viewer page (`.sl-top` bottom padding 18 → 28px), so the All/Search row no longer crowds the page title.
+    - Larger section gaps on Following (40px).
+  - **Status messages:** the full-width "Nobody you follow is live" strip and the "no replays yet" strip are now compact inline pills (`.sl-status-pill`).
+  - **No empty areas:**
+    - The main column ends with **Explore more channels**, the category tiles.
+    - The right column is a sticky stack: **Channels you follow**, then a **Find more channels** card (category chips plus a "you get a notification when a channel goes live" tip).
+    - `CategoryTiles` moved to `components/app/CategoryTiles.tsx`, shared by Discover and Following.
+- **Validation:** web typecheck and lint pass. Headless Chrome (account following 2 channels): viewport and full-page screenshots checked; no page errors. The temporary account was deleted.
+
 ### 2026-12-13 — Following page redesign
 
 - **Type:** Frontend / UX

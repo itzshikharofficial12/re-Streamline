@@ -3,7 +3,16 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, Clapperboard, Compass, HeartOff, Radio, Search, Sparkles } from 'lucide-react';
+import {
+  ArrowRight,
+  Bell,
+  Clapperboard,
+  Compass,
+  HeartOff,
+  Radio,
+  Search,
+  Sparkles
+} from 'lucide-react';
 import { toast } from 'sonner';
 import type { FollowingEntry, RecordingDTO } from '@streamline/types';
 import { api } from '@/lib/api';
@@ -11,6 +20,9 @@ import { useSession } from '@/lib/session';
 import { Avatar, RecordingCard, StreamCard } from '@/components/app/ui';
 import { FollowButton } from '@/components/app/FollowButton';
 import { CardGridSkeleton, Skeleton, Tip } from '@/components/app/primitives';
+import { CategoryTiles } from '@/components/app/CategoryTiles';
+import { useLiveStreams } from '@/components/shell/ViewerShell';
+import { categoryMeta } from '@/lib/categories';
 
 /** Up to this many followed channels are scanned for recent replays. */
 const MAX_CHANNELS_FOR_REPLAYS = 12;
@@ -219,6 +231,13 @@ export default function FollowingPage() {
     enabled: !!user && names.length > 0
   });
 
+  const categoriesQ = useQuery({
+    queryKey: ['categories'],
+    queryFn: api.streams.categories,
+    staleTime: 300_000
+  });
+  const allLiveQ = useLiveStreams();
+
   const exclude = useMemo(
     () => new Set([...(following ?? []).map((f) => f.username), ...(user ? [user.username] : [])]),
     [following, user]
@@ -280,6 +299,8 @@ export default function FollowingPage() {
   const list = following ?? [];
   const live = liveQ.data ?? [];
   const replays = replaysQ.data ?? [];
+  const categories = categoriesQ.data ?? [];
+  const allLive = allLiveQ.data ?? [];
 
   return (
     <div className="sl-follow-layout">
@@ -321,12 +342,9 @@ export default function FollowingPage() {
                 </h2>
               </div>
               {live.length === 0 ? (
-                <div className="sl-status-strip">
-                  <Radio size={18} />
-                  <span>
-                    <b>Nobody you follow is live right now.</b> We&apos;ll notify you the moment
-                    they go live.
-                  </span>
+                <div className="sl-status-pill">
+                  <Radio size={15} />
+                  Nobody you follow is live right now. We&apos;ll notify you when they go live.
                 </div>
               ) : (
                 <div className="sl-vgrid">
@@ -346,11 +364,9 @@ export default function FollowingPage() {
               {replaysQ.isLoading ? (
                 <CardGridSkeleton count={3} />
               ) : replays.length === 0 ? (
-                <div className="sl-status-strip">
-                  <Clapperboard size={18} />
-                  <span>
-                    Replays from channels you follow will appear here after their streams.
-                  </span>
+                <div className="sl-status-pill">
+                  <Clapperboard size={15} />
+                  Replays from channels you follow appear here after their streams.
                 </div>
               ) : (
                 <div className="sl-vgrid">
@@ -364,9 +380,43 @@ export default function FollowingPage() {
         )}
 
         <SuggestedChannels suggestions={suggestions} onFollowed={refresh} />
+
+        {categories.length > 0 && (
+          <section>
+            <div className="sl-section-head">
+              <h2>
+                <Compass size={18} /> Explore more channels
+              </h2>
+              <Link href="/browse">
+                All streams <ArrowRight size={14} />
+              </Link>
+            </div>
+            <CategoryTiles categories={categories} live={allLive} />
+          </section>
+        )}
       </div>
 
-      <FollowingRail list={list} onUnfollow={unfollow} />
+      <div className="sl-rail-col">
+        <FollowingRail list={list} onUnfollow={unfollow} />
+        <aside className="sl-rail-card" aria-label="Find more channels">
+          <b>Find more channels</b>
+          <div className="sl-rail-cats">
+            {categories.slice(0, 6).map((c) => {
+              const { icon: CatIcon, tint } = categoryMeta(c.slug);
+              return (
+                <Link key={c.id} href={`/browse?category=${c.slug}`} className="sl-rail-cat">
+                  <CatIcon size={15} style={{ color: tint }} />
+                  {c.name}
+                </Link>
+              );
+            })}
+          </div>
+          <div className="sl-rail-tip">
+            <Bell size={15} />
+            <span>You get a notification whenever a channel you follow goes live.</span>
+          </div>
+        </aside>
+      </div>
     </div>
   );
 }
