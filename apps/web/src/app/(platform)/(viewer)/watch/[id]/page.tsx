@@ -9,11 +9,18 @@ import { Avatar, StatusPill, formatViewers } from '@/components/app/ui';
 import { Icon } from '@/components/app/Icon';
 import { FollowButton } from '@/components/app/FollowButton';
 import { ChatPanel } from '@/components/app/ChatPanel';
-import { VideoPlayer } from '@/components/app/VideoPlayer';
+import dynamic from 'next/dynamic';
+
 import { PlayerSkeleton } from '@/components/app/primitives';
 import { ReportDialog } from '@/components/app/ReportDialog';
 import { useSession } from '@/lib/session';
 import { useViewerHeartbeat } from '@/hooks/useViewerHeartbeat';
+
+// The player (Video.js + hls.js) is large; load it only when a video is shown.
+const VideoPlayer = dynamic(
+  () => import('@/components/app/VideoPlayer').then((m) => m.VideoPlayer),
+  { ssr: false, loading: () => <div className="sl-vplayer" /> }
+);
 
 const OFFLINE_TEXT: Record<StreamDTO['status'], [string, string]> = {
   OFFLINE: ['This stream is offline', 'Check back later.'],

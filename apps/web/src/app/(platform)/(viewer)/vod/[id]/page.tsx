@@ -5,9 +5,16 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import type { RecordingDTO } from '@streamline/types';
 import { api, ApiError } from '@/lib/api';
-import { VideoPlayer } from '@/components/app/VideoPlayer';
+import dynamic from 'next/dynamic';
+
 import { PlayerSkeleton } from '@/components/app/primitives';
 import { Avatar, EmptyState, RecordingCard, formatDuration } from '@/components/app/ui';
+
+// The player (Video.js + hls.js) is large; load it only when a video is shown.
+const VideoPlayer = dynamic(
+  () => import('@/components/app/VideoPlayer').then((m) => m.VideoPlayer),
+  { ssr: false, loading: () => <div className="sl-vplayer" /> }
+);
 
 export default function VodPage() {
   const { id } = useParams<{ id: string }>();

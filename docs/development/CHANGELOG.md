@@ -34,6 +34,7 @@ This file records every meaningful technical and architectural change made to St
     - Card-grid skeletons on Discover, Browse and Following.
     - Channel and notifications skeletons.
   - **Guest chat:** "You're watching as a guest", with **Sign in to chat** and **Create account** buttons.
+  - **Load the player on demand:** `next/dynamic` with `ssr: false`. First-load JS went from 486 kB to 188 kB on `/watch/[id]` and from 452 kB to 155 kB on `/vod/[id]`.
 - **Validation:**
   - Web typecheck, lint, tests and the production build pass.
   - **Real RTMP stream through the transcoder:** played at 1280×720, with currentTime advancing. Badges showed "Live · 1 watching · 6.3s behind". 17 signed HLS responses, all 200, and no page errors.
