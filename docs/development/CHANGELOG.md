@@ -14,6 +14,13 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — Following page: remove the category sections
+
+- **Type:** Frontend / UX
+- **Status:** Validated, awaiting owner review.
+- **Changes made in this task:** removed the "Find more channels" rail card (category chips plus notification tip) and the "Explore more channels" category-tile section from the Following page, as the owner requested. Their unused CSS was deleted too. The header "All ▾" category menu stays. `CategoryTiles` is still used on Discover.
+- **Validation:** web typecheck and lint pass. Headless Chrome full-page screenshot checked (account following 2 channels). The temporary account was deleted.
+
 ### 2026-12-13 — Following page: spacing, compact status pills, no empty areas
 
 - **Type:** Frontend / UX
