@@ -26,8 +26,8 @@ let shared: ChatSocket | null = null;
 let connectedAs: string | null | undefined;
 let reconnecting: Promise<void> | null = null;
 
-/** One Socket.IO connection per tab, shared by every chat panel. */
-function getSocket(): ChatSocket {
+/** One Socket.IO connection per tab, shared by chat panels and notifications. */
+export function getSocket(): ChatSocket {
   if (!shared) {
     shared = io(REALTIME_URL, {
       withCredentials: true,
@@ -65,6 +65,12 @@ function reconnect(): Promise<void> {
 }
 
 export type ChatStatus = 'connecting' | 'connected' | 'disconnected';
+
+/** Reconnects if the socket's identity differs from the app session (see `connectedAs`). */
+export function ensureSocketIdentity(sessionUserId: string | null | undefined): void {
+  if (sessionUserId === undefined || connectedAs === undefined) return;
+  if (connectedAs !== sessionUserId) void reconnect();
+}
 
 /**
  * @param sessionUserId the app's signed-in user id (null when signed out, undefined while
@@ -146,10 +152,7 @@ export function useChat(streamId: string, sessionUserId?: string | null) {
   }, [streamId]);
 
   // Keep the socket's identity in sync with the app session.
-  useEffect(() => {
-    if (sessionUserId === undefined || connectedAs === undefined) return;
-    if (connectedAs !== sessionUserId) void reconnect();
-  }, [sessionUserId, status]);
+  useEffect(() => ensureSocketIdentity(sessionUserId), [sessionUserId, status]);
 
   const call = useCallback(
     <E extends 'chat:send' | 'mod:delete' | 'mod:timeout' | 'mod:ban'>(

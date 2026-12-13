@@ -14,7 +14,13 @@ import type {
   ViewerHeartbeatResponse,
   ChatSettings,
   ModeratorEntry,
-  BanEntry
+  BanEntry,
+  RecordingDTO,
+  RecordingListResponse,
+  AnalyticsOverview,
+  AnalyticsRange,
+  StreamAnalytics,
+  NotificationListResponse
 } from '@streamline/types';
 import type {
   SignupInput,
@@ -342,6 +348,59 @@ export const api = {
           `/moderation/bans/${encodeURIComponent(username)}`
         )
       ).data.bans
+  },
+
+  recordings: {
+    list: async (q: { creator?: string; streamId?: string; limit?: number } = {}) => {
+      const params = new URLSearchParams();
+      for (const [k, v] of Object.entries(q)) if (v !== undefined) params.set(k, String(v));
+      const qs = params.toString();
+      return (
+        await api.get<{ success: true; data: RecordingListResponse }>(
+          `/recordings${qs ? `?${qs}` : ''}`
+        )
+      ).data;
+    },
+    mine: async (): Promise<RecordingDTO[]> =>
+      (await api.get<{ success: true; data: { recordings: RecordingDTO[] } }>('/recordings/me'))
+        .data.recordings,
+    get: async (id: string): Promise<RecordingDTO> =>
+      (await api.get<{ success: true; data: { recording: RecordingDTO } }>(`/recordings/${id}`))
+        .data.recording,
+    setPublished: async (id: string, published: boolean): Promise<RecordingDTO> =>
+      (
+        await api.patch<{ success: true; data: { recording: RecordingDTO } }>(`/recordings/${id}`, {
+          published
+        })
+      ).data.recording,
+    remove: async (id: string): Promise<void> => {
+      await api.delete(`/recordings/${id}`);
+    }
+  },
+
+  analytics: {
+    overview: async (range: AnalyticsRange): Promise<AnalyticsOverview> =>
+      (
+        await api.get<{ success: true; data: AnalyticsOverview }>(
+          `/analytics/overview?range=${range}`
+        )
+      ).data,
+    stream: async (id: string): Promise<StreamAnalytics> =>
+      (await api.get<{ success: true; data: StreamAnalytics }>(`/analytics/streams/${id}`)).data
+  },
+
+  notifications: {
+    list: async (): Promise<NotificationListResponse> =>
+      (await api.get<{ success: true; data: NotificationListResponse }>('/notifications')).data,
+    unreadCount: async (): Promise<number> =>
+      (await api.get<{ success: true; data: { unread: number } }>('/notifications/unread-count'))
+        .data.unread,
+    readAll: async (): Promise<void> => {
+      await api.post('/notifications/read-all');
+    },
+    read: async (id: string): Promise<void> => {
+      await api.post(`/notifications/${id}/read`);
+    }
   },
 
   waitlist: {

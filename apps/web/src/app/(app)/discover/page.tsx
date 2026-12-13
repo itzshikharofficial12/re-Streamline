@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import type { CategoryDTO, StreamDTO } from '@streamline/types';
+import type { CategoryDTO, RecordingDTO, StreamDTO } from '@streamline/types';
 import { api } from '../../../lib/api';
 import {
   Avatar,
   EmptyState,
+  RecordingCard,
   StreamCard,
   formatViewers,
   thumbStyle
@@ -17,7 +18,7 @@ export default function DiscoverPage() {
   const [categories, setCategories] = useState<CategoryDTO[]>([]);
   const [category, setCategory] = useState<string>('');
   const [live, setLive] = useState<StreamDTO[] | null>(null);
-  const [recent, setRecent] = useState<StreamDTO[]>([]);
+  const [recent, setRecent] = useState<RecordingDTO[]>([]);
 
   useEffect(() => {
     api.streams
@@ -33,9 +34,9 @@ export default function DiscoverPage() {
         .list({ status: 'LIVE', limit: 50, ...filter })
         .then((r) => setLive(r.streams))
         .catch(() => setLive([]));
-      api.streams
-        .list({ status: 'ENDED', limit: 8, ...filter })
-        .then((r) => setRecent(r.streams))
+      api.recordings
+        .list({ limit: 8 })
+        .then((r) => setRecent(r.recordings))
         .catch(() => undefined);
     };
     load();
@@ -144,14 +145,14 @@ export default function DiscoverPage() {
       )}
 
       <div className="sl-section-head">
-        <h2>Recent broadcasts</h2>
+        <h2>Recent replays</h2>
       </div>
       {recent.length === 0 ? (
-        <p className="sl-muted">No past broadcasts yet.</p>
+        <p className="sl-muted">No replays yet.</p>
       ) : (
         <div className="sl-vgrid">
-          {recent.map((s) => (
-            <StreamCard key={s.id} stream={s} />
+          {recent.map((r) => (
+            <RecordingCard key={r.id} recording={r} />
           ))}
         </div>
       )}

@@ -3,11 +3,12 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import type { ChannelProfile, StreamDTO } from '@streamline/types';
+import type { ChannelProfile, RecordingDTO } from '@streamline/types';
 import { api, ApiError } from '../../../../lib/api';
 import {
   Avatar,
   EmptyState,
+  RecordingCard,
   StreamCard,
   formatViewers,
   thumbStyle
@@ -18,7 +19,7 @@ import { Icon } from '../../../../components/app/Icon';
 export default function ChannelPage() {
   const { username } = useParams<{ username: string }>();
   const [channel, setChannel] = useState<ChannelProfile | null>(null);
-  const [past, setPast] = useState<StreamDTO[]>([]);
+  const [past, setPast] = useState<RecordingDTO[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -36,9 +37,9 @@ export default function ChannelPage() {
               : 'Could not load this channel.'
           )
         );
-      api.streams
-        .list({ creator: username.toLowerCase(), status: 'ENDED', limit: 24 })
-        .then((r) => setPast(r.streams))
+      api.recordings
+        .list({ creator: username.toLowerCase(), limit: 24 })
+        .then((r) => setPast(r.recordings))
         .catch(() => undefined);
     };
     load();
@@ -122,14 +123,14 @@ export default function ChannelPage() {
       )}
 
       <div className="sl-section-head">
-        <h2>Past broadcasts</h2>
+        <h2>Replays</h2>
       </div>
       {past.length === 0 ? (
-        <p className="sl-muted">No past broadcasts yet.</p>
+        <p className="sl-muted">No replays yet.</p>
       ) : (
         <div className="sl-vgrid">
-          {past.map((s) => (
-            <StreamCard key={s.id} stream={s} />
+          {past.map((r) => (
+            <RecordingCard key={r.id} recording={r} />
           ))}
         </div>
       )}
