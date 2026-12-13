@@ -6,7 +6,7 @@ import { Toaster, toast } from 'sonner';
 import { useTheme } from 'next-themes';
 import { SessionProvider, useSession } from '@/lib/session';
 import { notificationHref, notificationText, useNotifications } from '@/lib/notifications';
-import { PortalContainer } from '@/components/app/primitives';
+import { ConfirmProvider, PortalContainer } from '@/components/app/primitives';
 
 const UnreadContext = createContext(0);
 /** Unread notification count for the signed-in user (0 when signed out). */
@@ -33,7 +33,7 @@ function Root({ children }: { children: ReactNode }) {
     <UnreadContext.Provider value={notifications.unread}>
       <PortalContainer.Provider value={root}>
         <div className="sl-app" ref={setRoot}>
-          {children}
+          <ConfirmProvider>{children}</ConfirmProvider>
           <Toaster
             theme={resolvedTheme === 'light' ? 'light' : 'dark'}
             position="bottom-right"

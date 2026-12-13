@@ -5,7 +5,14 @@
  * Overlays portal into the `.sl-app` root (see PortalContainer) so they share all app styles;
  * `.sl-layer` also carries the design tokens for any overlay rendered outside the shell.
  */
-import { createContext, useContext, type CSSProperties, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useState,
+  type CSSProperties,
+  type ReactNode
+} from 'react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import * as Dialog from '@radix-ui/react-dialog';
 import * as RTooltip from '@radix-ui/react-tooltip';
@@ -216,6 +223,89 @@ export function PlayerSkeleton() {
           <Skeleton width="25%" height={12} />
         </div>
       </div>
+    </div>
+  );
+}
+
+/* ---------------- Confirm dialog ---------------- */
+
+export interface ConfirmOptions {
+  title: ReactNode;
+  description?: ReactNode;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  /** Red confirm button for destructive actions. */
+  danger?: boolean;
+}
+
+type ConfirmFn = (opts: ConfirmOptions) => Promise<boolean>;
+const ConfirmContext = createContext<ConfirmFn>(async (o) =>
+  typeof window !== 'undefined' ? window.confirm(String(o.title)) : false
+);
+
+/** `const confirm = useConfirm(); if (await confirm({ title: 'Delete?', danger: true })) …` */
+export const useConfirm = () => useContext(ConfirmContext);
+
+export function ConfirmProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<(ConfirmOptions & { resolve: (v: boolean) => void }) | null>(
+    null
+  );
+  const confirm = useCallback<ConfirmFn>(
+    (opts) => new Promise<boolean>((resolve) => setState({ ...opts, resolve })),
+    []
+  );
+  const close = (v: boolean) => {
+    state?.resolve(v);
+    setState(null);
+  };
+  return (
+    <ConfirmContext.Provider value={confirm}>
+      {children}
+      {state && (
+        <Modal
+          open
+          onOpenChange={(o) => !o && close(false)}
+          title={state.title}
+          description={state.description}
+          width={420}
+        >
+          <div className="sl-row" style={{ justifyContent: 'flex-end', gap: 8 }}>
+            <button type="button" className="sl-btn" onClick={() => close(false)}>
+              {state.cancelLabel ?? 'Cancel'}
+            </button>
+            <button
+              type="button"
+              className={`sl-btn ${state.danger ? 'sl-btn-danger-solid' : 'sl-btn-primary'}`}
+              onClick={() => close(true)}
+              autoFocus
+            >
+              {state.confirmLabel ?? 'Confirm'}
+            </button>
+          </div>
+        </Modal>
+      )}
+    </ConfirmContext.Provider>
+  );
+}
+
+/** Generic page placeholder (stat cards + a content card) for dashboard-style pages. */
+export function PageSkeleton({ cards = 4 }: { cards?: number }) {
+  return (
+    <div role="status" aria-label="Loading" style={{ display: 'grid', gap: 16 }}>
+      {cards > 0 && (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: `repeat(${cards}, minmax(0, 1fr))`,
+            gap: 16
+          }}
+        >
+          {Array.from({ length: cards }, (_, i) => (
+            <Skeleton key={i} height={104} radius={14} />
+          ))}
+        </div>
+      )}
+      <Skeleton height={300} radius={14} />
     </div>
   );
 }

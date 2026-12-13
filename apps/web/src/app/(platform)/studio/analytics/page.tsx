@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { useRequireSession } from '@/lib/session';
 import { EmptyState, formatViewers } from '@/components/app/ui';
 import { BarChart, LineChart } from '@/components/app/charts';
+import { PageSkeleton } from '@/components/app/primitives';
 
 const RANGES: [AnalyticsRange, string][] = [
   ['7d', '7 days'],
@@ -88,7 +89,7 @@ export default function AnalyticsPage() {
       </div>
 
       {!data || !t ? (
-        <p className="sl-muted">Loading…</p>
+        <PageSkeleton cards={4} />
       ) : (
         <>
           <div className="sl-grid-4">
@@ -113,6 +114,7 @@ export default function AnalyticsPage() {
               <div className="sl-card-body">
                 <LineChart
                   id="wt"
+                  unit="viewer-minutes"
                   points={data.days.map((d) => ({
                     label: shortDate(d.date),
                     value: d.viewerMinutes
@@ -125,6 +127,7 @@ export default function AnalyticsPage() {
                 <div className="sl-card-head">Chat messages per day</div>
                 <div className="sl-card-body">
                   <BarChart
+                    unit="messages"
                     points={data.days.map((d) => ({
                       label: shortDate(d.date),
                       value: d.chatMessages
@@ -137,6 +140,7 @@ export default function AnalyticsPage() {
                 <div className="sl-card-body">
                   <BarChart
                     color="var(--teal)"
+                    unit="followers"
                     points={data.days.map((d) => ({
                       label: shortDate(d.date),
                       value: d.newFollowers

@@ -8,10 +8,14 @@ import { useRequireSession } from '@/lib/session';
 import { Alert, Avatar } from '@/components/app/ui';
 import { Icon } from '@/components/app/Icon';
 import { VerifyBanner } from '@/components/app/VerifyBanner';
+import { useConfirm } from '@/components/app/primitives';
+import { toast } from 'sonner';
+import { PageSkeleton } from '@/components/app/primitives';
 
 const msg = (err: unknown) => (err instanceof ApiError ? err.message : 'Something went wrong');
 
 export default function SettingsPage() {
+  const confirm = useConfirm();
   const router = useRouter();
   const { user, setUser, logout } = useRequireSession();
   const [displayName, setDisplayName] = useState('');
@@ -20,7 +24,6 @@ export default function SettingsPage() {
   const [revealed, setRevealed] = useState<string | null>(null);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
-  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -39,10 +42,9 @@ export default function SettingsPage() {
   const run = async (label: string, fn: () => Promise<string | void>) => {
     setBusy(label);
     setError(null);
-    setNotice(null);
     try {
       const m = await fn();
-      if (m) setNotice(m);
+      if (m) toast.success(m);
     } catch (err) {
       setError(msg(err));
     } finally {
@@ -50,7 +52,7 @@ export default function SettingsPage() {
     }
   };
 
-  if (!user) return <p className="sl-muted">Loading…</p>;
+  if (!user) return <PageSkeleton cards={0} />;
 
   const saveProfile = (e: FormEvent) => {
     e.preventDefault();
@@ -87,7 +89,6 @@ export default function SettingsPage() {
   return (
     <>
       {error && <Alert kind="error">{error}</Alert>}
-      {notice && <Alert kind="ok">{notice}</Alert>}
       <div className="sl-grid-2" style={{ alignItems: 'start' }}>
         <div className="sl-stack">
           <div className="sl-card">
@@ -194,7 +195,10 @@ export default function SettingsPage() {
                   <button
                     type="button"
                     className="sl-btn"
-                    onClick={() => navigator.clipboard?.writeText(revealed)}
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(revealed);
+                      toast.success('Stream key copied.');
+                    }}
                   >
                     <Icon name="copy" size={15} />
                   </button>
@@ -217,7 +221,13 @@ export default function SettingsPage() {
                   void run('key', async () => {
                     if (
                       keyInfo?.exists &&
-                      !window.confirm('Generate a new key? The old key stops working immediately.')
+                      !(await confirm({
+                        title: 'Generate a new stream key?',
+                        description:
+                          'The old key stops working immediately. Update OBS with the new key.',
+                        confirmLabel: 'Generate new key',
+                        danger: true
+                      }))
                     )
                       return;
                     const issued = await api.streamKey.rotate();

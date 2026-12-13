@@ -8,8 +8,11 @@ import { useRequireSession } from '@/lib/session';
 import { Alert, EmptyState, StatusPill, formatViewers } from '@/components/app/ui';
 import { CreateStreamForm, StreamsTable } from '@/components/app/streams';
 import { Icon } from '@/components/app/Icon';
+import { useConfirm } from '@/components/app/primitives';
+import { PageSkeleton } from '@/components/app/primitives';
 
 export default function OverviewPage() {
+  const confirm = useConfirm();
   const { user } = useRequireSession();
   const [streams, setStreams] = useState<StreamDTO[] | null>(null);
   const [keyInfo, setKeyInfo] = useState<StreamKeyInfo | null>(null);
@@ -42,7 +45,13 @@ export default function OverviewPage() {
   }, [user, load]);
 
   const remove = async (s: StreamDTO) => {
-    if (!window.confirm(`Delete "${s.title}"? This cannot be undone.`)) return;
+    const ok = await confirm({
+      title: 'Delete this stream?',
+      description: `"${s.title}" will be deleted. This cannot be undone.`,
+      confirmLabel: 'Delete stream',
+      danger: true
+    });
+    if (!ok) return;
     try {
       await api.streams.remove(s.id);
       load();
@@ -51,7 +60,7 @@ export default function OverviewPage() {
     }
   };
 
-  if (!user || streams === null) return <p className="sl-muted">Loading…</p>;
+  if (!user || streams === null) return <PageSkeleton cards={4} />;
 
   const active = streams.find((s) => s.status === 'LIVE' || s.status === 'STARTING');
   const ended = streams.filter((s) => s.status === 'ENDED').length;

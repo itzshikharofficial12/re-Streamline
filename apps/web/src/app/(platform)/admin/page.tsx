@@ -6,6 +6,8 @@ import type { AdminOverview, AdminUser, ReportDTO, StreamDTO } from '@streamline
 import { api, ApiError } from '@/lib/api';
 import { useRequireSession } from '@/lib/session';
 import { Alert, Avatar, EmptyState, StatusPill, formatViewers } from '@/components/app/ui';
+import { PageSkeleton, useConfirm } from '@/components/app/primitives';
+import { toast } from 'sonner';
 
 type Tab = 'reports' | 'users' | 'live';
 const REASON: Record<string, string> = {
@@ -19,6 +21,7 @@ const REASON: Record<string, string> = {
 };
 
 export default function AdminPage() {
+  const confirm = useConfirm();
   const { user } = useRequireSession();
   const [tab, setTab] = useState<Tab>('reports');
   const [overview, setOverview] = useState<AdminOverview | null>(null);
@@ -28,7 +31,6 @@ export default function AdminPage() {
   const [q, setQ] = useState('');
   const [live, setLive] = useState<StreamDTO[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(() => {
     api.admin
@@ -66,7 +68,7 @@ export default function AdminPage() {
     setError(null);
     try {
       await fn();
-      setNotice(done);
+      toast.success(done);
       load();
       api.admin
         .users(q)
@@ -77,7 +79,7 @@ export default function AdminPage() {
     }
   };
 
-  if (!user) return <p className="sl-muted">Loading…</p>;
+  if (!user) return <PageSkeleton cards={6} />;
   if (user.role !== 'ADMIN') {
     return (
       <div className="sl-card">
@@ -98,7 +100,6 @@ export default function AdminPage() {
   return (
     <>
       {error && <Alert kind="error">{error}</Alert>}
-      {notice && !error && <Alert kind="ok">{notice}</Alert>}
       <div className="sl-grid-4" style={{ gridTemplateColumns: 'repeat(6, minmax(0, 1fr))' }}>
         {cards.map(([label, value]) => (
           <div className="sl-card" key={label}>
@@ -226,8 +227,14 @@ export default function AdminPage() {
                           <button
                             type="button"
                             className="sl-btn sl-btn-sm sl-btn-danger"
-                            onClick={() =>
-                              window.confirm(`Suspend ${r.targetUser.username}?`) &&
+                            onClick={async () =>
+                              (await confirm({
+                                title: `Suspend ${r.targetUser.username}?`,
+                                description:
+                                  'They are signed out, their live stream ends and they cannot log in until unsuspended.',
+                                confirmLabel: 'Suspend user',
+                                danger: true
+                              })) &&
                               act(async () => {
                                 await api.admin.suspend(r.targetUser.id);
                                 await api.admin.closeReport(r.id, 'resolve');
@@ -329,8 +336,14 @@ export default function AdminPage() {
                             <button
                               type="button"
                               className="sl-btn sl-btn-sm sl-btn-danger"
-                              onClick={() =>
-                                window.confirm(`Suspend ${u.username}?`) &&
+                              onClick={async () =>
+                                (await confirm({
+                                  title: `Suspend ${u.username}?`,
+                                  description:
+                                    'They are signed out, their live stream ends and they cannot log in until unsuspended.',
+                                  confirmLabel: 'Suspend user',
+                                  danger: true
+                                })) &&
                                 act(() => api.admin.suspend(u.id), `${u.username} suspended.`)
                               }
                             >
@@ -377,9 +390,13 @@ export default function AdminPage() {
                         <button
                           type="button"
                           className="sl-btn sl-btn-sm sl-btn-danger"
-                          onClick={() =>
-                            window.confirm(`End “${s.title}”?`) &&
-                            act(() => api.admin.endStream(s.id), 'Stream ended.')
+                          onClick={async () =>
+                            (await confirm({
+                              title: 'End this stream?',
+                              description: `“${s.title}” stops for every viewer.`,
+                              confirmLabel: 'End stream',
+                              danger: true
+                            })) && act(() => api.admin.endStream(s.id), 'Stream ended.')
                           }
                         >
                           End stream

@@ -6,6 +6,8 @@ import { api, ApiError } from '@/lib/api';
 import { useRequireSession } from '@/lib/session';
 import { Alert, Avatar } from '@/components/app/ui';
 import { Icon } from '@/components/app/Icon';
+import { toast } from 'sonner';
+import { PageSkeleton } from '@/components/app/primitives';
 
 const SLOW_OPTIONS = [0, 3, 5, 10, 30, 60, 120];
 const BAN_OPTIONS: { label: string; seconds?: number }[] = [
@@ -24,7 +26,6 @@ export default function ModerationPage() {
   const [mods, setMods] = useState<ModeratorEntry[]>([]);
   const [bans, setBans] = useState<BanEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [modName, setModName] = useState('');
   const [banName, setBanName] = useState('');
   const [banDuration, setBanDuration] = useState('0');
@@ -53,7 +54,7 @@ export default function ModerationPage() {
     setError(null);
     try {
       setSettings(await api.moderation.updateSettings(patch));
-      setNotice('Chat settings updated. Open chats update immediately.');
+      toast.success('Chat settings updated. Open chats update immediately.');
     } catch (e) {
       setError(message(e));
     }
@@ -64,7 +65,7 @@ export default function ModerationPage() {
     setError(null);
     try {
       setMods(await api.moderation.addModerator(modName.trim()));
-      setNotice(`${modName.trim()} can now moderate your chat.`);
+      toast.success(`${modName.trim()} can now moderate your chat.`);
       setModName('');
     } catch (err) {
       setError(message(err));
@@ -83,7 +84,7 @@ export default function ModerationPage() {
           reason: banReason.trim() || undefined
         })
       );
-      setNotice(
+      toast.success(
         `${banName.trim()} ${option.seconds ? `is timed out for ${option.label}` : 'is banned'}.`
       );
       setBanName('');
@@ -93,7 +94,7 @@ export default function ModerationPage() {
     }
   };
 
-  if (!user || !settings) return <p className="sl-muted">Loading…</p>;
+  if (!user || !settings) return <PageSkeleton cards={0} />;
 
   return (
     <>
@@ -106,7 +107,6 @@ export default function ModerationPage() {
         </div>
       </div>
       {error && <Alert kind="error">{error}</Alert>}
-      {notice && !error && <Alert kind="ok">{notice}</Alert>}
 
       <div className="sl-grid-2" style={{ alignItems: 'start' }}>
         <div className="sl-stack">

@@ -10,6 +10,9 @@ import { useRequireSession } from '@/lib/session';
 import { Alert, StatusPill, formatViewers } from '@/components/app/ui';
 import { Icon } from '@/components/app/Icon';
 import { ChatPanel } from '@/components/app/ChatPanel';
+import { useConfirm } from '@/components/app/primitives';
+import { toast } from 'sonner';
+import { PageSkeleton } from '@/components/app/primitives';
 
 const RTMP_BASE = process.env.NEXT_PUBLIC_MEDIA_RTMP_URL || 'rtmp://localhost:1935';
 
@@ -27,13 +30,13 @@ const CONNECTION_LABEL: Record<PublisherState, string> = {
 };
 
 export default function StudioPage() {
+  const confirm = useConfirm();
   const { id } = useParams<{ id: string }>();
   const { user } = useRequireSession();
 
   const [stream, setStream] = useState<StreamDTO | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<Mode>('browser');
 
@@ -185,7 +188,6 @@ export default function StudioPage() {
   const goLive = useCallback(async () => {
     endingRef.current = false;
     setError(null);
-    setNotice(null);
     if (mode === 'browser' && !mediaRef.current) {
       setError('Enable your camera first.');
       return;
@@ -196,9 +198,9 @@ export default function StudioPage() {
       setStream(res.stream);
       if (mode === 'browser' && mediaRef.current) {
         await publisherRef.current!.start(mediaRef.current, res.publish.whipUrl, res.publish.token);
-        setNotice('Connected. You will be live in a few seconds.');
+        toast.success('Connected. You will be live in a few seconds.');
       } else {
-        setNotice('Ready. Press “Start Streaming” in OBS now.');
+        toast.success('Ready. Press “Start Streaming” in OBS now.');
       }
     } catch (err) {
       setError(errorText(err, 'Could not go live'));
@@ -236,13 +238,12 @@ export default function StudioPage() {
     attemptsRef.current = 0;
     setReconnectAttempt(0);
     setError(null);
-    setNotice(null);
     setBusy(true);
     try {
       await publisherRef.current?.stop();
       const s = await api.streams.end(id);
       setStream(s);
-      setNotice(s.status === 'ENDED' ? 'Broadcast ended.' : 'Stopped before going live.');
+      toast.success(s.status === 'ENDED' ? 'Broadcast ended.' : 'Stopped before going live.');
     } catch (err) {
       setError(errorText(err, 'Could not end the stream'));
     } finally {
@@ -253,7 +254,6 @@ export default function StudioPage() {
   const save = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    setNotice(null);
     setSaving(true);
     try {
       const s = await api.streams.update(id, {
@@ -268,7 +268,7 @@ export default function StudioPage() {
       });
       setStream(s);
       fillForm(s);
-      setNotice('Settings saved.');
+      toast.success('Settings saved.');
     } catch (err) {
       setError(errorText(err, 'Could not save settings'));
     } finally {
@@ -279,7 +279,12 @@ export default function StudioPage() {
   const rotateKey = async () => {
     if (
       keyInfo?.exists &&
-      !window.confirm('Generate a new key? The old key stops working immediately.')
+      !(await confirm({
+        title: 'Generate a new stream key?',
+        description: 'The old key stops working immediately. Update OBS with the new key.',
+        confirmLabel: 'Generate new key',
+        danger: true
+      }))
     )
       return;
     try {
@@ -293,7 +298,7 @@ export default function StudioPage() {
 
   const copy = (text: string) => {
     void navigator.clipboard?.writeText(text);
-    setNotice('Copied to clipboard.');
+    toast.success('Copied to clipboard.');
   };
 
   if (loadError) {
@@ -306,7 +311,7 @@ export default function StudioPage() {
       </>
     );
   }
-  if (!user || !stream) return <p className="sl-muted">Loading…</p>;
+  if (!user || !stream) return <PageSkeleton cards={0} />;
   if (!isOwner) {
     return (
       <>
@@ -348,9 +353,7 @@ export default function StudioPage() {
           Connection lost. Reconnecting automatically (attempt {reconnectAttempt} of 5)… Viewers see
           “reconnecting” for up to 15 seconds before the stream ends.
         </Alert>
-      ) : (
-        notice && <Alert kind="ok">{notice}</Alert>
-      )}
+      ) : null}
       {stream.reconnecting && reconnectAttempt === 0 && mode === 'obs' && (
         <Alert kind="error">
           The media server lost your encoder. Restart streaming in OBS within 15 seconds.

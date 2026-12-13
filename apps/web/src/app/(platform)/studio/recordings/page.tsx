@@ -14,6 +14,8 @@ import {
   thumbStyle
 } from '@/components/app/ui';
 import { Icon } from '@/components/app/Icon';
+import { useConfirm } from '@/components/app/primitives';
+import { PageSkeleton } from '@/components/app/primitives';
 
 const STATUS: Record<RecordingStatus, [string, string, string]> = {
   RECORDING: ['Recording', 'var(--live)', 'pulse'],
@@ -22,6 +24,7 @@ const STATUS: Record<RecordingStatus, [string, string, string]> = {
 };
 
 export default function RecordingsPage() {
+  const confirm = useConfirm();
   const { user } = useRequireSession();
   const [list, setList] = useState<RecordingDTO[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -50,8 +53,13 @@ export default function RecordingsPage() {
   };
 
   const remove = async (r: RecordingDTO) => {
-    if (!window.confirm(`Delete the recording of "${r.title}"? This removes the video files.`))
-      return;
+    const ok = await confirm({
+      title: 'Delete this recording?',
+      description: `"${r.title}" and its video files will be removed. This cannot be undone.`,
+      confirmLabel: 'Delete recording',
+      danger: true
+    });
+    if (!ok) return;
     try {
       await api.recordings.remove(r.id);
       load();
@@ -60,7 +68,7 @@ export default function RecordingsPage() {
     }
   };
 
-  if (!user || list === null) return <p className="sl-muted">Loading…</p>;
+  if (!user || list === null) return <PageSkeleton cards={0} />;
   const ready = list.filter((r) => r.status === 'READY');
   const totalBytes = list.reduce((a, r) => a + r.sizeBytes, 0);
 

@@ -1820,3 +1820,40 @@
   color: var(--text-muted);
   margin-bottom: 4px;
 }
+
+/* charts (Recharts) */
+.sl-chart-tip {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 8px 24px rgba(10, 10, 30, 0.18);
+  font-size: 12px;
+}
+.sl-chart-tip span {
+  color: var(--text-muted);
+}
+.sl-chart-tip b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.sl-chart-empty {
+  display: grid;
+  place-items: center;
+  color: var(--text-subtle);
+  font-size: 13px;
+}
+.sl-app .recharts-surface:focus {
+  outline: none;
+}
+
+.sl-app .sl-btn-danger-solid {
+  background: var(--live);
+  border-color: var(--live);
+  color: #fff;
+}
+.sl-app .sl-btn-danger-solid:hover:not(:disabled) {
+  filter: brightness(1.08);
+}

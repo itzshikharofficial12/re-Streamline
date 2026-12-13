@@ -14,6 +14,31 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — UI refactor (4/6): Creator Studio — charts, confirm dialogs, toasts, skeletons
+
+- **Type:** Frontend / UX
+- **Status:** Validated. Branch `feat/ui-foundation`.
+- **Changes made in this task:**
+  - **Charts:** `components/app/charts.tsx` now uses Recharts (ADR-0010 updated).
+    - The `LineChart`/`BarChart` API is unchanged.
+    - New: responsive width, dashed grid, compact axis labels (1.2k) and themed tooltips with units ("viewer-minutes", "messages", "followers", "viewers").
+    - Wired into Studio Analytics and stream analytics.
+  - **Confirm dialogs:** new `ConfirmProvider` / `useConfirm()` (Promise-based, built on `Modal`), mounted in `PlatformRoot`.
+    - Replaced every `window.confirm`, each with a clear title, consequence text and a red destructive button:
+      - Delete stream and delete recording.
+      - Regenerate stream key (Studio and Settings).
+      - Admin suspend user (×2) and force-end stream.
+  - **Toasts:** success messages are now sonner toasts instead of inline banners in the stream manager (connected, OBS ready, ended, settings saved, copied), Moderation, Settings and Admin. Errors stay inline.
+  - **Skeletons:** new `PageSkeleton`. Studio pages (dashboard, streams, stream manager, analytics, recordings, moderation), Settings and Admin no longer show "Loading…".
+- **Validation:**
+  - Web typecheck, lint, tests and the production build pass.
+  - Headless Chrome (admin account with real data):
+    - Analytics renders 3 Recharts charts; hovering shows the "9 Dec · 0 viewer-minutes" tooltip.
+    - Deleting a recording opens the confirm dialog; Cancel closes it and the recording stays.
+    - Saving stream settings shows a "Settings saved." toast.
+    - Screenshots checked. No page errors.
+- **Known limitations:** Studio pages still fetch data manually rather than through TanStack Query.
+
 ### 2026-12-13 — UI refactor (3/6): viewer pages — Video.js player, skeletons, guest chat
 
 - **Type:** Frontend / UX

@@ -31,8 +31,11 @@ Added in the foundation step:
 `components/app/VideoPlayer.tsx`. Vidstack was evaluated first but is deprecated (security-only
 until January 2028), and its maintainers point to Video.js 10 as the successor.
 
+**Charts (step 4):** `recharts`, behind the existing `LineChart`/`BarChart` API in
+`components/app/charts.tsx`.
+
 Planned for later steps, each added only when used: `cmdk`
-(⌘K), `motion`, `react-hook-form` + `@hookform/resolvers`, `date-fns`, `vaul`, `recharts`,
+(⌘K), `motion`, `react-hook-form` + `@hookform/resolvers`, `date-fns`, `vaul`,
 `eslint-plugin-jsx-a11y`, Playwright.
 
 **Overlays:** Radix portals mount into the `.sl-app` root through the `PortalContainer`

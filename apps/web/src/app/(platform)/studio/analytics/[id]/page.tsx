@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import { useRequireSession } from '@/lib/session';
 import { EmptyState, formatViewers } from '@/components/app/ui';
 import { BarChart, LineChart } from '@/components/app/charts';
+import { PageSkeleton } from '@/components/app/primitives';
 
 const time = (iso: string) =>
   new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -37,7 +38,7 @@ export default function StreamAnalyticsPage() {
       </div>
     );
   }
-  if (!data) return <p className="sl-muted">Loading…</p>;
+  if (!data) return <PageSkeleton cards={4} />;
   const t = data.totals;
   const first = data.minutes[0]?.minute;
 
@@ -87,6 +88,7 @@ export default function StreamAnalyticsPage() {
         <div className="sl-card-body">
           <LineChart
             id="vpm"
+            unit="viewers"
             points={data.minutes.map((m) => ({ label: time(m.minute), value: m.viewersAvg }))}
           />
         </div>
@@ -96,6 +98,7 @@ export default function StreamAnalyticsPage() {
           <div className="sl-card-head">Chat messages per minute</div>
           <div className="sl-card-body">
             <BarChart
+              unit="messages"
               points={data.minutes.map((m) => ({ label: time(m.minute), value: m.chatMessages }))}
             />
           </div>

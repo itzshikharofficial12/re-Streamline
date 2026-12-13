@@ -6,6 +6,7 @@ import type { StreamDTO } from '@streamline/types';
 import { api } from '@/lib/api';
 import { useRequireSession } from '@/lib/session';
 import { CreateStreamForm, StreamsTable } from '@/components/app/streams';
+import { PageSkeleton } from '@/components/app/primitives';
 
 /** "Go live" entry point: resumes an active broadcast, otherwise pick or create a stream. */
 export default function StudioIndexPage() {
@@ -25,7 +26,7 @@ export default function StudioIndexPage() {
       .catch(() => setStreams([]));
   }, [user, router]);
 
-  if (!user || streams === null) return <p className="sl-muted">Loading…</p>;
+  if (!user || streams === null) return <PageSkeleton cards={0} />;
 
   return (
     <>
