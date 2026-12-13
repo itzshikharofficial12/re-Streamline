@@ -29,6 +29,10 @@ export interface WorkerDeps {
   log?: (msg: string) => void;
   /** Delay before deleting a stopped stream's files (lets in-flight requests finish). */
   cleanupDelayMs?: number;
+  /** Called every tick for each running ladder (recording hook). `epoch` = FFmpeg process. */
+  onRunning?: (username: string, renditions: Rendition[], epoch: number) => Promise<void>;
+  /** Called every tick with the usernames that currently have a running ladder. */
+  onSweep?: (running: Set<string>) => Promise<void>;
 }
 
 interface Job {
@@ -162,6 +166,19 @@ export function createWorker(deps: WorkerDeps): Worker {
           })
           .catch(() => undefined);
       }
+      if (deps.onRunning) {
+        await deps
+          .onRunning(job.username, job.renditions, job.startedAt)
+          .catch((err) =>
+            log(`[record] ${job.username}: ${err instanceof Error ? err.message : err}`)
+          );
+      }
+    }
+    if (deps.onSweep) {
+      const running = new Set(
+        [...jobs.values()].filter((j) => j.phase === 'running').map((j) => j.username)
+      );
+      await deps.onSweep(running).catch((err) => log(`[record] sweep failed: ${err}`));
     }
   };
 

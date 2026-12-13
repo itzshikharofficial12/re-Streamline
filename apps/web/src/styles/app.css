@@ -1376,3 +1376,73 @@
 .sl-toggle:disabled {
   opacity: 0.5;
 }
+
+/* ---------- notifications ---------- */
+.sl-count {
+  margin-left: auto;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-grid;
+  place-items: center;
+}
+.sl-notification {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 8px;
+  border-top: 1px solid var(--border);
+  border-radius: 8px;
+}
+.sl-notification:first-child {
+  border-top: 0;
+}
+.sl-notification:hover {
+  background: var(--soft);
+}
+.sl-unread-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--primary);
+  flex: none;
+}
+.sl-toast {
+  position: fixed;
+  right: 28px;
+  bottom: 28px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 420px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: 0 16px 40px rgba(20, 20, 40, 0.18);
+  color: var(--text);
+  font-weight: 500;
+  animation: sl-toast-in 0.2s ease-out;
+}
+.sl-toast svg {
+  color: var(--primary);
+}
+.sl-toast button {
+  border: 0;
+  background: transparent;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--text-muted);
+}
+@keyframes sl-toast-in {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+}

@@ -46,3 +46,21 @@ Lifecycle: `OFFLINE/ENDED -> STARTING -> LIVE -> ENDED`. `STARTING -> LIVE` happ
 `GET /streams` also accepts `creator=<username>`, `following=true` (requires a session) and `sort=viewers|recent`. LIVE listings are sorted by viewers by default.
 
 Stream responses include `viewerCount`, `peakViewers` (latest broadcast) and `reconnecting` (LIVE but the creator's connection dropped; the stream ends if they do not return within 15 s).
+
+### Recordings, analytics and notifications (Phase 5, ADR-0007)
+
+| Method | Path                          | Auth     | Description                                                                            |
+| ------ | ----------------------------- | -------- | -------------------------------------------------------------------------------------- |
+| GET    | `/recordings`                 | -        | Published READY replays of PUBLIC streams. Query: `creator`, `streamId`, `limit`       |
+| GET    | `/recordings/me`              | required | Your recordings in every state (`RECORDING`, `READY`, `FAILED`)                        |
+| GET    | `/recordings/:id`             | optional | One recording; `playbackUrl` = `http://localhost:8080/vod/<id>/master.m3u8` when READY |
+| PATCH  | `/recordings/:id`             | owner    | `{ published: boolean }`                                                               |
+| DELETE | `/recordings/:id`             | owner    | Deletes the recording and its files (`409` while recording)                            |
+| GET    | `/analytics/overview`         | required | `range=7d                                                                              | 30d | all`: totals, per-day series, per-stream table |
+| GET    | `/analytics/streams/:id`      | owner    | Minute-by-minute view of the stream's latest broadcast                                 |
+| GET    | `/notifications`              | required | Latest 30 notifications and the unread count                                           |
+| GET    | `/notifications/unread-count` | required |                                                                                        |
+| POST   | `/notifications/read-all`     | required |                                                                                        |
+| POST   | `/notifications/:id/read`     | required |                                                                                        |
+
+Internal (transcoder → API, shared `MEDIA_AUTH_SECRET`): `POST /internal/media/recordings/start { username }`, `POST /internal/media/recordings/:id/complete { durationSeconds, sizeBytes, renditions }`.

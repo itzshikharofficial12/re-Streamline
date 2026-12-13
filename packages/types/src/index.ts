@@ -244,6 +244,8 @@ export interface ChatServerEvents {
   /** All messages from a user were removed (timeout/ban). */
   'chat:user-cleared': (p: { userId: string }) => void;
   'chat:settings': (p: { channelId: string; settings: ChatSettings }) => void;
+  /** A new notification for the signed-in user (see NotificationDTO). */
+  'notification:new': (n: NotificationPushEvent['notification']) => void;
   /** Sent only to the affected user: banned/timed out (`restriction`) or lifted (null). */
   'chat:restriction': (p: {
     channelId: string;
@@ -278,3 +280,119 @@ export type ChatBusEvent =
       /** Remove the user's messages from open chats. */
       clear?: boolean;
     };
+
+/**
+ * Recordings / VOD (Phase 5)
+ */
+export type RecordingStatus = 'RECORDING' | 'READY' | 'FAILED';
+
+export interface RecordingDTO {
+  id: string;
+  streamId: string;
+  title: string;
+  category: CategoryDTO | null;
+  creator: { id: string; username: string };
+  status: RecordingStatus;
+  published: boolean;
+  renditions: string[];
+  durationSeconds: number;
+  sizeBytes: number;
+  startedAt: string;
+  endedAt: string | null;
+  /** HLS master playlist; set only when READY. */
+  playbackUrl: string | null;
+}
+
+export interface RecordingListResponse {
+  recordings: RecordingDTO[];
+  total: number;
+}
+
+/**
+ * Analytics (Phase 5)
+ */
+export type AnalyticsRange = '7d' | '30d' | 'all';
+
+export interface AnalyticsTotals {
+  broadcasts: number;
+  liveMinutes: number;
+  peakViewers: number;
+  /** Sum over live minutes of the average concurrent viewers in that minute. */
+  viewerMinutes: number;
+  uniqueViewers: number;
+  /** viewerMinutes / uniqueViewers, in minutes (0 when no viewers). */
+  avgWatchMinutes: number;
+  chatMessages: number;
+  chatters: number;
+  newFollowers: number;
+  reconnects: number;
+}
+
+export interface AnalyticsDayPoint {
+  date: string; // YYYY-MM-DD (UTC)
+  viewerMinutes: number;
+  peakViewers: number;
+  chatMessages: number;
+  newFollowers: number;
+}
+
+export interface AnalyticsStreamRow {
+  streamId: string;
+  title: string;
+  lastLiveAt: string | null;
+  liveMinutes: number;
+  peakViewers: number;
+  viewerMinutes: number;
+  chatMessages: number;
+}
+
+export interface AnalyticsOverview {
+  range: AnalyticsRange;
+  totals: AnalyticsTotals;
+  days: AnalyticsDayPoint[];
+  streams: AnalyticsStreamRow[];
+}
+
+export interface AnalyticsMinutePoint {
+  minute: string; // ISO
+  viewersAvg: number;
+  viewersMax: number;
+  chatMessages: number;
+  reconnects: number;
+}
+
+export interface StreamAnalytics {
+  streamId: string;
+  title: string;
+  totals: AnalyticsTotals;
+  minutes: AnalyticsMinutePoint[];
+}
+
+/**
+ * Notifications (Phase 5)
+ */
+export type NotificationType = 'LIVE' | 'NEW_FOLLOWER' | 'RECORDING_READY';
+
+export interface NotificationDTO {
+  id: string;
+  type: NotificationType;
+  actor: { username: string } | null;
+  streamId: string | null;
+  recordingId: string | null;
+  title: string | null;
+  createdAt: string;
+  read: boolean;
+}
+
+export interface NotificationListResponse {
+  notifications: NotificationDTO[];
+  unread: number;
+}
+
+/** Redis pub/sub channel used by the API to push notifications through the realtime service. */
+export const NOTIFICATIONS_CHANNEL = 'streamline:notifications';
+
+export interface NotificationPushEvent {
+  userIds: string[];
+  notification: Omit<NotificationDTO, 'id' | 'read'> & { id?: string };
+}

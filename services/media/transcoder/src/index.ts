@@ -6,6 +6,8 @@ import { config } from './config.ts';
 import { buildFfmpegArgs, countSegments, type Rendition } from './ladder.ts';
 import { probeSource } from './probe.ts';
 import { createWorker, type RunningProcess } from './worker.ts';
+import { Recorder } from './recorder.ts';
+import { createStorage } from './storage.ts';
 
 const log = (msg: string) => console.log(`${new Date().toISOString()} ${msg}`);
 const dirFor = (username: string) => path.join(config.hlsDir, username);
@@ -61,6 +63,44 @@ async function listPaths() {
   return data.items;
 }
 
+const storage = createStorage(config.s3);
+const internal = (p: string) =>
+  `${config.apiUrl}/internal/media${p}?secret=${encodeURIComponent(config.mediaSecret)}`;
+
+const recorder = new Recorder({
+  readPlaylist: (username, rendition) =>
+    readFile(path.join(dirFor(username), rendition, 'index.m3u8'), 'utf8').catch(() => null),
+  readMaster: (username) =>
+    readFile(path.join(dirFor(username), 'master.m3u8'), 'utf8').catch(() => null),
+  readSegment: async (username, rendition, file) =>
+    new Uint8Array(await readFile(path.join(dirFor(username), rendition, path.basename(file)))),
+  put: (key, body, contentType) => storage.put(key, body, contentType),
+  api: {
+    start: async (username) => {
+      const res = await fetch(internal('/recordings/start'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username }),
+        signal: AbortSignal.timeout(3000)
+      }).catch(() => null);
+      if (!res?.ok) return null;
+      return ((await res.json()) as { data: { recordingId: string } }).data.recordingId;
+    },
+    complete: async (recordingId, stats) => {
+      const res = await fetch(internal(`/recordings/${recordingId}/complete`), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(stats),
+        signal: AbortSignal.timeout(3000)
+      });
+      if (res.ok) return 'done';
+      if (res.status === 404) return 'gone';
+      return 'still-live';
+    }
+  },
+  log
+});
+
 const worker = createWorker({
   listPaths,
   probe: (username) => probeSource(config.ffprobePath, inputFor(username)),
@@ -78,8 +118,28 @@ const worker = createWorker({
     await redis.del(stateKey(username));
   },
   maxJobs: config.maxJobs,
-  log
+  log,
+  ...(config.recordingEnabled
+    ? {
+        onRunning: (username, renditions, epoch) =>
+          recorder.capture(
+            username,
+            renditions.map((r) => r.name),
+            epoch
+          ),
+        onSweep: (running) => recorder.sweep(running)
+      }
+    : {})
 });
+
+if (config.recordingEnabled) {
+  await storage
+    .ensureBucket()
+    .then(() => log(`[record] recordings enabled (bucket ${config.s3.bucket})`))
+    .catch((err) =>
+      log(`[record] object storage not ready: ${err instanceof Error ? err.message : err}`)
+    );
+}
 
 // Start from a clean output directory (stale files from a previous run are useless).
 // Remove the contents, not the directory itself: it is usually a volume mount point.
@@ -112,6 +172,7 @@ const shutdown = async (signal: string) => {
   log(`[worker] ${signal} received, stopping`);
   clearInterval(timer);
   await worker.stopAll();
+  await recorder.flushAll().catch(() => undefined);
   redis.disconnect();
   setTimeout(() => process.exit(0), 1000).unref();
 };

@@ -14,6 +14,29 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — Phase 5: recordings/VOD, creator analytics, notifications
+
+- **Type:** Feature / Media / API / Database / Realtime / Frontend
+- **Status:** Validated (automated tests, a real RTMP recording end to end, and a headless-Chrome run). Branch `feat/recordings-analytics-notifications`.
+- **Reason:** Phase 5 of `docs/development/ROADMAP.md` (PRD 6.9-6.12).
+- **Changes made in this task:**
+  - **Database:** migration `20261213150000_add_recordings_metrics_notifications`: `recordings`, `stream_metric_buckets`, `notifications` (+ enums).
+  - **Transcoder:** `src/recorder.ts` (segment upload, VOD playlists, discontinuities on restart, grace-period finalisation, API handshake), `src/storage.ts` (S3/MinIO via `@aws-sdk/client-s3`, bucket + read policy for `recordings/*`), worker `onRunning`/`onSweep` hooks, config for API/S3; 7 new tests (20 total).
+  - **API:** `modules/recordings` (public/owner routes + internal start/complete in `media.auth.ts`), `lib/storage.ts` (delete objects), `modules/analytics` (overview + per-stream), `modules/notifications` (list/read; go-live fan-out with 30-min dedupe, new follower, recording ready; Redis push); media sync writes per-minute buckets and reconnect counts, triggers go-live notifications, fails stale recordings; viewer heartbeat feeds per-day HyperLogLogs; follow creates a notification only for new follows; 10 new tests (88 total).
+  - **Realtime:** delivers `notification:new` from Redis `streamline:notifications` to user rooms; 1 new test (14 total).
+  - **Infrastructure:** Nginx `/vod/` proxy to MinIO with cache rules; transcoder gets `API_INTERNAL_URL`, `MEDIA_AUTH_SECRET`, `S3_*`, `RECORDING_ENABLED`; `.env.example` updated.
+  - **Shared packages:** recording, analytics and notification DTOs, `NOTIFICATIONS_CHANNEL`, `notification:new` event; schemas for recordings/analytics/complete.
+  - **Web:** `/recordings` (status, publish toggle, watch, stats, delete), `/vod/[id]` replay page with `HlsPlayer` (quality menu), `/analytics` (KPIs, line/bar charts, streams table) and `/analytics/[id]`, real `/notifications`; sidebar unread badge and live toast (`lib/notifications.ts`); replays on Discover and channel pages; ended watch page links to the replay; dependency-free SVG charts sized to their container.
+  - **Docs:** `docs/decisions/0007-recordings-analytics-notifications.md`, API/realtime/dev docs, roadmap.
+- **Bugs found and fixed during validation:** Nginx rejected the `/vod/` regex (quantifier braces need quoting), crashing the origin; chart labels scaled with card width (now rendered at real pixel width); "1 chatters" pluralisation.
+- **Architectural decisions:** `docs/decisions/0007-recordings-analytics-notifications.md`.
+- **Validation:**
+  - api 88, realtime 14, transcoder 20, web 18, auth 13: passing (web/api/realtime run directly after the known dev-API restart during `pnpm test`). `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm format:check`: passing.
+  - Real recording: 40 s RTMP feed → segments for 720p/480p/360p in MinIO during the broadcast → finalised READY (32 s, 21.8 MB) after the grace periods → served via `/vod/` with `#EXT-X-ENDLIST`, immutable segment caching, `no-cache` playlists, 404 for paths outside `recordings/`; FFmpeg decoded the whole 720p replay without errors; creator received RECORDING_READY.
+  - Headless Chrome: follower received the "is live" toast and badge; creator received the new-follower badge; after ending, the "recording ready" toast; Recordings listed it READY (0:44, 13.8 MB); replay played at 720p with the quality menu; ended watch page offered "Watch the replay"; analytics showed real totals and per-minute charts; notifications page and mark-all-read cleared the badge. No page errors.
+  - One run reported 3 peak/unique viewers with 2 test tabs (steady for a full minute). Four reruns with sampling every 5 s showed exactly the expected keys; the third viewer was most likely a real browser on the same machine (the stream was featured on Discover). Not proven.
+- **Known limitations:** replays miss the first few seconds and need a ladder slot; PRIVATE recordings are not URL-protected; go-live fan-out is synchronous; worker crash marks the in-progress recording FAILED; analytics days are UTC.
+
 ### 2026-12-13 — Fix chat saying "Log in to chat" for signed-in users
 
 - **Type:** Bug fix / Frontend

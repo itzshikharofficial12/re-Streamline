@@ -20,6 +20,13 @@ export interface AppConfig {
     expiresDays: number;
   };
   redisUrl: string;
+  s3: {
+    endpoint: string;
+    region: string;
+    accessKeyId: string;
+    secretAccessKey: string;
+    bucket: string;
+  };
   viewers: {
     /** A viewer counts as watching if they sent a heartbeat within this window. */
     windowMs: number;
@@ -69,6 +76,13 @@ export const config: AppConfig = {
     expiresDays: Number(process.env.REFRESH_TOKEN_EXPIRES_DAYS || 30)
   },
   redisUrl: process.env.REDIS_URL || 'redis://localhost:6379',
+  s3: {
+    endpoint: process.env.S3_ENDPOINT || 'http://localhost:9000',
+    region: process.env.S3_REGION || 'us-east-1',
+    accessKeyId: process.env.S3_ACCESS_KEY || 'minioadmin',
+    secretAccessKey: process.env.S3_SECRET_KEY || 'minioadmin',
+    bucket: process.env.S3_BUCKET_NAME || 'streamline-media'
+  },
   viewers: {
     windowMs: Number(process.env.VIEWER_WINDOW_MS || 30000)
   },

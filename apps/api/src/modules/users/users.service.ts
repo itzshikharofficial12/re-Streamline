@@ -1,6 +1,7 @@
 import { prisma } from '@streamline/database';
 import type { ChannelProfile, FollowingEntry, FollowResult } from '@streamline/types';
 import { streamsService, StreamError } from '../streams/streams.service.js';
+import { onNewFollower } from '../notifications/notifications.service.js';
 
 const normalise = (username: string) => username.trim().toLowerCase();
 
@@ -53,11 +54,14 @@ export class UsersService {
     if (target.id === viewerId) {
       throw new StreamError(400, 'CANNOT_FOLLOW_SELF', 'You cannot follow yourself');
     }
-    await prisma.follow.upsert({
-      where: { followerId_followingId: { followerId: viewerId, followingId: target.id } },
-      create: { followerId: viewerId, followingId: target.id },
-      update: {}
-    });
+    const key = { followerId_followingId: { followerId: viewerId, followingId: target.id } };
+    const existing = await prisma.follow.findUnique({ where: key });
+    if (!existing) {
+      await prisma.follow
+        .create({ data: { followerId: viewerId, followingId: target.id } })
+        .then(() => onNewFollower(viewerId, target.id))
+        .catch(() => undefined); // concurrent duplicate follow: already following
+    }
     return {
       following: true,
       followerCount: await prisma.follow.count({ where: { followingId: target.id } })

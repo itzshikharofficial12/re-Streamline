@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import type { StreamDTO, StreamStatus } from '@streamline/types';
+import type { RecordingDTO, StreamDTO, StreamStatus } from '@streamline/types';
 import { Icon, type IconName } from './Icon';
 
 const AVATAR_COLORS = ['#8B7BFF', '#4FB99F', '#6FB1EE', '#E8648C', '#F2A33A', '#5B46F5', '#22A06B'];
@@ -20,6 +20,21 @@ export function formatViewers(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
   if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
   return String(n);
+}
+
+/** 3725 -> "1:02:05", 95 -> "1:35". */
+export function formatDuration(seconds: number): string {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = Math.floor(seconds % 60);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+}
+
+export function formatBytes(bytes: number): string {
+  if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`;
+  if (bytes >= 1e6) return `${(bytes / 1e6).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1e3))} KB`;
 }
 
 const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
@@ -90,6 +105,27 @@ export function StreamCard({ stream }: { stream: StreamDTO }) {
             {stream.creator.username}
             {stream.category ? ` · ${stream.category.name}` : ''}
             {live && !stream.qualities.includes('source') ? ` · up to ${stream.qualities[0]}` : ''}
+          </small>
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+export function RecordingCard({ recording }: { recording: RecordingDTO }) {
+  return (
+    <Link href={`/vod/${recording.id}`} className="sl-vcard">
+      <div className="sl-thumb" style={thumbStyle(recording.streamId)}>
+        <span className="sl-badge sl-badge-dark sl-thumb-tl">Replay</span>
+        <span className="sl-thumb-bl">{formatDuration(recording.durationSeconds)}</span>
+      </div>
+      <div className="sl-vmeta">
+        <Avatar name={recording.creator.username} />
+        <div>
+          <b>{recording.title}</b>
+          <small>
+            {recording.creator.username} · {new Date(recording.startedAt).toLocaleDateString()}
+            {recording.category ? ` · ${recording.category.name}` : ''}
           </small>
         </div>
       </div>

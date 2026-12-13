@@ -7,6 +7,7 @@ import { Logo } from '../Logo';
 import { Icon, type IconName } from './Icon';
 import { Avatar } from './ui';
 import { SessionProvider, useSession } from '../../lib/session';
+import { notificationHref, notificationText, useNotifications } from '../../lib/notifications';
 
 type NavItem = { href: string; label: string; icon: IconName; soon?: boolean };
 
@@ -24,15 +25,15 @@ const NAV: { label: string; items: NavItem[] }[] = [
     items: [
       { href: '/dashboard', label: 'Overview', icon: 'grid' },
       { href: '/studio', label: 'Studio', icon: 'cam' },
-      { href: '/analytics', label: 'Analytics', icon: 'chart', soon: true },
-      { href: '/recordings', label: 'Recordings', icon: 'film', soon: true },
+      { href: '/analytics', label: 'Analytics', icon: 'chart' },
+      { href: '/recordings', label: 'Recordings', icon: 'film' },
       { href: '/moderation', label: 'Moderation', icon: 'shield' }
     ]
   },
   {
     label: 'Account',
     items: [
-      { href: '/notifications', label: 'Notifications', icon: 'bell', soon: true },
+      { href: '/notifications', label: 'Notifications', icon: 'bell' },
       { href: '/settings', label: 'Settings', icon: 'settings' }
     ]
   }
@@ -50,6 +51,7 @@ const TITLES: [string, string][] = [
   ['/recordings', 'Recordings'],
   ['/moderation', 'Moderation'],
   ['/notifications', 'Notifications'],
+  ['/vod', 'Replay'],
   ['/settings', 'Settings']
 ];
 
@@ -59,6 +61,7 @@ function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? '';
   const router = useRouter();
   const { user, loading, logout } = useSession();
+  const notifications = useNotifications(loading ? undefined : (user?.id ?? null));
   const [theme, setTheme] = useState<Theme>('light');
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -120,6 +123,11 @@ function Shell({ children }: { children: ReactNode }) {
                   <Icon name={item.icon} />
                   {item.label}
                   {item.soon && <span className="sl-tag">Soon</span>}
+                  {item.href === '/notifications' && notifications.unread > 0 && (
+                    <span className="sl-count" aria-label={`${notifications.unread} unread`}>
+                      {notifications.unread > 99 ? '99+' : notifications.unread}
+                    </span>
+                  )}
                 </Link>
               ))}
             </div>
@@ -207,6 +215,21 @@ function Shell({ children }: { children: ReactNode }) {
             </Link>
           </div>
           <main className="sl-page">{children}</main>
+          {notifications.toast && (
+            <div className="sl-toast" role="status">
+              <Icon name="bell" />
+              <Link
+                href={notificationHref(notifications.toast)}
+                onClick={notifications.dismissToast}
+                style={{ flex: 1 }}
+              >
+                {notificationText(notifications.toast)}
+              </Link>
+              <button type="button" onClick={notifications.dismissToast} aria-label="Dismiss">
+                ×
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

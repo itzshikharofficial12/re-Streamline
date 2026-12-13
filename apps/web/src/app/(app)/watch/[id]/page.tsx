@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import Hls from 'hls.js';
-import type { ChannelProfile, StreamDTO } from '@streamline/types';
+import type { ChannelProfile, RecordingDTO, StreamDTO } from '@streamline/types';
 import { api, ApiError } from '../../../../lib/api';
 import { Avatar, StatusPill, formatViewers } from '../../../../components/app/ui';
 import { Icon } from '../../../../components/app/Icon';
@@ -22,7 +22,7 @@ const OFFLINE_TEXT: Record<StreamDTO['status'], [string, string]> = {
   OFFLINE: ['This stream is offline', 'Check back later.'],
   STARTING: ['Starting soon', 'The creator is getting ready. This page updates automatically.'],
   LIVE: ['', ''],
-  ENDED: ['This broadcast has ended', 'Recordings are coming in a later phase.']
+  ENDED: ['This broadcast has ended', 'No replay is available for this broadcast.']
 };
 
 export default function WatchPage() {
@@ -38,6 +38,7 @@ export default function WatchPage() {
   const [latency, setLatency] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
   const [channel, setChannel] = useState<ChannelProfile | null>(null);
+  const [replay, setReplay] = useState<RecordingDTO | null>(null);
   // Bumped when the creator comes back from a reconnect, to rebuild the player cleanly.
   const [playerEpoch, setPlayerEpoch] = useState(0);
   const wasReconnecting = useRef(false);
@@ -53,6 +54,15 @@ export default function WatchPage() {
       .then(setChannel)
       .catch(() => undefined);
   }, [creatorName]);
+
+  const ended = stream?.status === 'ENDED';
+  useEffect(() => {
+    if (!ended) return;
+    api.recordings
+      .list({ streamId: id, limit: 1 })
+      .then((r) => setReplay(r.recordings[0] ?? null))
+      .catch(() => undefined);
+  }, [ended, id]);
 
   useEffect(() => {
     const reconnecting = !!stream?.reconnecting;
@@ -182,7 +192,17 @@ export default function WatchPage() {
             <div className="sl-player-state">
               <div>
                 <b>{offTitle}</b>
-                {offText}
+                {stream.status === 'ENDED' && replay ? (
+                  <Link
+                    href={`/vod/${replay.id}`}
+                    className="sl-btn sl-btn-primary"
+                    style={{ marginTop: 12 }}
+                  >
+                    Watch the replay
+                  </Link>
+                ) : (
+                  offText
+                )}
               </div>
             </div>
           )}

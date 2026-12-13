@@ -13,5 +13,16 @@ export const config = {
   playlistSize: num(process.env.LADDER_PLAYLIST_SIZE, 6),
   ffmpegPath: process.env.FFMPEG_PATH ?? 'ffmpeg',
   ffprobePath: process.env.FFPROBE_PATH ?? 'ffprobe',
-  stateTtlSeconds: 10
+  stateTtlSeconds: 10,
+  /** Archive ladders to object storage (Phase 5, ADR-0007). */
+  recordingEnabled: process.env.RECORDING_ENABLED !== 'false',
+  apiUrl: process.env.API_INTERNAL_URL ?? 'http://host.docker.internal:4000',
+  mediaSecret: process.env.MEDIA_AUTH_SECRET ?? 'streamline_dev_media_secret',
+  s3: {
+    endpoint: process.env.S3_ENDPOINT ?? 'http://minio:9000',
+    region: process.env.S3_REGION ?? 'us-east-1',
+    accessKeyId: process.env.S3_ACCESS_KEY ?? 'minioadmin',
+    secretAccessKey: process.env.S3_SECRET_KEY ?? 'minioadmin',
+    bucket: process.env.S3_BUCKET_NAME ?? 'streamline-media'
+  }
 };
