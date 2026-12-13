@@ -1,4 +1,8 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { PHASE_DEVELOPMENT_SERVER } from 'next/constants.js';
+
+const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 /**
  * `next dev` and `next build` write to separate folders. Sharing `.next` lets a
@@ -13,6 +17,9 @@ export default function nextConfig(phase) {
     reactStrictMode: true,
     transpilePackages: ['@streamline/types'],
     distDir: phase === PHASE_DEVELOPMENT_SERVER ? '.next-dev' : '.next',
+    // Self-contained server bundle for the production Docker image (monorepo-aware tracing).
+    output: 'standalone',
+    experimental: { outputFileTracingRoot: repoRoot },
     async redirects() {
       return [{ source: '/live', destination: '/discover', permanent: false }];
     }
