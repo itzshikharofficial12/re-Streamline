@@ -14,6 +14,14 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-14 — Fix: deleting a chat message during a buffer flush
+
+- **Type:** Bug fix / Realtime
+- **Status:** Validated. Branch `feat/viewer-stream-details` (PR #14).
+- **Problem:** `ChatBuffer.flush()` removes messages from memory before the database `createMany` commits. A `mod:delete` arriving in that window found the message in neither place and returned `NOT_FOUND`. This made the realtime test "lets moderators delete messages; viewers only their own" fail on PR #14's CI run (it passes locally); it could also happen in production under load.
+- **Fix:** `services/realtime/src/chat/service.ts` `deleteMessage`: on a miss, wait for the in-flight flush (`buffer.flush()`) and look the message up again before reporting it missing.
+- **Validation:** realtime typecheck and lint pass; the realtime suite passes 3/3 consecutive runs (14 tests each).
+
 ### 2026-12-14 — Stream manager v2: YouTube Live Control Room layout
 
 - **Type:** Frontend / UX
