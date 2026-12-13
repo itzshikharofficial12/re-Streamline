@@ -13,12 +13,12 @@ import {
   Play,
   Search,
   Settings,
-  Shield,
-  UserRound
+  LogOut,
+  Shield
 } from 'lucide-react';
 import { isStaff } from '@streamline/types';
 import { categoryMeta } from '@/lib/categories';
-import { Menu, MenuItem, MenuSeparator } from '@/components/app/primitives';
+import { Menu, MenuItem, MenuSeparator, Tip } from '@/components/app/primitives';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { Avatar, formatDuration, thumbStyle } from '@/components/app/ui';
@@ -163,44 +163,25 @@ function FollowedChannels() {
   );
 }
 
-/** Account links (profile, settings) and the special areas (Creator Studio, Admin console). */
-function AccountNav() {
+/** Creator Studio entry, set apart from the watch navigation. */
+function CreatorStudioNav() {
   const { user, loading } = useSession();
-  const pathname = usePathname() ?? '';
   if (loading || !user) return null;
-  const on = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   return (
-    <nav className="sl-nav-group" aria-label="Account">
-      <Link
-        href={`/channel/${user.username}`}
-        className={`sl-nav-item ${on(`/channel/${user.username}`) ? 'on' : ''}`}
-      >
-        <UserRound size={21} />
-        Profile
-      </Link>
-      <Link href="/settings" className={`sl-nav-item ${on('/settings') ? 'on' : ''}`}>
-        <Settings size={21} />
-        Settings
-      </Link>
+    <nav className="sl-nav-group" aria-label="Create">
       <Link href="/studio" className="sl-nav-item sl-nav-special">
         <Clapperboard size={21} />
         Creator Studio
         <span className="sl-tag-accent">Create</span>
       </Link>
-      {isStaff(user.role) && (
-        <Link href="/admin" className="sl-nav-item sl-nav-special">
-          <Shield size={21} />
-          Admin console
-          <span className="sl-tag-amber">{user.role === 'SUPER_ADMIN' ? 'Super' : 'Staff'}</span>
-        </Link>
-      )}
     </nav>
   );
 }
 
 /** Bottom of the sidebar: latest replays with play buttons (like "continue watching"). */
 function SidebarReplays() {
-  const { user, loading } = useSession();
+  const { user, loading, logout } = useSession();
+  const pathname = usePathname() ?? '';
   const { data } = useQuery({
     queryKey: ['recordings', 'recent'],
     queryFn: async () => (await api.recordings.list({ limit: 9 })).recordings,
@@ -231,6 +212,40 @@ function SidebarReplays() {
           ))}
         </div>
       )}
+      {user && (
+        <div className="sl-side-account">
+          <Link
+            href="/settings"
+            className={`sl-nav-item ${pathname.startsWith('/settings') ? 'on' : ''}`}
+          >
+            <Settings size={21} />
+            Settings
+          </Link>
+          <div className="sl-profile-card">
+            <Link
+              href={`/channel/${user.username}`}
+              className="sl-profile-main"
+              title="Your channel"
+            >
+              <Avatar name={user.username} size={38} src={user.avatarUrl} />
+              <span>
+                <b>{user.displayName || user.username}</b>
+                <small>@{user.username}</small>
+              </span>
+            </Link>
+            <Tip label="Sign out">
+              <button
+                type="button"
+                className="sl-icon-btn sl-signout"
+                onClick={() => void logout()}
+                aria-label="Sign out"
+              >
+                <LogOut size={18} />
+              </button>
+            </Tip>
+          </div>
+        </div>
+      )}
       {!user && (
         <div className="sl-side-guest">
           <b>Join StreamLine</b>
@@ -258,8 +273,8 @@ export function ViewerShell({ children }: { children: ReactNode }) {
       groups={GROUPS}
       sidebarExtra={
         <>
-          <AccountNav />
           <FollowedChannels />
+          <CreatorStudioNav />
         </>
       }
       sidebarFooter={<SidebarReplays />}
@@ -273,10 +288,16 @@ export function ViewerShell({ children }: { children: ReactNode }) {
       }
       topRight={
         <>
+          {user && isStaff(user.role) && (
+            <Link href="/admin" className="sl-admin-badge">
+              <Shield size={15} />
+              Admin console
+            </Link>
+          )}
           {user && <GoLiveButton />}
           <ThemeToggle />
           {user && <NotificationsBell />}
-          <UserMenu />
+          {!user && <UserMenu />}
         </>
       }
     >

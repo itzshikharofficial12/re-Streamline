@@ -14,6 +14,23 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — Viewer sidebar and header: no duplicated account links
+
+- **Type:** Frontend / UX
+- **Status:** Validated, awaiting owner review. Branch `feat/ui-foundation` (PR #10).
+- **Changes made in this task** (owner's request):
+  - **Sidebar:** Profile and Admin console were removed from the nav. The new order is:
+    1. Home / Explore / Following.
+    2. Followed channels.
+    3. **Creator Studio** (mint "Create" tag).
+    4. At the bottom: **Recent replays**, a gear **Settings** row, then a **profile card** (avatar, display name, @username → your channel) with a **sign-out** button on the right.
+  - **Header (viewer app):**
+    - The avatar dropdown was removed, since everything in it was duplicated in the sidebar.
+    - Signed in: an amber **Admin console** badge (staff only; it collapses to the shield icon on phones), Go live, theme toggle, notifications.
+    - Guests: Log in / Sign up.
+- **Validation:** web typecheck and lint pass. Headless Chrome screenshots checked as a signed-in super admin (desktop and 420px phone). The temporary account was deleted.
+- **Known limitations:** the Studio and Admin shells still use the avatar dropdown; they will be aligned when those pages are reviewed.
+
 ### 2026-12-13 — Theme v3 (owner's reference): neutral charcoal + mint, floating sidebar, banner hero, no gradients
 
 - **Type:** Frontend / Design
