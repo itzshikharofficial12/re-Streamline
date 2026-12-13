@@ -20,8 +20,10 @@ import type { StreamDTO } from '@streamline/types';
 import { api } from '@/lib/api';
 import { useRequireSession } from '@/lib/session';
 import { ThumbImage, formatViewers, thumbStyle } from '@/components/app/ui';
-import { StreamsTable } from '@/components/app/streams';
+import { StreamsList } from '@/components/app/streams';
 import { PageSkeleton, Skeleton, useConfirm } from '@/components/app/primitives';
+
+const DASH_STREAMS = 5;
 
 function minutes(n: number): string {
   if (n < 60) return `${Math.round(n)} min`;
@@ -185,6 +187,22 @@ export default function StudioDashboard() {
     )
     .sort((a, b) => new Date(a.scheduledFor!).getTime() - new Date(b.scheduledFor!).getTime());
   const peak = Math.max(0, ...streams.map((s) => s.peakViewers));
+  // Dashboard shows the most relevant few; the Streams page lists everything.
+  const rank = (s: StreamDTO) =>
+    s.status === 'LIVE' || s.status === 'STARTING' ? 0 : upcoming.includes(s) ? 1 : 2;
+  const recentStreams = [...streams]
+    .sort((a, b) => {
+      const r = rank(a) - rank(b);
+      if (r) return r;
+      // Scheduled: soonest first. Others: most recent first.
+      if (rank(a) === 1)
+        return new Date(a.scheduledFor!).getTime() - new Date(b.scheduledFor!).getTime();
+      return (
+        new Date(b.startedAt ?? b.createdAt).getTime() -
+        new Date(a.startedAt ?? a.createdAt).getTime()
+      );
+    })
+    .slice(0, DASH_STREAMS);
   const totals = statsQ.data?.totals;
 
   const remove = async (s: StreamDTO) => {
@@ -260,7 +278,32 @@ export default function StudioDashboard() {
       </div>
 
       <div className="sl-dash-grid">
-        {latest ? <LatestStream stream={latest} /> : <FirstStream />}
+        <div className="sl-dash-main">
+          {latest ? <LatestStream stream={latest} /> : <FirstStream />}
+          <section className="sl-panel">
+            <div className="sl-panel-head">
+              <h2>Your streams</h2>
+              {streams.length > DASH_STREAMS ? (
+                <Link href="/studio/streams" className="sl-panel-link">
+                  View all {streams.length} <ArrowRight size={14} />
+                </Link>
+              ) : (
+                <span className="sl-muted">{streams.length}</span>
+              )}
+            </div>
+            {streams.length === 0 ? (
+              <p className="sl-muted" style={{ margin: 0 }}>
+                No streams yet.{' '}
+                <Link href="/studio/streams/new" className="sl-link">
+                  Create your first stream
+                </Link>
+                .
+              </p>
+            ) : (
+              <StreamsList streams={recentStreams} onDelete={remove} />
+            )}
+          </section>
+        </div>
 
         <div className="sl-dash-side">
           <div className="sl-panel">
@@ -271,12 +314,22 @@ export default function StudioDashboard() {
               </Link>
             </div>
             {upcoming.length === 0 ? (
-              <p className="sl-muted" style={{ margin: 0, fontSize: 14 }}>
-                Nothing scheduled. Schedule a stream so followers know when to tune in.
-              </p>
+              <div className="sl-upcoming-empty">
+                <span className="sl-upcoming-empty-ic">
+                  <CalendarClock size={20} />
+                </span>
+                <div>
+                  <b>Nothing scheduled</b>
+                  <span>Let followers know when to tune in.</span>
+                </div>
+                <Link href="/studio/streams/new" className="sl-btn sl-btn-sm">
+                  <Plus size={14} />
+                  Schedule
+                </Link>
+              </div>
             ) : (
               <div className="sl-upcoming">
-                {upcoming.slice(0, 4).map((s) => (
+                {upcoming.slice(0, 3).map((s) => (
                   <Link key={s.id} href={`/studio/${s.id}`} className="sl-upcoming-item">
                     <span className="sl-upcoming-date">
                       <b>{new Date(s.scheduledFor!).getDate()}</b>
@@ -296,6 +349,11 @@ export default function StudioDashboard() {
                     </span>
                   </Link>
                 ))}
+                {upcoming.length > 3 && (
+                  <Link href="/studio/streams" className="sl-panel-more">
+                    View all {upcoming.length} scheduled <ArrowRight size={14} />
+                  </Link>
+                )}
               </div>
             )}
           </div>
@@ -340,24 +398,6 @@ export default function StudioDashboard() {
           </div>
         </div>
       </div>
-
-      <section className="sl-panel" style={{ marginTop: 18 }}>
-        <div className="sl-panel-head">
-          <h2>Your streams</h2>
-          <span className="sl-muted">{streams.length}</span>
-        </div>
-        {streams.length === 0 ? (
-          <p className="sl-muted" style={{ margin: 0 }}>
-            No streams yet.{' '}
-            <Link href="/studio/streams/new" className="sl-link">
-              Create your first stream
-            </Link>
-            .
-          </p>
-        ) : (
-          <StreamsTable streams={streams} onDelete={remove} />
-        )}
-      </section>
     </div>
   );
 }

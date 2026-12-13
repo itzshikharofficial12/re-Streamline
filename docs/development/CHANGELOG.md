@@ -14,6 +14,24 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — Studio dashboard: layout that scales with content
+
+- **Type:** Frontend / UX
+- **Status:** Validated, awaiting owner review. Branch `feat/studio-dashboard`.
+- **Changes made in this task:**
+  - **Layout:** two independent columns, so the gap between the cards is gone.
+    - Left: **Latest stream** with **Your streams** directly below.
+    - Right: **Upcoming** and **Last 30 days**, sticky on wide screens and stacked below 1200px.
+  - **Bounded content:**
+    - Upcoming shows at most 3 streams (soonest first), with "View all N scheduled".
+    - The dashboard shows the 5 most relevant streams (live/starting first, then scheduled soonest first, then most recent), with "View all N" linking to the Streams page, which keeps the full table.
+  - **Compact streams list** (new `StreamsList`): thumbnail, title, state pill, date ("Starts 14 Dec, 23:33" / "N watching" / date), peak, and actions. It replaces the wide table on the dashboard, where the table squeezed titles out and overflowed the panel.
+  - **Upcoming empty state:** a compact row with an icon, "Nothing scheduled · Let followers know when to tune in", and a **Schedule** button, instead of a blank card.
+- **Validation:** web typecheck and lint pass. Headless Chrome, two accounts:
+  - **Light** (2 ended streams): the empty Upcoming card and 2 rows.
+  - **Heavy** (9 streams, 5 scheduled): Upcoming 3 plus "View all 5 scheduled"; 5 rows plus "View all 9"; scheduled streams in date order.
+  - Full-page screenshots checked. Temporary accounts were deleted.
+
 ### 2026-12-13 — Creator Studio dashboard and YouTube-style "Create stream"
 
 - **Type:** Feature / Backend / Frontend / Data
