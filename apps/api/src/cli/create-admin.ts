@@ -2,11 +2,12 @@
  * Operator CLI: create an admin user (or promote an existing one).
  *
  * Usage (from repo root):
- *   pnpm --filter @streamline/api create-admin <email> <username>
+ *   pnpm --filter @streamline/api create-admin <email> <username> [--super]
  *
- * - If a user with that email already exists, it is promoted to ADMIN and its
+ * --super makes the account a SUPER_ADMIN (manages staff and sees the audit log).
+ * - If a user with that email already exists, it is promoted (ADMIN or SUPER_ADMIN) and its
  *   password is left unchanged (use reset-password to change it).
- * - Otherwise a new ADMIN user is created. The password comes from a hidden
+ * - Otherwise a new staff user is created. The password comes from a hidden
  *   prompt, or the NEW_PASSWORD env var for non-interactive use.
  */
 import dotenv from 'dotenv';
@@ -20,9 +21,11 @@ dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
 dotenv.config();
 
 async function main(): Promise<number> {
-  const [rawEmail, rawUsername] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const role = args.includes('--super') ? 'SUPER_ADMIN' : 'ADMIN';
+  const [rawEmail, rawUsername] = args.filter((a) => !a.startsWith('--'));
   if (!rawEmail) {
-    console.error('Usage: create-admin <email> <username>');
+    console.error('Usage: create-admin <email> <username> [--super]');
     return 1;
   }
 
@@ -34,8 +37,8 @@ async function main(): Promise<number> {
 
   const existing = await prisma.user.findUnique({ where: { email: email.data } });
   if (existing) {
-    await prisma.user.update({ where: { id: existing.id }, data: { role: 'ADMIN' } });
-    console.log(`Promoted existing user ${existing.email} (${existing.username}) to ADMIN.`);
+    await prisma.user.update({ where: { id: existing.id }, data: { role } });
+    console.log(`Promoted existing user ${existing.email} (${existing.username}) to ${role}.`);
     return 0;
   }
 
@@ -73,10 +76,10 @@ async function main(): Promise<number> {
       email: email.data,
       username: username.data,
       passwordHash: await hashPassword(parsed.data),
-      role: 'ADMIN'
+      role
     }
   });
-  console.log(`Created ADMIN user ${user.email} (${user.username}).`);
+  console.log(`Created ${role} user ${user.email} (${user.username}).`);
   return 0;
 }
 

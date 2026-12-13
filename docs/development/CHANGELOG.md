@@ -14,6 +14,186 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — UI refactor (5/6): super admin, staff by email, audit log, categories, Admin console pages
+
+- **Type:** Feature / Backend / Frontend / Data
+- **Status:** Validated. Branch `feat/ui-foundation`.
+- **Architectural decision:** [ADR-0011](../decisions/0011-super-admin-staff-roles.md).
+- **Changes made in this task:**
+  - **Database:** migration `20261213200000_super_admin_staff_audit`:
+    - `user_role` enum gains `SUPER_ADMIN`.
+    - New `staff_invites` table (email unique, role, inviter).
+    - New `audit_logs` table (actor plus a snapshot of their name, action, target, details JSON; indexed by time).
+  - **Shared:**
+    - `@streamline/types`: `UserRole`, `StaffRole`, `isStaff()`, plus `StaffMember`, `StaffInviteDTO`, `StaffListResponse`, `AuditEntryDTO` and `AdminCategoryDTO`.
+    - `@streamline/validation`: `staffInviteSchema`, `staffRoleSchema`, `categorySchema`.
+  - **API:**
+    - `requireAdmin` accepts both staff roles; new `requireSuperAdmin`.
+    - `lib/audit.ts` is a best-effort audit writer, now used by every admin action.
+    - New routes:
+      - `/admin/staff` (GET/POST), `/admin/staff/:id` (PATCH role), `/admin/staff/invites/:id` (DELETE).
+      - `/admin/audit` (super admin).
+      - `/admin/categories` CRUD (admins; the slug is generated; duplicates return 409; delete uncategorises streams).
+    - **Invites:** sent as a branded email. Signup applies a pending invite's role.
+    - **Safety rules:**
+      - The last super admin can't be demoted (`LAST_SUPER_ADMIN`).
+      - Staff can't be suspended.
+      - Suspended accounts can't be made staff.
+    - The realtime service treats both staff roles as platform admins in chat.
+    - The `create-admin` CLI takes `--super`.
+    - OpenAPI updated.
+  - **Web:**
+    - The Admin console is split into pages: `/admin` (overview cards plus the reports queue), `/admin/reports`, `/admin/users`, `/admin/streams`, `/admin/categories`, and, for super admins, `/admin/staff` and `/admin/audit`.
+    - A shared `AdminConsole` component replaces the old tabbed page.
+    - New sidebar groups: Moderation and Platform.
+    - The area badge reads "Super admin" or "Admin".
+    - **Staff page:** team table with role badges and a Change role menu (make super admin / admin / remove, with confirmation); pending invites with Cancel; an "Add staff" dialog (email plus a role card).
+    - **Categories page:** table with a create/edit dialog and delete confirmation.
+    - **Audit log:** entries described in plain language ("shikhar invited x as admin").
+    - The avatar menu shows "Admin console" for both staff roles. The users table shows a Super admin badge and hides Suspend for staff.
+  - **Data (local, as the owner chose — option a):**
+    - `itzshikharofficial@gmail.com` (`shikhar`) is now `SUPER_ADMIN`.
+    - `admin@streamline.local` was deleted.
+    - Orphaned recording files in MinIO (4 folders with no recording row) were removed with a one-off script.
+  - **Maintenance:** with the owner's permission, `docker image prune -a` and `docker builder prune -a` removed only images no container uses, plus the build cache. Free disk went from 4.1 GB to 27 GB. No containers, volumes or project files were touched.
+  - **Docs:** `DEPLOYMENT.md` now says to bootstrap the first super admin, then add staff in the UI.
+- **Validation:**
+  - API suite 116 passing (new `staff.test.ts`: super-admin-only routes, grant vs invite with the email sent, invite applied at signup, last-super-admin and staff-suspension guards, category CRUD, audit entries). Realtime 14 passing.
+  - Web typecheck, lint and production build pass.
+  - Headless Chrome as the super admin:
+    - The menu shows Admin console; the sidebar lists all 7 sections with the "Super admin" badge.
+    - Inviting an unknown email showed the toast and a pending invite; cancelling it worked.
+    - Creating and deleting a category worked, with confirmation.
+    - The audit log listed all four actions in plain language.
+    - Screenshot checked. Test audit rows were cleaned up afterwards.
+- **Known limitations:**
+  - Platform settings (signups on/off, announcement banner, maintenance mode) are not built yet.
+  - Invite emails don't expire.
+  - The audit log shows the latest 200 entries with no filters.
+
+### 2026-12-13 — UI refactor (4/6): Creator Studio — charts, confirm dialogs, toasts, skeletons
+
+- **Type:** Frontend / UX
+- **Status:** Validated. Branch `feat/ui-foundation`.
+- **Changes made in this task:**
+  - **Charts:** `components/app/charts.tsx` now uses Recharts (ADR-0010 updated).
+    - The `LineChart`/`BarChart` API is unchanged.
+    - New: responsive width, dashed grid, compact axis labels (1.2k) and themed tooltips with units ("viewer-minutes", "messages", "followers", "viewers").
+    - Wired into Studio Analytics and stream analytics.
+  - **Confirm dialogs:** new `ConfirmProvider` / `useConfirm()` (Promise-based, built on `Modal`), mounted in `PlatformRoot`.
+    - Replaced every `window.confirm`, each with a clear title, consequence text and a red destructive button:
+      - Delete stream and delete recording.
+      - Regenerate stream key (Studio and Settings).
+      - Admin suspend user (×2) and force-end stream.
+  - **Toasts:** success messages are now sonner toasts instead of inline banners in the stream manager (connected, OBS ready, ended, settings saved, copied), Moderation, Settings and Admin. Errors stay inline.
+  - **Skeletons:** new `PageSkeleton`. Studio pages (dashboard, streams, stream manager, analytics, recordings, moderation), Settings and Admin no longer show "Loading…".
+- **Validation:**
+  - Web typecheck, lint, tests and the production build pass.
+  - Headless Chrome (admin account with real data):
+    - Analytics renders 3 Recharts charts; hovering shows the "9 Dec · 0 viewer-minutes" tooltip.
+    - Deleting a recording opens the confirm dialog; Cancel closes it and the recording stays.
+    - Saving stream settings shows a "Settings saved." toast.
+    - Screenshots checked. No page errors.
+- **Known limitations:** Studio pages still fetch data manually rather than through TanStack Query.
+
+### 2026-12-13 — UI refactor (3/6): viewer pages — Video.js player, skeletons, guest chat
+
+- **Type:** Frontend / UX
+- **Status:** Validated. Branch `feat/ui-foundation`.
+- **Architectural decision:** [ADR-0010](../decisions/0010-ui-foundation-libraries.md), updated: the player uses Video.js 10. Vidstack was installed and then removed because it is deprecated.
+- **Changes made in this task:**
+  - **Player:** new `components/app/VideoPlayer.tsx`, using Video.js 10 (`@videojs/react` 10.9 and `@videojs/hlsjs-video`) with the neutral skin and our accent colour and font.
+    - **Live:** the live preset, with a live-edge button, low-latency hls.js and muted autoplay.
+    - **Replays:** the on-demand preset, with a timeline.
+    - **Controls:** settings and quality, volume, cast, picture-in-picture, fullscreen, keyboard shortcuts and an error dialog.
+    - It reports live latency and signals expired signed links (403/410) through the engine.
+  - **Watch page:** the duplicated hand-rolled hls.js player and quality menu are gone; it now uses `VideoPlayer`.
+    - The signed-link handling (a stable key plus reload on expiry) and the reconnect epoch are kept.
+    - The overlay badges stay: live, viewers and seconds behind.
+  - **Replay page:** uses `VideoPlayer`. `HlsPlayer.tsx` and the old quality-menu CSS were removed.
+  - **Skeletons:**
+    - New `PlayerSkeleton` (watch and VOD).
+    - Card-grid skeletons on Discover, Browse and Following.
+    - Channel and notifications skeletons.
+  - **Guest chat:** "You're watching as a guest", with **Sign in to chat** and **Create account** buttons.
+  - **Load the player on demand:** `next/dynamic` with `ssr: false`. First-load JS went from 486 kB to 188 kB on `/watch/[id]` and from 452 kB to 155 kB on `/vod/[id]`.
+- **Validation:**
+  - Web typecheck, lint, tests and the production build pass.
+  - **Real RTMP stream through the transcoder:** played at 1280×720, with currentTime advancing. Badges showed "Live · 1 watching · 6.3s behind". 17 signed HLS responses, all 200, and no page errors.
+  - **Skin controls present:** pause, Playing live, unmute, settings, cast, picture-in-picture, fullscreen.
+  - **Replay `/vod/<id>`:** played with a 260 s duration, a timeline and controls.
+  - Screenshot checked.
+- **Known limitations:**
+  - Viewer pages still poll manually rather than using TanStack Query.
+  - Theater mode isn't built yet.
+  - Safari's native HLS path doesn't get the expired-link reload.
+
+### 2026-12-13 — UI refactor (2/6): separate viewer app, Creator Studio and Admin console
+
+- **Type:** Frontend / UX
+- **Status:** Validated. Branch `feat/ui-foundation`.
+- **Changes made in this task:**
+  - **Routes:**
+    - Pages are now grouped under `app/(platform)`. Its layout (`PlatformRoot`) provides the session, the `.sl-app` scope, the portal target, toasts and the unread count.
+    - **Viewer app** (`(platform)/(viewer)`): discover, following, browse, watch, channel, vod, notifications, settings, and the account pages.
+    - **Creator Studio** (`/studio`):
+      - `/studio`: dashboard (was `/dashboard`)
+      - `/studio/streams`: stream list (was the `/studio` picker)
+      - `/studio/[id]`: stream manager
+      - `/studio/analytics[/id]`, `/studio/recordings`, `/studio/moderation`
+    - **Admin console:** `/admin`.
+    - Permanent redirects from `/dashboard`, `/analytics/*`, `/recordings` and `/moderation`.
+    - The `@/` import alias was added in `tsconfig`.
+  - **Shells** (`components/shell/`): `ShellFrame` (sidebar + top bar, mobile drawer with scrim), `ViewerShell`, `StudioShell` and `AdminShell`, plus shared parts:
+    - `UserMenu`: Radix avatar dropdown with Your channel, Creator Studio, Admin console (admins only), Settings and Sign out.
+    - `ThemeToggle`, `NotificationsBell` (unread badge), `GoLiveButton`.
+  - **Viewer sidebar:**
+    - Discover, Following and Browse only. Creator items moved to the Studio.
+    - **Followed channels**: live ones first with a red ring, linking to the stream (TanStack Query, refreshed every minute).
+    - Guests get a "Create account" prompt.
+    - The top bar has search (⌘K or `/`), Go live, theme, bell and the avatar menu; guests see Log in and Sign up.
+  - **Studio sidebar:** Dashboard, Streams (also active on the stream manager), Analytics, Recordings and Moderation, plus "View your channel" and "Back to StreamLine". Page titles appear in the top bar.
+  - **Login and signup** now go to `/discover` (viewer-first) instead of the creator dashboard.
+  - Updated Go-live links, the outdated "analytics in Phase 5" dashboard card, and `docs/product/FEATURES.md`.
+  - `components/app/AppShell.tsx` was removed.
+- **Validation:**
+  - Web typecheck, lint, tests (18) and the production build pass.
+  - Headless Chrome:
+    - **Guest:** viewer nav plus the sign-up prompt, and Log in / Sign up.
+    - **User:** login lands on `/discover`; the avatar menu shows Your channel, Creator Studio, Settings and Sign out; Creator Studio opens `/studio` with its own sidebar; `/analytics` redirects to `/studio/analytics`.
+    - **Admin:** the menu adds "Admin console"; `/admin` renders in the Admin shell (6 overview cards); the stream manager shows the "Stream manager" title with Streams active.
+    - Light theme checked. No page errors.
+- **Known limitations:**
+  - The Admin console has a single "Overview" page with tabs; the full sidebar (reports, users, staff, audit log) arrives in step 5.
+  - Followed channels show at most 12 entries.
+
+### 2026-12-13 — UI refactor (1/6): foundation — theme, fonts, icons, toasts, primitives
+
+- **Type:** Frontend / Architecture
+- **Status:** Validated. Branch `feat/ui-foundation`.
+- **Architectural decision:** [ADR-0010](../decisions/0010-ui-foundation-libraries.md). We keep our own CSS (Option A) and add focused libraries.
+- **Changes made in this task:**
+  - **Libraries:** added `next-themes`, `geist`, `lucide-react`, `sonner`, `@tanstack/react-query`, and the Radix dropdown-menu, dialog and tooltip packages to `apps/web`.
+  - **Providers:** `components/Providers.tsx` sets up the theme (dark by default; `data-theme` on `<html>`; same `sl-theme` storage key, so saved choices carry over), the Query client and the tooltip provider. It is wired into the root layout.
+  - **Fonts:** Geist Sans and Geist Mono replace Inter in the app.
+  - **Icons:** `Icon` now renders lucide icons behind the same `name` API, so no page changes were needed.
+  - **Primitives:** new `components/app/primitives.tsx` with `Menu`/`MenuItem`, `Modal`, `Tip`, `Skeleton`/`CardSkeleton`/`CardGridSkeleton` and a re-exported `toast`. Overlays portal into the `.sl-app` root through `PortalContainer`.
+  - **Migrated:**
+    - The report dialog uses `Modal`: focus trap, Esc to close, labelled.
+    - The chat message ⋯ menu uses `Menu`, with keyboard navigation.
+    - Real-time notifications use sonner toasts with an "Open" action.
+    - The old custom toast, modal and chat-menu CSS was removed.
+  - **Theme toggle:** uses next-themes.
+  - **Fixes:** removed `action="javascript:void(0)"` from the login and signup forms, which caused a React warning.
+- **Validation:**
+  - Web typecheck, lint, tests (18 passing) and the production build pass. Shared first-load JS is unchanged at 87.4 kB.
+  - Headless Chrome:
+    - Dark by default; the light toggle persists across a reload; Geist is applied; 17 lucide icons render; no console errors.
+    - The report dialog opens styled inside the app and closes on Esc.
+    - A real "started following you" notification appeared as a sonner toast with "Open".
+- **Known limitations:** pages don't use TanStack Query yet; they migrate in the later steps.
+- **Also in this branch:** `docs/deployment/AZURE.md` (tech stack and Azure requirements) and `docs/product/FEATURES.md` (every feature by page, used as the UI brief).
+
 ### 2026-12-13 — CI: fix a race creating the test database
 
 - **Type:** CI / Testing

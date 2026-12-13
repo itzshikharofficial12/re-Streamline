@@ -188,6 +188,33 @@ const schemas: Record<string, Schema> = {
     messageId: nullable(uuid),
     createdAt: dateTime
   }),
+  StaffMember: obj({
+    id: uuid,
+    username: str(),
+    email: str(),
+    displayName: nullable(str()),
+    avatarUrl: nullable(str()),
+    role: str({ enum: ['ADMIN', 'SUPER_ADMIN'] }),
+    createdAt: dateTime
+  }),
+  StaffInvite: obj({
+    id: uuid,
+    email: str(),
+    role: str({ enum: ['ADMIN', 'SUPER_ADMIN'] }),
+    invitedBy: nullable(str()),
+    createdAt: dateTime
+  }),
+  AuditEntry: obj({
+    id: uuid,
+    actorName: str(),
+    action: str(),
+    targetType: str(),
+    targetId: nullable(str()),
+    targetLabel: nullable(str()),
+    details: nullable(obj({})),
+    createdAt: dateTime
+  }),
+  AdminCategory: obj({ id: uuid, slug: str(), name: str(), streams: int(), createdAt: dateTime }),
   AdminUser: obj({
     id: uuid,
     username: str(),
@@ -953,6 +980,105 @@ const paths: Record<string, Record<string, Op>> = {
         '200': ok(obj({ stream: ref('Stream') })),
         '409': err('Not broadcasting'),
         '403': err('Admins only')
+      }
+    })
+  },
+
+  '/admin/categories': {
+    get: op({
+      summary: 'Categories with stream counts',
+      tags: ['Admin'],
+      security: auth,
+      responses: {
+        '200': ok(obj({ categories: arr(ref('AdminCategory')) })),
+        '403': err('Admins only')
+      }
+    }),
+    post: op({
+      summary: 'Create a category',
+      tags: ['Admin'],
+      security: auth,
+      requestBody: json(obj({ name: str(), slug: str() }, ['name'])),
+      responses: {
+        '201': ok(obj({ category: ref('AdminCategory') })),
+        '409': err('Slug already exists'),
+        '403': err('Admins only')
+      }
+    })
+  },
+  '/admin/categories/{id}': {
+    patch: op({
+      summary: 'Rename a category',
+      tags: ['Admin'],
+      security: auth,
+      parameters: [id],
+      requestBody: json(obj({ name: str(), slug: str() }, ['name'])),
+      responses: { '200': ok(obj({})), '404': err('Not found'), '403': err('Admins only') }
+    }),
+    delete: op({
+      summary: 'Delete a category (its streams become uncategorised)',
+      tags: ['Admin'],
+      security: auth,
+      parameters: [id],
+      responses: { '200': ok(obj({})), '404': err('Not found'), '403': err('Admins only') }
+    })
+  },
+  '/admin/staff': {
+    get: op({
+      summary: 'Staff members and pending invites',
+      tags: ['Admin'],
+      security: auth,
+      responses: {
+        '200': ok(obj({ members: arr(ref('StaffMember')), invites: arr(ref('StaffInvite')) })),
+        '403': err('Super admins only')
+      }
+    }),
+    post: op({
+      summary: 'Give a staff role to an email (existing account: immediate; otherwise invite)',
+      tags: ['Admin'],
+      security: auth,
+      requestBody: json(
+        obj({ email: str(), role: str({ enum: ['ADMIN', 'SUPER_ADMIN'] }) }, ['email', 'role'])
+      ),
+      responses: {
+        '200': ok(obj({ status: str({ enum: ['granted', 'invited'] }) })),
+        '400': err('Invalid or suspended'),
+        '403': err('Super admins only')
+      }
+    })
+  },
+  '/admin/staff/{id}': {
+    patch: op({
+      summary: "Change a user's role (USER removes staff access)",
+      tags: ['Admin'],
+      security: auth,
+      parameters: [id],
+      requestBody: json(obj({ role: str({ enum: ['USER', 'ADMIN', 'SUPER_ADMIN'] }) }, ['role'])),
+      responses: {
+        '200': ok(obj({})),
+        '400': err('Last super admin'),
+        '403': err('Super admins only')
+      }
+    })
+  },
+  '/admin/staff/invites/{id}': {
+    delete: op({
+      summary: 'Cancel a pending staff invite',
+      tags: ['Admin'],
+      security: auth,
+      parameters: [id],
+      responses: { '200': ok(obj({})), '404': err('Not found'), '403': err('Super admins only') }
+    })
+  },
+  '/admin/audit': {
+    get: op({
+      summary: 'Admin audit log (newest first)',
+      tags: ['Admin'],
+      security: auth,
+      parameters: [query('limit', int())],
+      responses: {
+        '200': ok(obj({ entries: arr(ref('AuditEntry')) })),
+        '403': err('Super admins only')
       }
     })
   },

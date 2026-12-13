@@ -1,4 +1,4 @@
-import type { SafeUser } from '@streamline/types';
+import type { SafeUser, UserRole } from '@streamline/types';
 import { config } from '../config/env.js';
 
 export interface UserRow {
@@ -9,7 +9,7 @@ export interface UserRow {
   bio: string | null;
   avatarKey: string | null;
   emailVerifiedAt: Date | null;
-  role: 'USER' | 'ADMIN';
+  role: UserRole;
   createdAt: Date;
   updatedAt: Date;
 }

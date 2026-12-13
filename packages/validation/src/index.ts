@@ -237,3 +237,23 @@ export const createReportSchema = z
     { message: 'Missing the reported stream, message or user' }
   );
 export type CreateReportInput = z.infer<typeof createReportSchema>;
+
+export const staffInviteSchema = z.object({
+  email: emailSchema,
+  role: z.enum(['ADMIN', 'SUPER_ADMIN'])
+});
+export type StaffInviteInput = z.infer<typeof staffInviteSchema>;
+
+export const staffRoleSchema = z.object({ role: z.enum(['USER', 'ADMIN', 'SUPER_ADMIN']) });
+
+export const categorySchema = z.object({
+  name: z.string().trim().min(2, 'Name is too short').max(40, 'Name is too long'),
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase letters, numbers and dashes')
+    .max(40)
+    .optional()
+});
+export type CategoryInput = z.infer<typeof categorySchema>;

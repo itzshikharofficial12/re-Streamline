@@ -27,7 +27,7 @@ export async function authenticate(headers: {
       where: { id: payload.sub },
       select: { id: true, username: true, role: true }
     });
-    return user ? { id: user.id, username: user.username, isAdmin: user.role === 'ADMIN' } : null;
+    return user ? { id: user.id, username: user.username, isAdmin: user.role !== 'USER' } : null;
   } catch {
     return null;
   }

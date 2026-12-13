@@ -61,13 +61,20 @@ export class AuthService {
     const passwordHash = await hashPassword(input.password);
 
     // 3. Create user record
+    // A pending staff invite for this email grants its role at signup.
+    const invite = await prisma.staffInvite.findFirst({
+      where: { email: { equals: input.email, mode: 'insensitive' } }
+    });
     const user = await prisma.user.create({
       data: {
         email: input.email,
         username: input.username,
-        passwordHash
+        passwordHash,
+        ...(invite ? { role: invite.role } : {})
       }
     });
+    if (invite)
+      await prisma.staffInvite.delete({ where: { id: invite.id } }).catch(() => undefined);
 
     // 4. Generate tokens and session
     return this.createSession(user);

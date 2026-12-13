@@ -1,0 +1,352 @@
+# StreamLine: features by page
+
+Every feature StreamLine has today and the page it lives on, taken from the current code
+in `apps/web`. Use this as the brief for UI design (for example in Google Stitch). Features
+we've agreed on but haven't built are listed separately at the end.
+
+**Roles:** guest (watch only) · signed-in viewer · creator (every account can go live) · admin
+(· super admin, planned).
+**Themes:** light and dark are both required.
+**States:** design loading, empty and error states for every page. The stream states (starting,
+live, reconnecting, offline, ended) matter most on the Watch and Studio screens.
+
+---
+
+## Global (appears on every app page)
+
+### Navigation shell
+
+> **Updated in UI refactor 2/6:** the app is split into three areas, each with its own shell:
+> the **viewer app** (sidebar: Discover, Following, Browse, plus followed channels with live
+> status; top bar: search, Go live, theme, notifications bell, avatar menu), **Creator Studio**
+> (`/studio/*`: Dashboard, Streams, Analytics, Recordings, Moderation) and the **Admin
+> console** (`/admin`). The avatar menu links them: Your channel, Creator Studio, Admin console
+> (admins only), Settings, Sign out. The section below describes the earlier single shell.
+
+- **Sidebar**
+  - **Watch:** Discover, Following, Browse
+  - **Creator:** Overview, Studio, Analytics, Recordings, Moderation
+  - **Account:** Notifications, Settings
+  - **Platform:** Admin (admins only)
+- **Bottom of the sidebar:** avatar, name and a "Your channel" link, plus a sign-out button.
+  Signed-out visitors see **Log in** and **Sign up** instead.
+- **Top bar**
+  - Page title
+  - **Search box** ("Search streams"), which opens Browse with the query
+  - **Light/dark theme toggle**
+  - **Go live** button
+- **Mobile:** the sidebar collapses behind a hamburger button.
+
+### Live notification popup (toast)
+
+- Appears in real time: "X is live", "New follower" or "Recording ready".
+- Clicking it opens the relevant page. It can be dismissed.
+
+### Report dialog (pop-up used on several pages)
+
+- Report a stream, chat message or user.
+- **Reasons:** spam, harassment, hate speech, sexual content, violence, self-harm, something
+  else.
+- Optional details box (up to 500 characters).
+- Confirmation: "Thanks. Our moderators will review this report."
+
+### Error pages
+
+- **404 "Page not found"**, with Discover and Home buttons.
+- **Something went wrong**, with a **Try again** button.
+
+---
+
+## Public and auth pages
+
+### 1. Landing page (`/`)
+
+- Currently a "coming soon" page with a space theme.
+- Headline, short description and a **waitlist email signup**.
+- Header with Log in and Sign up, plus a footer.
+
+### 2. About (`/about`)
+
+- Describes the platform's three pillars:
+  - **Browser ingest:** go live from the browser.
+  - **Adaptive HLS:** multiple qualities.
+  - **Community first:** real-time chat and moderation.
+
+### 3. Log in (`/login`)
+
+- Email and password fields.
+- **Log in** button and a **Forgot password?** link.
+- **Error states:** wrong credentials, account suspended, too many attempts.
+
+### 4. Sign up (`/signup`)
+
+- Name, email and password (at least 8 characters, with live validation). The username is
+  generated from the name.
+- **Create account** button, and Terms / Privacy text.
+- A verification email is sent after signup.
+
+### 5. Forgot password (`/forgot-password`)
+
+- Enter your email and get a reset link.
+
+### 6. Reset password (`/reset-password?token=`)
+
+- Set a new password from the emailed link.
+
+### 7. Verify email (`/verify-email?token=`)
+
+- Confirms your email from the link and shows the result.
+
+---
+
+## Viewer pages (no login needed)
+
+### 8. Discover (`/discover`), the main viewer home
+
+- **Featured live stream** at the top: the most-watched live stream, shown large.
+- **Live** grid of stream cards.
+- **"More live channels"** section.
+- **Recent replays** of past broadcasts, with a "See all →" link.
+- **Empty state:** "Nobody is live right now. Be the first: go live from your browser."
+- **Stream card contents**
+  - Live thumbnail, refreshed every 30 seconds.
+  - **LIVE** badge and viewer count.
+  - Title.
+  - Creator avatar and name.
+  - Category and tags.
+
+### 9. Browse (`/browse`)
+
+- Search results, using the query from the top bar.
+- **Category filter chips**, **tag filter chips** and a **Clear filters** button.
+- **Sort:** Trending now (most watched first).
+- Grid of live streams matching the filters.
+- **Past broadcasts** section.
+- **Empty state:** "No live streams match."
+
+### 10. Watch stream (`/watch/[id]`)
+
+- **Video player**
+  - Multiple qualities (720p / 480p / 360p) with an **Auto** option and a manual
+    **quality menu**.
+  - Live **latency indicator**.
+  - Fullscreen, mute and volume.
+- **LIVE badge** and **live viewer count**, which updates automatically.
+- **Stream states**
+  - **Starting soon:** "The creator is getting ready…"
+  - **Live**
+  - **Reconnecting:** "The creator is reconnecting…"
+  - **Offline**
+  - **Ended:** "This broadcast has ended." Shows the **replay** if one exists.
+- **Stream info:** title, description, category and tags, plus the creator's avatar, name and
+  follower count.
+- **Buttons**
+  - **Follow / Unfollow**
+  - **Share** (copies the link and shows "Link copied")
+  - **Report**
+- **Live chat panel** on the right (see 11).
+
+### 11. Live chat (panel on the watch page)
+
+- Real-time messages. "Chat opens when the stream is live" is shown beforehand.
+- **Sending** requires login; guests can read.
+- **Chat rule notices:** slow mode (wait timer), **followers-only chat**, **links blocked**.
+- **Message menu (⋯)**
+  - Everyone: **Report message**.
+  - Creator and moderators: **Delete message**, **Timeout 1 min / 10 min**,
+    **Ban from chat**.
+- **Role badges:** host and moderator.
+- Note for moderators: "You can moderate this chat."
+- **Timed-out or banned notice** for the affected viewer.
+
+### 12. Channel page (`/channel/[username]`)
+
+- Avatar, **display name**, **@username** and **bio**.
+- Follower count, **Follow** button and **Report channel** button.
+- **Live now** (the current stream, if live) or **Offline**.
+- **Replays** list, or "No replays yet."
+
+### 13. Replay / VOD (`/vod/[id]`)
+
+- Player for the recorded broadcast, with multiple qualities.
+- Title, creator and date.
+- **States:** "Still recording, it will be ready shortly" and "Not available."
+
+---
+
+## Signed-in viewer pages
+
+### 14. Following (`/following`)
+
+- **Live from people you follow:** live stream cards.
+- **List of followed channels**, with live/offline status and an **Unfollow** button.
+- **Recent broadcasts** from followed channels.
+- **Empty states:** "Follow creators to see them here" and "Nobody you follow is live right
+  now."
+
+### 15. Notifications (`/notifications`)
+
+- **Notification types**
+  - **"X is live":** a channel you follow went live.
+  - **New follower**
+  - **Recording ready**
+- Unread markers and mark as read.
+- **Empty state:** "You're all caught up."
+
+### 16. Settings (`/settings`)
+
+- **Email verification prompt** (only while unverified), with a **Resend email** button.
+- **Profile**
+  - **Avatar upload** and **remove**.
+  - **Display name** and **bio** (up to 300 characters).
+  - Username and email, shown read-only.
+  - **Save profile** button.
+- **Stream key:** for OBS. Generate or regenerate, shown once, with copy.
+- **Change password:** current and new password.
+- **Sessions:** **Sign out** on this device, and **Sign out everywhere** (ends every
+  session).
+- **Delete account:** permanent, with confirmation.
+
+---
+
+## Creator pages
+
+### 17. Creator Studio dashboard (`/studio`)
+
+- **Broadcast status:** Offline, Starting or Live.
+- **Stats:** followers, peak viewers, stream key status ("Not set" or "Set").
+- **Create a stream** button and form
+  - Title, category, tags.
+  - **Visibility:** Public / Unlisted (link only) / Private (only you).
+  - "Create and open Studio" button.
+- **Your streams** table: stream, status, actions (open Studio, analytics, delete).
+- **Empty state:** "No streams yet. Create your first stream to get started."
+
+### 18. Studio, streams (`/studio/streams`)
+
+- "Pick one of your streams or create a new one."
+- **Your streams** list and a **New stream** button.
+
+### 19. Studio, go live / stream manager (`/studio/[id]`), the main creator screen
+
+- **Source switch:** **Browser camera** or **OBS / encoder**.
+- **Browser camera mode**
+  - Camera preview, **Enable camera** button, **mic mute** and **camera on/off** toggles.
+  - **Connection status:** Not connected, Connecting, Connected, Connection failed,
+    Disconnected.
+  - **Reconnect camera** if the connection drops.
+  - Permission error messages (camera denied, no camera found).
+- **OBS mode**
+  - Setup steps: "In OBS open Settings → Stream → Custom".
+  - **Server URL** and **stream key**, each with a copy button.
+  - "Press Go live here, then Start Streaming in OBS."
+  - Warning if the encoder disconnects ("restart within 15 seconds").
+- **Big buttons:** **● Go live** and **■ End stream**.
+- **Status messages**
+  - "Preview your camera, then go live."
+  - "Waiting for video to reach the server…"
+  - "You are live."
+  - "Broadcast ended."
+- **Stream settings**
+  - Title, **category**, **tags** (comma separated) and **description**.
+  - **Visibility:** Public / Unlisted / Private.
+  - **Save settings** button.
+- **Live stats panel**
+  - **Viewers (live)** and **peak**.
+  - **Bitrate**, **frame rate**, **resolution**, **packet loss**.
+- **Stream key panel:** generate or regenerate (with a confirmation), and copy. "Only needed
+  for OBS."
+- **Live chat:** the same panel as on the watch page, with host and moderation powers.
+
+### 20. Analytics (`/studio/analytics`)
+
+- "Audience & stream performance", with a date-range selection.
+- **Summary cards:** watch time, peak viewers, streams, chat messages.
+- **Charts**
+  - Watch time per day (viewer-minutes).
+  - New followers per day.
+  - Chat messages per day.
+- **Per-stream table**, with links to each stream's detail page.
+- **Empty state:** "No broadcasts in this period."
+
+### 21. Stream analytics detail (`/studio/analytics/[id]`)
+
+- **Viewers over the broadcast:** chart sampled every 2 seconds.
+- **Stats**
+  - Peak viewers and **average watch time** per unique viewer.
+  - **New followers** during the broadcast.
+  - **Reconnects** (times the creator's connection dropped).
+  - Stream health.
+- **Chat messages per minute** chart.
+
+### 22. Recordings (`/studio/recordings`)
+
+- Table of all your broadcast recordings
+  - **Thumbnail** (cover image), broadcast title and date.
+  - **Status:** Recording / Ready / Failed.
+  - **Visibility:** Public / Hidden. A toggle publishes or hides each replay.
+- **Actions:** **Watch replay**, **Publish / Hide**, **Delete** (with confirmation).
+- **Empty state:** "No recordings yet."
+
+### 23. Moderation (`/studio/moderation`)
+
+- **Chat rules**
+  - **Slow mode**, with a choice of interval: "Viewers wait between messages; you and
+    moderators are exempt."
+  - **Followers-only chat:** "Only people who follow you can send messages."
+  - **Block links:** "Hide messages that contain URLs."
+- **Moderators:** add by username, list current moderators, remove.
+- **Banned and timed-out users:** list with the duration (10 minutes, 1 hour, 24 hours,
+  7 days, Permanent) and **unban**.
+- **Empty state:** "Nobody is banned or timed out."
+
+---
+
+## Admin page (admins only)
+
+### 24. Admin dashboard (`/admin`)
+
+- **Overview cards**
+  - Open reports, live streams, users.
+  - New users (7 days), suspended users, recordings.
+- **Reports tab**
+  - Filter by **Open / Resolved / Dismissed**.
+  - **Each report shows**
+    - Type (STREAM / MESSAGE / USER) and reason.
+    - Who reported it and when.
+    - The reported user, linked to their channel.
+    - The related stream, linked, with its status.
+    - The **quoted chat message** for message reports.
+    - The reporter's note.
+  - **Actions:** **End stream** (if live), **Suspend user**, **Resolve**, **Dismiss**.
+- **Users tab**
+  - **Search** by username or email.
+  - **Table columns:** avatar, username, email, join date, role badge (Admin), status
+    (Active / Suspended), unverified tag, number of streams.
+  - **Suspend / Unsuspend** buttons.
+  - **Suspending** signs the user out, ends their live stream and blocks login.
+- **Live tab**
+  - All live streams, including private and unlisted ones: title, creator, visibility,
+    status, viewers.
+  - **Force end stream** button.
+
+---
+
+## Agreed but not built yet (design for these too)
+
+- **Separate areas**
+  - **Viewer:** top navigation.
+  - **Creator Studio:** its own sidebar.
+  - **Admin console:** its own sidebar.
+  - All three are linked from the avatar menu and a "Create / Go live" button.
+- **Super admin role**
+  - **Staff & roles** page: add admins and super admins **by email**, pending invites, change
+    role, remove.
+  - **Safety rules:** you can't remove the last super admin, and every change goes into an
+    **audit log**.
+- **More admin pages:** audit log, **categories management**, and platform settings (signups
+  on/off, announcement banner, maintenance mode).
+- **Watch history** and **Continue watching**.
+- **Viewer home redesign:** Discover becomes the landing page, with anonymous viewing, plus a
+  **Followed channels** sidebar that shows who's live.
+- **Read-only chat for guests**, with a "Sign in to chat" prompt.

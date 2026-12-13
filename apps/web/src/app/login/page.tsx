@@ -3,10 +3,10 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { api, ApiError } from '../../lib/api';
-import { Logo } from '../../components/Logo';
-import { AuthBrandingPanel } from '../../components/AuthBrandingPanel';
-import '../../styles/auth.css';
+import { api, ApiError } from '@/lib/api';
+import { Logo } from '@/components/Logo';
+import { AuthBrandingPanel } from '@/components/AuthBrandingPanel';
+import '@/styles/auth.css';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -76,7 +76,7 @@ export default function LoginPage() {
         console.debug('[Login] Login successful. Redirecting to /dashboard...');
       }
 
-      router.push('/dashboard');
+      router.push('/discover');
     } catch (err: unknown) {
       if (process.env.NODE_ENV !== 'production') {
         console.error('[Login] Authentication failure:', err instanceof Error ? err.message : err);
@@ -141,7 +141,7 @@ export default function LoginPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} action="javascript:void(0);" noValidate>
+          <form onSubmit={handleSubmit} noValidate>
             {/* Email Field */}
             <div className="auth-field">
               <label htmlFor="email" className="auth-label">

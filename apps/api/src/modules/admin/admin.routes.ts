@@ -1,5 +1,11 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
-import { createReportSchema } from '@streamline/validation';
+import {
+  categorySchema,
+  createReportSchema,
+  staffInviteSchema,
+  staffRoleSchema
+} from '@streamline/validation';
+import { isStaff } from '@streamline/types';
 import { requireAuth } from '../../middleware/auth.js';
 import { createRateLimiter } from '../../middleware/rateLimit.js';
 import { StreamError } from '../streams/streams.service.js';
@@ -33,13 +39,38 @@ function wrap(fn: (req: Request) => Promise<unknown>, status = 200) {
   };
 }
 
-/** Only platform admins (User.role = ADMIN). */
+/** Platform staff: ADMIN or SUPER_ADMIN. */
 export function requireAdmin(req: Request, res: Response, next: NextFunction): void {
-  if (req.user?.role !== 'ADMIN') {
+  if (!isStaff(req.user?.role)) {
     res.status(403).json({ success: false, error: { code: 'FORBIDDEN', message: 'Admins only' } });
     return;
   }
   next();
+}
+
+/** Super admins only (staff management, audit log). */
+export function requireSuperAdmin(req: Request, res: Response, next: NextFunction): void {
+  if (req.user?.role !== 'SUPER_ADMIN') {
+    res
+      .status(403)
+      .json({ success: false, error: { code: 'FORBIDDEN', message: 'Super admins only' } });
+    return;
+  }
+  next();
+}
+
+function validate<T>(
+  schema: {
+    safeParse: (
+      v: unknown
+    ) => { success: true; data: T } | { success: false; error: { issues: { message: string }[] } };
+  },
+  body: unknown
+): T {
+  const r = schema.safeParse(body);
+  if (!r.success)
+    throw new StreamError(400, 'VALIDATION_ERROR', r.error.issues[0]?.message ?? 'Invalid input');
+  return r.data;
 }
 
 /** POST /reports — any signed-in user can report a stream, chat message or user. */
@@ -91,11 +122,11 @@ export function createAdminRouter(): Router {
   );
   router.post(
     '/reports/:id/resolve',
-    wrap((req) => svc.closeReport(req.params.id, req.user!.id, 'RESOLVED'))
+    wrap((req) => svc.closeReport(req.params.id, req.user!, 'RESOLVED'))
   );
   router.post(
     '/reports/:id/dismiss',
-    wrap((req) => svc.closeReport(req.params.id, req.user!.id, 'DISMISSED'))
+    wrap((req) => svc.closeReport(req.params.id, req.user!, 'DISMISSED'))
   );
   router.get(
     '/users',
@@ -107,11 +138,11 @@ export function createAdminRouter(): Router {
   );
   router.post(
     '/users/:id/suspend',
-    wrap((req) => svc.suspend(req.user!.id, req.params.id))
+    wrap((req) => svc.suspend(req.user!, req.params.id))
   );
   router.post(
     '/users/:id/unsuspend',
-    wrap((req) => svc.unsuspend(req.params.id))
+    wrap((req) => svc.unsuspend(req.user!, req.params.id))
   );
   router.get(
     '/streams',
@@ -119,7 +150,60 @@ export function createAdminRouter(): Router {
   );
   router.post(
     '/streams/:id/end',
-    wrap(async (req) => ({ stream: await svc.endStream(req.params.id) }))
+    wrap(async (req) => ({ stream: await svc.endStream(req.user!, req.params.id) }))
+  );
+
+  // Categories (admins)
+  router.get(
+    '/categories',
+    wrap(async () => ({ categories: await svc.categories() }))
+  );
+  router.post(
+    '/categories',
+    wrap(
+      async (req) => ({
+        category: await svc.createCategory(req.user!, validate(categorySchema, req.body))
+      }),
+      201
+    )
+  );
+  router.patch(
+    '/categories/:id',
+    wrap((req) => svc.updateCategory(req.user!, req.params.id, validate(categorySchema, req.body)))
+  );
+  router.delete(
+    '/categories/:id',
+    wrap((req) => svc.deleteCategory(req.user!, req.params.id))
+  );
+
+  // Staff & audit log (super admins)
+  router.get(
+    '/staff',
+    requireSuperAdmin,
+    wrap(() => svc.staff())
+  );
+  router.post(
+    '/staff',
+    requireSuperAdmin,
+    wrap(async (req) => {
+      const input = validate(staffInviteSchema, req.body);
+      return svc.inviteStaff(req.user!, input.email, input.role);
+    })
+  );
+  router.patch(
+    '/staff/:id',
+    requireSuperAdmin,
+    wrap((req) => svc.setRole(req.user!, req.params.id, validate(staffRoleSchema, req.body).role))
+  );
+  router.delete(
+    '/staff/invites/:id',
+    requireSuperAdmin,
+    wrap((req) => svc.cancelInvite(req.user!, req.params.id))
+  );
+  router.get(
+    '/audit',
+    requireSuperAdmin,
+    wrap(async (req) => ({ entries: await svc.auditLog(Number(req.query.limit) || 100) }))
   );
   return router;
 }

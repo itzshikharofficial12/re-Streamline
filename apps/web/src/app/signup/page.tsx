@@ -3,10 +3,10 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { api, ApiError } from '../../lib/api';
-import { Logo } from '../../components/Logo';
-import { AuthBrandingPanel } from '../../components/AuthBrandingPanel';
-import '../../styles/auth.css';
+import { api, ApiError } from '@/lib/api';
+import { Logo } from '@/components/Logo';
+import { AuthBrandingPanel } from '@/components/AuthBrandingPanel';
+import '@/styles/auth.css';
 
 /**
  * Derive a valid username matching API usernameSchema:
@@ -135,7 +135,7 @@ export default function SignupPage() {
         console.debug('[Signup] Registration succeeded. Redirecting to /dashboard...');
       }
 
-      router.push('/dashboard');
+      router.push('/discover');
     } catch (err: unknown) {
       if (process.env.NODE_ENV !== 'production') {
         console.error(
@@ -209,7 +209,7 @@ export default function SignupPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} action="javascript:void(0);" noValidate>
+          <form onSubmit={handleSubmit} noValidate>
             {/* Name Field */}
             <div className="auth-field">
               <label htmlFor="name" className="auth-label">
