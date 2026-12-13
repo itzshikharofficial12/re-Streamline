@@ -99,7 +99,7 @@ export class ChatService {
     const byId = new Map([...rows.map((r) => r.user), ...pendingUsers].map((u) => [u.id, u]));
     const roles = await rolesFor(
       stream.channelId,
-      [...byId.values()].map((u) => ({ id: u.id, isAdmin: u.role === 'ADMIN' }))
+      [...byId.values()].map((u) => ({ id: u.id, isAdmin: u.role !== 'USER' }))
     );
     const seen = new Set<string>();
     return [
@@ -220,7 +220,7 @@ export class ChatService {
         ? await getStanding(stream.channelId, {
             id: author.id,
             username: author.username,
-            isAdmin: author.role === 'ADMIN'
+            isAdmin: author.role !== 'USER'
           })
         : null;
       if (target && !canActOn(actor.role, target.role)) {
@@ -262,7 +262,7 @@ export class ChatService {
     const targetStanding = await getStanding(stream.channelId, {
       id: target.id,
       username: target.username,
-      isAdmin: target.role === 'ADMIN'
+      isAdmin: target.role !== 'USER'
     });
     if (!canActOn(actor.role, targetStanding.role)) {
       throw new ChatError('FORBIDDEN', 'You cannot moderate this user');

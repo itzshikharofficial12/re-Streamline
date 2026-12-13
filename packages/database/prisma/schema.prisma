@@ -10,6 +10,7 @@ generator client {
 enum UserRole {
   USER
   ADMIN
+  SUPER_ADMIN
 
   @@map("user_role")
 }
@@ -43,6 +44,8 @@ model User {
   authTokens         AuthToken[]
   reportsFiled       Report[]             @relation("Reporter")
   reportsAgainst     Report[]             @relation("ReportedUser")
+  staffInvitesSent   StaffInvite[]        @relation("StaffInviter")
+  auditEntries       AuditLog[]           @relation("AuditActor")
   recordings         Recording[]
   notifications      Notification[]       @relation("NotificationRecipient")
   notificationsActed Notification[]       @relation("NotificationActor")
@@ -354,4 +357,34 @@ model Report {
 
   @@index([status, createdAt])
   @@map("reports")
+}
+
+/// Pending staff role for an email that has no account yet; applied at signup.
+model StaffInvite {
+  id          String   @id @default(uuid())
+  email       String   @unique
+  role        UserRole
+  invitedById String?  @map("invited_by_id")
+  invitedBy   User?    @relation("StaffInviter", fields: [invitedById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("staff_invites")
+}
+
+/// Who did what in the admin console (append-only).
+model AuditLog {
+  id          String   @id @default(uuid())
+  actorId     String?  @map("actor_id")
+  actor       User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  /// Snapshot so entries stay readable after the actor's account is deleted.
+  actorName   String   @map("actor_name")
+  action      String
+  targetType  String   @map("target_type")
+  targetId    String?  @map("target_id")
+  targetLabel String?  @map("target_label")
+  details     Json?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("audit_logs")
 }

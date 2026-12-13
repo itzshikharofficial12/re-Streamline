@@ -37,7 +37,8 @@ docker compose -f docker-compose.prod.yml --env-file .env.production ps
 - `migrate` applies database migrations and exits; `api` and `realtime` start after it succeeds.
 - Caddy obtains a certificate for `PUBLIC_HOST` automatically on first request.
 - Create an admin account: `docker compose -f docker-compose.prod.yml --env-file .env.production exec api node apps/api/dist/cli/create-admin.js you@example.com yourname` is not available in the pruned image; instead sign up in the web app and promote it:
-  `docker compose -f docker-compose.prod.yml --env-file .env.production exec postgres psql -U postgres -d streamline -c "update users set role='ADMIN' where email='you@example.com'"`
+  `docker compose -f docker-compose.prod.yml --env-file .env.production exec postgres psql -U postgres -d streamline -c "update users set role='SUPER_ADMIN' where email='you@example.com'"`
+  The first account should be a **super admin**. From then on, add more admins and super admins in the web app (Admin console → Staff & roles), by email; no database access is needed. Locally: `pnpm --filter @streamline/api create-admin <email> <username> --super`.
 
 ## Updating
 

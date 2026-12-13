@@ -14,6 +14,63 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — UI refactor (5/6): super admin, staff by email, audit log, categories, Admin console pages
+
+- **Type:** Feature / Backend / Frontend / Data
+- **Status:** Validated. Branch `feat/ui-foundation`.
+- **Architectural decision:** [ADR-0011](../decisions/0011-super-admin-staff-roles.md).
+- **Changes made in this task:**
+  - **Database:** migration `20261213200000_super_admin_staff_audit`:
+    - `user_role` enum gains `SUPER_ADMIN`.
+    - New `staff_invites` table (email unique, role, inviter).
+    - New `audit_logs` table (actor plus a snapshot of their name, action, target, details JSON; indexed by time).
+  - **Shared:**
+    - `@streamline/types`: `UserRole`, `StaffRole`, `isStaff()`, plus `StaffMember`, `StaffInviteDTO`, `StaffListResponse`, `AuditEntryDTO` and `AdminCategoryDTO`.
+    - `@streamline/validation`: `staffInviteSchema`, `staffRoleSchema`, `categorySchema`.
+  - **API:**
+    - `requireAdmin` accepts both staff roles; new `requireSuperAdmin`.
+    - `lib/audit.ts` is a best-effort audit writer, now used by every admin action.
+    - New routes:
+      - `/admin/staff` (GET/POST), `/admin/staff/:id` (PATCH role), `/admin/staff/invites/:id` (DELETE).
+      - `/admin/audit` (super admin).
+      - `/admin/categories` CRUD (admins; the slug is generated; duplicates return 409; delete uncategorises streams).
+    - **Invites:** sent as a branded email. Signup applies a pending invite's role.
+    - **Safety rules:**
+      - The last super admin can't be demoted (`LAST_SUPER_ADMIN`).
+      - Staff can't be suspended.
+      - Suspended accounts can't be made staff.
+    - The realtime service treats both staff roles as platform admins in chat.
+    - The `create-admin` CLI takes `--super`.
+    - OpenAPI updated.
+  - **Web:**
+    - The Admin console is split into pages: `/admin` (overview cards plus the reports queue), `/admin/reports`, `/admin/users`, `/admin/streams`, `/admin/categories`, and, for super admins, `/admin/staff` and `/admin/audit`.
+    - A shared `AdminConsole` component replaces the old tabbed page.
+    - New sidebar groups: Moderation and Platform.
+    - The area badge reads "Super admin" or "Admin".
+    - **Staff page:** team table with role badges and a Change role menu (make super admin / admin / remove, with confirmation); pending invites with Cancel; an "Add staff" dialog (email plus a role card).
+    - **Categories page:** table with a create/edit dialog and delete confirmation.
+    - **Audit log:** entries described in plain language ("shikhar invited x as admin").
+    - The avatar menu shows "Admin console" for both staff roles. The users table shows a Super admin badge and hides Suspend for staff.
+  - **Data (local, as the owner chose — option a):**
+    - `itzshikharofficial@gmail.com` (`shikhar`) is now `SUPER_ADMIN`.
+    - `admin@streamline.local` was deleted.
+    - Orphaned recording files in MinIO (4 folders with no recording row) were removed with a one-off script.
+  - **Maintenance:** with the owner's permission, `docker image prune -a` and `docker builder prune -a` removed only images no container uses, plus the build cache. Free disk went from 4.1 GB to 27 GB. No containers, volumes or project files were touched.
+  - **Docs:** `DEPLOYMENT.md` now says to bootstrap the first super admin, then add staff in the UI.
+- **Validation:**
+  - API suite 116 passing (new `staff.test.ts`: super-admin-only routes, grant vs invite with the email sent, invite applied at signup, last-super-admin and staff-suspension guards, category CRUD, audit entries). Realtime 14 passing.
+  - Web typecheck, lint and production build pass.
+  - Headless Chrome as the super admin:
+    - The menu shows Admin console; the sidebar lists all 7 sections with the "Super admin" badge.
+    - Inviting an unknown email showed the toast and a pending invite; cancelling it worked.
+    - Creating and deleting a category worked, with confirmation.
+    - The audit log listed all four actions in plain language.
+    - Screenshot checked. Test audit rows were cleaned up afterwards.
+- **Known limitations:**
+  - Platform settings (signups on/off, announcement banner, maintenance mode) are not built yet.
+  - Invite emails don't expire.
+  - The audit log shows the latest 200 entries with no filters.
+
 ### 2026-12-13 — UI refactor (4/6): Creator Studio — charts, confirm dialogs, toasts, skeletons
 
 - **Type:** Frontend / UX

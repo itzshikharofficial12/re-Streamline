@@ -20,6 +20,7 @@ import { Logo } from '@/components/Logo';
 import { Avatar } from '@/components/app/ui';
 import { Menu, MenuItem, MenuLabel, MenuSeparator, Tip } from '@/components/app/primitives';
 import { useSession } from '@/lib/session';
+import { isStaff } from '@streamline/types';
 import { useUnreadCount } from './PlatformRoot';
 
 export type NavItem = {
@@ -108,7 +109,7 @@ export function UserMenu() {
       <MenuItem href="/studio" icon={<Clapperboard size={16} />}>
         Creator Studio
       </MenuItem>
-      {user.role === 'ADMIN' && (
+      {isStaff(user.role) && (
         <MenuItem href="/admin" icon={<Shield size={16} />}>
           Admin console
         </MenuItem>

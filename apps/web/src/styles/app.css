@@ -1388,25 +1388,6 @@
 .sl-radio input {
   accent-color: var(--primary);
 }
-.sl-admin-tabs {
-  display: flex;
-  gap: 4px;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 16px;
-}
-.sl-admin-tabs button {
-  border: 0;
-  background: transparent;
-  padding: 10px 14px;
-  font-weight: 500;
-  color: var(--text-muted);
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-}
-.sl-admin-tabs button.on {
-  color: var(--primary);
-  border-color: var(--primary);
-}
 
 /* ---------- overlay layers (Radix portals render outside .sl-app) ---------- */
 .sl-layer {
@@ -1698,6 +1679,7 @@
   font-weight: 600;
 }
 .sl-area-badge {
+  white-space: nowrap;
   margin-left: 2px;
   padding: 2px 8px;
   border-radius: 6px;
@@ -1856,4 +1838,61 @@
 }
 .sl-app .sl-btn-danger-solid:hover:not(:disabled) {
   filter: brightness(1.08);
+}
+
+/* admin console (UI refactor 5/6) */
+.sl-admin-cards {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+@media (max-width: 1100px) {
+  .sl-admin-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.sl-role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.sl-role-badge.super {
+  background: color-mix(in srgb, var(--amber) 16%, transparent);
+  color: var(--amber);
+}
+.sl-role-pick {
+  border: 0;
+  padding: 0;
+  margin: 0 0 16px;
+  display: grid;
+  gap: 8px;
+}
+.sl-role-opt {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.sl-role-opt.on {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+.sl-role-opt input {
+  margin-top: 3px;
+  accent-color: var(--primary);
+}
+.sl-role-opt span {
+  display: grid;
+  gap: 2px;
+}
+.sl-role-opt small {
+  color: var(--text-muted);
+  font-size: 12.5px;
 }

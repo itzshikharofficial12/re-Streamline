@@ -27,6 +27,13 @@ export interface ApiResponse<T = unknown> {
 /**
  * Safe User Profile (never includes password hashes or internal secrets)
  */
+/** Platform role. ADMIN moderates the platform; SUPER_ADMIN also manages staff and settings. */
+export type UserRole = 'USER' | 'ADMIN' | 'SUPER_ADMIN';
+export type StaffRole = Exclude<UserRole, 'USER'>;
+/** True for ADMIN and SUPER_ADMIN. */
+export const isStaff = (role: UserRole | undefined | null): boolean =>
+  role === 'ADMIN' || role === 'SUPER_ADMIN';
+
 export interface SafeUser {
   id: string;
   email: string;
@@ -35,7 +42,7 @@ export interface SafeUser {
   bio: string | null;
   avatarUrl: string | null;
   emailVerified: boolean;
-  role: 'USER' | 'ADMIN';
+  role: UserRole;
   createdAt: string;
   updatedAt: string;
 }
@@ -451,9 +458,54 @@ export interface AdminUser {
   id: string;
   username: string;
   email: string;
-  role: 'USER' | 'ADMIN';
+  role: UserRole;
   emailVerified: boolean;
   suspended: boolean;
+  streams: number;
+  createdAt: string;
+}
+
+/**
+ * Staff management & audit log (super admin)
+ */
+export interface StaffMember {
+  id: string;
+  username: string;
+  email: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+  role: StaffRole;
+  createdAt: string;
+}
+
+export interface StaffInviteDTO {
+  id: string;
+  email: string;
+  role: StaffRole;
+  invitedBy: string | null;
+  createdAt: string;
+}
+
+export interface StaffListResponse {
+  members: StaffMember[];
+  invites: StaffInviteDTO[];
+}
+
+export interface AuditEntryDTO {
+  id: string;
+  actorName: string;
+  action: string;
+  targetType: string;
+  targetId: string | null;
+  targetLabel: string | null;
+  details: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export interface AdminCategoryDTO {
+  id: string;
+  slug: string;
+  name: string;
   streams: number;
   createdAt: string;
 }

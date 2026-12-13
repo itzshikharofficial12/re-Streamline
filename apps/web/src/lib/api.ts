@@ -23,7 +23,12 @@ import type {
   NotificationListResponse,
   ReportDTO,
   AdminOverview,
-  AdminUser
+  AdminUser,
+  AdminCategoryDTO,
+  AuditEntryDTO,
+  StaffListResponse,
+  StaffRole,
+  UserRole
 } from '@streamline/types';
 import type {
   SignupInput,
@@ -446,7 +451,40 @@ export const api = {
         .streams,
     endStream: async (id: string) => {
       await api.post(`/admin/streams/${id}/end`);
-    }
+    },
+    categories: async () =>
+      (
+        await api.get<{ success: true; data: { categories: AdminCategoryDTO[] } }>(
+          '/admin/categories'
+        )
+      ).data.categories,
+    createCategory: async (input: { name: string; slug?: string }) => {
+      await api.post('/admin/categories', input);
+    },
+    updateCategory: async (id: string, input: { name: string; slug?: string }) => {
+      await api.patch(`/admin/categories/${id}`, input);
+    },
+    deleteCategory: async (id: string) => {
+      await api.delete(`/admin/categories/${id}`);
+    },
+    staff: async () =>
+      (await api.get<{ success: true; data: StaffListResponse }>('/admin/staff')).data,
+    inviteStaff: async (email: string, role: StaffRole) =>
+      (
+        await api.post<{ success: true; data: { status: 'granted' | 'invited' } }>('/admin/staff', {
+          email,
+          role
+        })
+      ).data.status,
+    setRole: async (userId: string, role: UserRole) => {
+      await api.patch(`/admin/staff/${userId}`, { role });
+    },
+    cancelInvite: async (id: string) => {
+      await api.delete(`/admin/staff/invites/${id}`);
+    },
+    audit: async () =>
+      (await api.get<{ success: true; data: { entries: AuditEntryDTO[] } }>('/admin/audit')).data
+        .entries
   },
 
   account: {
