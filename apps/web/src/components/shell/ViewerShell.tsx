@@ -220,7 +220,7 @@ function SidebarReplays() {
     refetchInterval: 60_000
   });
   if (loading) return null;
-  const list = (data ?? []).slice(0, 3);
+  const list = (data ?? []).slice(0, 2);
   return (
     <div className="sl-side-foot">
       {list.length > 0 && (

@@ -14,6 +14,13 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — Sidebar shows only the 2 most recent replays
+
+- **Type:** Frontend / UX
+- **Status:** Validated. Branch `feat/ui-foundation` (PR #10).
+- **Changes made in this task:** the "Recent replays" list in the viewer sidebar is capped at the 2 newest recordings (was 3). The Discover page's Recent replays grid is unchanged.
+- **Validation:** web typecheck passes.
+
 ### 2026-12-13 — Collapsible Following list; subtle Admin console button
 
 - **Type:** Frontend / UX
