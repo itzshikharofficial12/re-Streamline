@@ -2,7 +2,13 @@ import type { Server as HttpServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
 import { createAdapter } from '@socket.io/redis-adapter';
 import type { Redis } from 'ioredis';
-import type { ChatAck, ChatClientEvents, ChatServerEvents } from '@streamline/types';
+import {
+  NOTIFICATIONS_CHANNEL,
+  type ChatAck,
+  type ChatClientEvents,
+  type ChatServerEvents,
+  type NotificationPushEvent
+} from '@streamline/types';
 import { authenticate, type SocketUser } from './auth.js';
 import { ChatBus, type ChatEvent } from './bus.js';
 import { config } from './config.js';
@@ -99,6 +105,23 @@ export async function createRealtimeServer(httpServer: HttpServer, opts: Realtim
       });
     })().catch((err) => console.error('[realtime] event handling failed:', err));
   });
+
+  // Notifications published by the API: deliver to each user's sockets on this instance.
+  if (opts.redis) {
+    const sub = opts.redis.sub;
+    sub.on('message', (channel, raw) => {
+      if (channel !== NOTIFICATIONS_CHANNEL) return;
+      try {
+        const event = JSON.parse(raw) as NotificationPushEvent;
+        for (const userId of event.userIds) {
+          io.local.to(userRoom(userId)).emit('notification:new', event.notification);
+        }
+      } catch {
+        // ignore malformed events
+      }
+    });
+    await sub.subscribe(NOTIFICATIONS_CHANNEL).catch(() => undefined);
+  }
 
   io.use(async (socket, next) => {
     socket.data.user = await authenticate(socket.handshake.headers);

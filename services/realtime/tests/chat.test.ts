@@ -10,6 +10,7 @@ import type { ChatAck, ChatJoinResult, ChatMessageDTO } from '@streamline/types'
 import { config } from '../src/config.js';
 import { createRealtimeServer } from '../src/server.js';
 import { CHAT_EVENTS_CHANNEL } from '../src/bus.js';
+import { NOTIFICATIONS_CHANNEL } from '@streamline/types';
 
 const sfx = Date.now().toString().slice(-8);
 const names = ['owner', 'mod', 'viewer', 'other', 'fan'].map((n) => `rt_${n}_${sfx}`);
@@ -306,6 +307,33 @@ describe('Realtime chat and moderation', () => {
     await publish({ type: 'restriction', channelId: users.owner.id, userId: users.other.id });
     assert.equal((await lifted).restriction, null);
     assert.equal((await emit(other, 'chat:send', { streamId, body: 'back!' })).ok, true);
+  });
+
+  it('delivers notifications published by the API to that user only', async () => {
+    const fan = await client(users.fan);
+    const other = await client(users.other);
+    let otherGot = false;
+    other.on('notification:new', () => (otherGot = true));
+    const got = next<{ type: string; title: string }>(fan, 'notification:new');
+    await redis.pub.publish(
+      NOTIFICATIONS_CHANNEL,
+      JSON.stringify({
+        userIds: [users.fan.id],
+        notification: {
+          type: 'LIVE',
+          actor: { username: users.owner.username },
+          streamId,
+          recordingId: null,
+          title: 'rt live',
+          createdAt: new Date().toISOString()
+        }
+      })
+    );
+    const n = await got;
+    assert.equal(n.type, 'LIVE');
+    assert.equal(n.title, 'rt live');
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(otherGot, false);
   });
 
   it('persists messages in batches and serves history without deleted ones', async () => {

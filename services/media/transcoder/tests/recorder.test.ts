@@ -1,0 +1,179 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { Recorder, buildVodPlaylist, parseMediaPlaylist } from '../src/recorder.ts';
+
+const playlist = (files: [string, number][]) =>
+  ['#EXTM3U', '#EXT-X-TARGETDURATION:2', ...files.flatMap(([f, d]) => [`#EXTINF:${d},`, f])].join(
+    '\n'
+  );
+
+function harness(
+  opts: { startIds?: (string | null)[]; complete?: ('done' | 'still-live' | 'gone')[] } = {}
+) {
+  let clock = 0;
+  const files = new Map<string, [string, number][]>(); // `${user}/${rendition}` -> playlist entries
+  const puts = new Map<string, string>();
+  const completes: {
+    id: string;
+    stats: { durationSeconds: number; sizeBytes: number; renditions: string[] };
+  }[] = [];
+  const startIds = [...(opts.startIds ?? ['rec-1'])];
+  const completeResults = [...(opts.complete ?? ['done'])];
+  const rec = new Recorder({
+    readPlaylist: async (u, r) =>
+      files.has(`${u}/${r}`) ? playlist(files.get(`${u}/${r}`)!) : null,
+    readMaster: async () => '#EXTM3U\n720p/index.m3u8\n',
+    readSegment: async (_u, _r, f) => new TextEncoder().encode(`data:${f}`),
+    put: async (key, body) =>
+      void puts.set(key, typeof body === 'string' ? body : new TextDecoder().decode(body)),
+    api: {
+      start: async () => (startIds.length > 1 ? startIds.shift()! : startIds[0]),
+      complete: async (id, stats) => {
+        completes.push({ id, stats });
+        return completeResults.length > 1 ? completeResults.shift()! : completeResults[0];
+      }
+    },
+    now: () => clock,
+    graceMs: 20_000,
+    playlistEveryMs: 30_000
+  });
+  return {
+    rec,
+    files,
+    puts,
+    completes,
+    setSegments: (u: string, r: string, e: [string, number][]) => files.set(`${u}/${r}`, e),
+    advance: (ms: number) => (clock += ms)
+  };
+}
+
+describe('recorder', () => {
+  it('parses media playlists and builds VOD playlists', () => {
+    assert.deepEqual(
+      parseMediaPlaylist(
+        playlist([
+          ['seg_00001.ts', 2],
+          ['seg_00002.ts', 1.5]
+        ])
+      ),
+      [
+        { duration: 2, file: 'seg_00001.ts' },
+        { duration: 1.5, file: 'seg_00002.ts' }
+      ]
+    );
+    const entries = [
+      { seq: 0, duration: 2, discontinuity: false },
+      { seq: 1, duration: 2.4, discontinuity: true }
+    ];
+    const event = buildVodPlaylist(entries, false);
+    assert.ok(event.includes('#EXT-X-PLAYLIST-TYPE:EVENT') && !event.includes('ENDLIST'));
+    const vod = buildVodPlaylist(entries, true);
+    assert.ok(vod.includes('#EXT-X-PLAYLIST-TYPE:VOD') && vod.trim().endsWith('#EXT-X-ENDLIST'));
+    assert.ok(vod.includes('#EXT-X-TARGETDURATION:3'));
+    assert.ok(vod.includes('#EXT-X-DISCONTINUITY\n#EXTINF:2.400000,\n000001.ts'));
+  });
+
+  it('uploads each new segment once, plus the master playlist', async () => {
+    const h = harness();
+    h.setSegments('alice', '720p', [
+      ['seg_00000.ts', 2],
+      ['seg_00001.ts', 2]
+    ]);
+    h.setSegments('alice', '360p', [['seg_00000.ts', 2]]);
+    await h.rec.capture('alice', ['720p', '360p'], 1);
+    h.setSegments('alice', '720p', [
+      ['seg_00001.ts', 2],
+      ['seg_00002.ts', 2]
+    ]); // window slid
+    await h.rec.capture('alice', ['720p', '360p'], 1);
+    assert.deepEqual([...h.puts.keys()].filter((k) => k.endsWith('.ts')).sort(), [
+      'recordings/rec-1/360p/000000.ts',
+      'recordings/rec-1/720p/000000.ts',
+      'recordings/rec-1/720p/000001.ts',
+      'recordings/rec-1/720p/000002.ts'
+    ]);
+    assert.equal(h.puts.get('recordings/rec-1/720p/000002.ts'), 'data:seg_00002.ts');
+    assert.ok(h.puts.has('recordings/rec-1/master.m3u8'));
+    assert.deepEqual(h.rec.snapshot()[0].segments, { '720p': 3, '360p': 1 });
+  });
+
+  it('waits when the API has no recording yet', async () => {
+    const h = harness({ startIds: [null] });
+    h.setSegments('alice', '720p', [['seg_00000.ts', 2]]);
+    await h.rec.capture('alice', ['720p'], 1);
+    assert.equal(h.puts.size, 0);
+    assert.equal(h.rec.snapshot().length, 0);
+  });
+
+  it('continues the same recording across an FFmpeg restart with a discontinuity', async () => {
+    const h = harness();
+    h.setSegments('alice', '720p', [
+      ['seg_00000.ts', 2],
+      ['seg_00001.ts', 2]
+    ]);
+    await h.rec.capture('alice', ['720p'], 1);
+    h.setSegments('alice', '720p', [['seg_00000.ts', 2]]); // new process restarts numbering
+    await h.rec.capture('alice', ['720p'], 2);
+    assert.ok(h.puts.has('recordings/rec-1/720p/000002.ts'), 'sequence continues');
+    h.advance(1);
+    await h.rec.sweep(new Set());
+    h.advance(20_000);
+    await h.rec.sweep(new Set());
+    const final = h.puts.get('recordings/rec-1/720p/index.m3u8')!;
+    assert.ok(final.includes('#EXT-X-DISCONTINUITY\n#EXTINF:2.000000,\n000002.ts'));
+  });
+
+  it('finalises after the grace period and reports stats', async () => {
+    const h = harness();
+    h.setSegments('alice', '720p', [
+      ['a.ts', 2],
+      ['b.ts', 2],
+      ['c.ts', 1.6]
+    ]);
+    h.setSegments('alice', '360p', [
+      ['a.ts', 2],
+      ['b.ts', 2],
+      ['c.ts', 1.6]
+    ]);
+    await h.rec.capture('alice', ['720p', '360p'], 1);
+    h.advance(19_000);
+    await h.rec.sweep(new Set());
+    assert.equal(h.completes.length, 0, 'still inside grace');
+    await h.rec.sweep(new Set(['alice']));
+    h.advance(2_000);
+    await h.rec.sweep(new Set());
+    assert.equal(h.completes.length, 1);
+    assert.deepEqual(h.completes[0].stats.renditions.sort(), ['360p', '720p']);
+    assert.equal(h.completes[0].stats.durationSeconds, 6);
+    assert.ok(h.completes[0].stats.sizeBytes > 0);
+    assert.ok(h.puts.get('recordings/rec-1/360p/index.m3u8')!.includes('#EXT-X-ENDLIST'));
+    assert.equal(h.rec.snapshot().length, 0);
+  });
+
+  it('keeps waiting while the API says the stream is still live', async () => {
+    const h = harness({ complete: ['still-live', 'done'] });
+    h.setSegments('alice', '720p', [['a.ts', 2]]);
+    await h.rec.capture('alice', ['720p'], 1);
+    h.advance(21_000);
+    await h.rec.sweep(new Set());
+    assert.equal(h.rec.snapshot().length, 1);
+    h.advance(5_000);
+    await h.rec.sweep(new Set());
+    assert.equal(h.completes.length, 1, 'retries no sooner than 10s');
+    h.advance(6_000);
+    await h.rec.sweep(new Set());
+    assert.equal(h.completes.length, 2);
+    assert.equal(h.rec.snapshot().length, 0);
+  });
+
+  it('finalises the old recording when a new broadcast starts', async () => {
+    const h = harness({ startIds: ['rec-1', 'rec-2'] });
+    h.setSegments('alice', '720p', [['a.ts', 2]]);
+    await h.rec.capture('alice', ['720p'], 1);
+    h.setSegments('alice', '720p', [['x.ts', 2]]);
+    await h.rec.capture('alice', ['720p'], 2);
+    assert.equal(h.completes[0].id, 'rec-1');
+    assert.equal(h.rec.snapshot()[0].recordingId, 'rec-2');
+    assert.ok(h.puts.has('recordings/rec-2/720p/000000.ts'));
+  });
+});
