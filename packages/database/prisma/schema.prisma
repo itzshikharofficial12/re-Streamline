@@ -129,6 +129,18 @@ model Stream {
   disconnectedAt DateTime?        @map("disconnected_at")
   /// Highest concurrent viewer count seen during the latest broadcast.
   peakViewers    Int              @default(0) @map("peak_viewers")
+  /// Custom thumbnail uploaded by the creator (object key); shown instead of the live frame.
+  thumbnailKey   String?          @map("thumbnail_key")
+  /// Spoken language of the stream (BCP 47, e.g. "en", "hi", "pt-BR").
+  language       String?
+  /// When the creator plans to go live (shown as "Upcoming").
+  scheduledFor   DateTime?        @map("scheduled_for")
+  /// Age-restricted (18+) content.
+  isMature       Boolean          @default(false) @map("is_mature")
+  /// Archive the broadcast as a replay (recording) when it is live.
+  recordReplay   Boolean          @default(true) @map("record_replay")
+  /// Contains paid promotion (sponsorship) — disclosed to viewers.
+  paidPromotion  Boolean          @default(false) @map("paid_promotion")
   createdAt      DateTime         @default(now()) @map("created_at")
   updatedAt      DateTime         @updatedAt @map("updated_at")
 

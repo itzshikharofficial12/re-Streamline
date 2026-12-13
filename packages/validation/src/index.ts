@@ -90,7 +90,23 @@ export const createStreamSchema = z.object({
     .max(10, 'A stream can have at most 10 tags')
     .optional()
     .transform((tags) => (tags ? Array.from(new Set(tags)) : tags)),
-  visibility: streamVisibilitySchema.optional()
+  visibility: streamVisibilitySchema.optional(),
+  /** BCP 47 language tag, e.g. "en", "hi", "pt-BR". */
+  language: z
+    .string()
+    .trim()
+    .regex(/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/, 'Choose a language from the list')
+    .nullable()
+    .optional(),
+  /** Planned start time (ISO 8601). */
+  scheduledFor: z
+    .string()
+    .datetime({ offset: true, message: 'Invalid date' })
+    .nullable()
+    .optional(),
+  isMature: z.boolean().optional(),
+  recordReplay: z.boolean().optional(),
+  paidPromotion: z.boolean().optional()
 });
 
 export type CreateStreamInput = z.infer<typeof createStreamSchema>;

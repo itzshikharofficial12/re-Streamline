@@ -91,6 +91,12 @@ const schemas: Record<string, Schema> = {
     viewerCount: int(),
     peakViewers: int(),
     reconnecting: bool,
+    hasCustomThumbnail: bool,
+    language: nullable(str()),
+    scheduledFor: nullable(dateTime),
+    isMature: bool,
+    recordReplay: bool,
+    paidPromotion: bool,
     startedAt: nullable(dateTime),
     endedAt: nullable(dateTime),
     createdAt: dateTime,
@@ -102,7 +108,12 @@ const schemas: Record<string, Schema> = {
       description: str({ maxLength: 2000 }),
       categoryId: nullable(uuid),
       tags: arr(str({ pattern: '^[a-z0-9_-]{2,30}$' })),
-      visibility: ref('Visibility')
+      visibility: ref('Visibility'),
+      language: nullable(str({ description: 'BCP 47 tag, e.g. en, hi, pt-BR' })),
+      scheduledFor: nullable(dateTime),
+      isMature: bool,
+      recordReplay: bool,
+      paidPromotion: bool
     },
     ['title']
   ),
@@ -984,6 +995,39 @@ const paths: Record<string, Record<string, Op>> = {
     })
   },
 
+  '/streams/{id}/thumbnail': {
+    put: op({
+      summary: 'Upload a custom stream thumbnail (raw PNG/JPEG/WebP body, max 2 MB)',
+      tags: ['Streams'],
+      security: auth,
+      parameters: [id],
+      requestBody: {
+        required: true,
+        content: {
+          'image/png': { schema: { type: 'string', format: 'binary' } },
+          'image/jpeg': { schema: { type: 'string', format: 'binary' } },
+          'image/webp': { schema: { type: 'string', format: 'binary' } }
+        }
+      },
+      responses: {
+        '200': ok(obj({ stream: ref('Stream') })),
+        '400': err('Invalid image'),
+        '403': err('Not your stream'),
+        ...unauthorized
+      }
+    }),
+    delete: op({
+      summary: 'Remove the custom thumbnail',
+      tags: ['Streams'],
+      security: auth,
+      parameters: [id],
+      responses: {
+        '200': ok(obj({ stream: ref('Stream') })),
+        '403': err('Not your stream'),
+        ...unauthorized
+      }
+    })
+  },
   '/admin/categories': {
     get: op({
       summary: 'Categories with stream counts',

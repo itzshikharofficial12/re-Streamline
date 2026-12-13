@@ -10,6 +10,7 @@ import { reportError } from '../../lib/monitoring.js';
 const include = {
   stream: {
     select: {
+      thumbnailKey: true,
       title: true,
       visibility: true,
       category: { select: { id: true, slug: true, name: true } }
@@ -41,7 +42,8 @@ export function toRecordingDTO(r: Row): RecordingDTO {
     endedAt: r.endedAt?.toISOString() ?? null,
     playbackUrl:
       r.status === 'READY' ? `${config.media.hlsOriginUrl}/vod/${r.id}/master.m3u8` : null,
-    thumbnailUrl: imageUrl(`thumbnails/rec-${r.id}.jpg`)
+    // The creator's custom stream thumbnail wins over the auto-captured cover frame.
+    thumbnailUrl: imageUrl(r.stream.thumbnailKey ?? `thumbnails/rec-${r.id}.jpg`)
   };
 }
 
@@ -115,9 +117,10 @@ export class RecordingsService {
   async startForUser(username: string): Promise<string | null> {
     const stream = await prisma.stream.findFirst({
       where: { user: { username }, status: { in: ['STARTING', 'LIVE'] } },
-      select: { id: true, userId: true, startedAt: true }
+      select: { id: true, userId: true, startedAt: true, recordReplay: true }
     });
-    if (!stream) return null;
+    // No live broadcast, or the creator turned replays off for this stream.
+    if (!stream || !stream.recordReplay) return null;
     const existing = await prisma.recording.findFirst({
       where: { streamId: stream.id, status: 'RECORDING' },
       orderBy: { createdAt: 'desc' }

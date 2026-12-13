@@ -13,12 +13,12 @@ import {
   Play,
   Search,
   Settings,
-  LogOut,
   Shield
 } from 'lucide-react';
 import { isStaff } from '@streamline/types';
 import { categoryMeta } from '@/lib/categories';
-import { Menu, MenuItem, MenuSeparator, Tip } from '@/components/app/primitives';
+import { Menu, MenuItem, MenuSeparator } from '@/components/app/primitives';
+import { ProfileCard } from './ProfileCard';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { Avatar, formatDuration, thumbStyle } from '@/components/app/ui';
@@ -212,7 +212,7 @@ function CreatorStudioNav() {
 
 /** Bottom of the sidebar: latest replays with play buttons (like "continue watching"). */
 function SidebarReplays() {
-  const { user, loading, logout } = useSession();
+  const { user, loading } = useSession();
   const pathname = usePathname() ?? '';
   const { data } = useQuery({
     queryKey: ['recordings', 'recent'],
@@ -253,29 +253,7 @@ function SidebarReplays() {
             <Settings size={21} />
             Settings
           </Link>
-          <div className="sl-profile-card">
-            <Link
-              href={`/channel/${user.username}`}
-              className="sl-profile-main"
-              title="Your channel"
-            >
-              <Avatar name={user.username} size={38} src={user.avatarUrl} />
-              <span>
-                <b>{user.displayName || user.username}</b>
-                <small>@{user.username}</small>
-              </span>
-            </Link>
-            <Tip label="Sign out">
-              <button
-                type="button"
-                className="sl-icon-btn sl-signout"
-                onClick={() => void logout()}
-                aria-label="Sign out"
-              >
-                <LogOut size={18} />
-              </button>
-            </Tip>
-          </div>
+          <ProfileCard />
         </div>
       )}
       {!user && (

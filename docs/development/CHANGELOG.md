@@ -14,6 +14,107 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — Studio Streams page completed: filters, search, sort, actions menu, edit details
+
+- **Type:** Frontend / UX
+- **Status:** Validated, awaiting owner review. Branch `feat/studio-dashboard`.
+- **Changes made in this task:**
+  - **Streams page** (`/studio/streams`, YouTube Studio "Content" style, on TanStack Query):
+    - Header with counts ("5 streams · 2 scheduled · N live now") and **Create stream**.
+    - **Filter tabs with counts:** All / Live (includes starting) / Scheduled / Drafts / Ended.
+    - **Search** across title, tags and description.
+    - **Sort:** newest (live first) / oldest / most viewers / title A–Z.
+    - A specific empty state per filter, with a CTA.
+  - **Row actions** (new `StreamActions`, used by the streams table and the dashboard list): a primary **Go live / Manage** button plus a ⋯ menu with **Edit details**, **Open watch page**, **Copy link** (toast), **Analytics** (ended streams) and **Delete** (with confirmation).
+  - **Edit details** page (`/studio/streams/[id]/edit`):
+    - The create form became a shared `components/studio/StreamDetailsForm.tsx` used for both creating and editing.
+    - Edit mode prefills every field (including the current custom thumbnail, which can be replaced or removed) and saves with `PATCH`. The schedule is only sent when it changed.
+    - Buttons: **Save changes** / **Open stream manager**.
+    - This closes the earlier gap where the new fields couldn't be edited after creation.
+  - The Studio top bar title reads "Edit stream" on that route.
+- **Validation:** web typecheck and lint pass. Headless Chrome with 5 streams (2 ended, 2 scheduled, 1 draft):
+  - Tab counts are correct, and the Scheduled, Drafts and Live filters work (Live shows its empty state).
+  - Searching "gsoc" leaves 2 rows. The ⋯ menu shows the correct items.
+  - Edit details opened prefilled; changing the title and turning on 18+ saved (API shows the new title, `isMature: true`, description kept) and returned to `/studio/streams`.
+  - Screenshots checked. The temporary account was deleted.
+
+### 2026-12-13 — Studio analytics: metric-tab chart, compact stats
+
+- **Type:** Frontend / UX
+- **Status:** Validated, awaiting owner review. Branch `feat/studio-dashboard`.
+- **Changes made in this task** (`/studio/analytics`, now on TanStack Query):
+  - **Main chart (YouTube Analytics style):** one full-width chart (300px) with **metric tabs** showing each period total: Watch time (area), Peak viewers, Chat messages, New followers (bars, each with its own colour and a caption). This replaces the tall half-empty watch-time card and the two small side charts, removing the dead space.
+  - **Supporting stats** in a compact row with icons: Unique viewers (chatters), Avg watch time, Time live (broadcasts), Reconnects. They don't duplicate the tab totals.
+  - **Header:** "Channel analytics", with a segmented range control (7 days / 30 days / All time).
+  - **Streams in this period** table with right-aligned numbers and a Details button.
+  - The charts accept a `height` prop.
+- **Validation:** web typecheck and lint pass. Headless Chrome with an account seeded with 4 broadcasts of minute buckets:
+  - Tabs read "Watch time 33.1 h · Peak viewers 21 · Chat messages 0 · New followers +0".
+  - Switching to Peak viewers renders 4 bars.
+  - Dark and light screenshots checked. The temporary account was deleted.
+
+### 2026-12-13 — Studio dashboard: layout that scales with content
+
+- **Type:** Frontend / UX
+- **Status:** Validated, awaiting owner review. Branch `feat/studio-dashboard`.
+- **Changes made in this task:**
+  - **Layout:** two independent columns, so the gap between the cards is gone.
+    - Left: **Latest stream** with **Your streams** directly below.
+    - Right: **Upcoming** and **Last 30 days**, sticky on wide screens and stacked below 1200px.
+  - **Bounded content:**
+    - Upcoming shows at most 3 streams (soonest first), with "View all N scheduled".
+    - The dashboard shows the 5 most relevant streams (live/starting first, then scheduled soonest first, then most recent), with "View all N" linking to the Streams page, which keeps the full table.
+  - **Compact streams list** (new `StreamsList`): thumbnail, title, state pill, date ("Starts 14 Dec, 23:33" / "N watching" / date), peak, and actions. It replaces the wide table on the dashboard, where the table squeezed titles out and overflowed the panel.
+  - **Upcoming empty state:** a compact row with an icon, "Nothing scheduled · Let followers know when to tune in", and a **Schedule** button, instead of a blank card.
+- **Validation:** web typecheck and lint pass. Headless Chrome, two accounts:
+  - **Light** (2 ended streams): the empty Upcoming card and 2 rows.
+  - **Heavy** (9 streams, 5 scheduled): Upcoming 3 plus "View all 5 scheduled"; 5 rows plus "View all 9"; scheduled streams in date order.
+  - Full-page screenshots checked. Temporary accounts were deleted.
+
+### 2026-12-13 — Creator Studio dashboard and YouTube-style "Create stream"
+
+- **Type:** Feature / Backend / Frontend / Data
+- **Status:** Validated, awaiting owner review. Branch `feat/studio-dashboard`.
+- **Changes made in this task:**
+  - **Database:** migration `20261213210000_stream_details` adds to `streams`: `thumbnail_key` (custom thumbnail), `language` (BCP 47), `scheduled_for`, `is_mature` (18+), `record_replay` (default true) and `paid_promotion`.
+  - **API:**
+    - The create/update stream schemas accept `language`, `scheduledFor` (must be in the future and within a year: `INVALID_SCHEDULE`), `isMature`, `recordReplay` and `paidPromotion`.
+    - `StreamDTO` exposes these plus `hasCustomThumbnail`. `thumbnailUrl` prefers the custom thumbnail, then the live frame.
+    - New `PUT/DELETE /streams/:id/thumbnail` (owner only; raw PNG/JPEG/WebP up to 2 MB; key `thumbnails/custom-<id>-<ts>.<ext>`). The old object is deleted on replace, removal and stream deletion.
+    - **Replays:** use the custom thumbnail when it exists. Recording does **not** start when `recordReplay` is false.
+    - `imageType` moved to `lib/image.ts` (shared by avatars and thumbnails).
+    - OpenAPI updated.
+  - **Web — Create stream page** (`/studio/streams/new`), modelled on YouTube's create flow:
+    - **Details:** title and description with counters; a **thumbnail upload** (click or drag-drop, preview, validation); category; stream language; tags as chips (Enter / comma / Backspace, max 10).
+    - **Visibility:** cards (Public / Unlisted / Private) and a **Schedule for later** switch with date-time (local timezone shown).
+    - **Audience:** 18+ restriction and paid-promotion switches.
+    - **Replay:** a "Save a replay" switch, plus a pointer to Moderation for chat rules.
+    - A sticky **live preview card** (thumbnail, title, facts) with **Create and go live** / **Save for later** (or **Schedule stream**).
+  - **Web — Dashboard** (`/studio`):
+    - Header: "Channel dashboard" with **Create stream**.
+    - **Stats:** Broadcast status, Followers (+N in 30 days), Peak viewers, and **Watch time (30 days)** with unique viewers. This replaces the stream-key card; the stream key stays in Settings and the stream manager.
+    - **Latest stream** panel (thumbnail, peak, watch time, chat, new followers; links to stream analytics and going live again), or a 3-step "Start your first stream" guide.
+    - **Upcoming** scheduled streams.
+    - **Last 30 days** summary.
+    - **Your streams** table, YouTube-style: thumbnail, description snippet, Live / Starting / Scheduled / Draft / Ended state, visibility, date, peak, and actions (Go live / Manage, Stats, Delete).
+    - The Quick links card was removed.
+  - **Streams page:** the inline create form was replaced by the new **Create stream** page. The old `CreateStreamForm` component was removed.
+  - **Studio sidebar and header:**
+    - The bottom now has **Back to StreamLine** above the shared **profile card** with sign-out (`components/shell/ProfileCard.tsx`, also used by the viewer sidebar).
+    - The header avatar menu was removed; staff get the subtle Admin console button, as in the viewer app.
+  - **Fix:** a legacy global `dl/dt/dd` style from the old landing page leaked into the dashboard summary; it is now overridden inside the app.
+- **Validation:**
+  - API suite 120 passing (new `stream-details.test.ts`: all new fields, defaults, invalid schedule/language, thumbnail upload/serve/remove plus non-image and anonymous rejection, no recording when replays are off).
+  - Web typecheck and lint pass.
+  - Headless Chrome:
+    - The dashboard shows the 4 stats, the latest stream, Upcoming ("16 DEC Weekly Q&A") and a 2-row streams table.
+    - Filling the whole create form with a real PNG thumbnail and saving created the stream with every field persisted (unlisted, tags, category, language, paid promotion, replay, `hasCustomThumbnail`). The thumbnail served 200 `image/png` from the HLS origin.
+    - Screenshots checked.
+  - Temporary accounts were deleted.
+- **Known limitations:**
+  - The stream manager (`/studio/[id]`) still edits only title/category/tags/visibility/description; the new fields can be changed through the API but are not in its form yet.
+  - Viewers don't yet see the 18+ warning, the paid-promotion disclosure, the language or the "Upcoming" schedule on watch and channel pages.
+
 ### 2026-12-13 — Following page: remove the category sections
 
 - **Type:** Frontend / UX

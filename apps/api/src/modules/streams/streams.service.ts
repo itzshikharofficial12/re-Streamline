@@ -5,6 +5,8 @@ import { config } from '../../config/env.js';
 import { liveThumbnailKey, signedLivePath } from '../../lib/mediaSign.js';
 import { mediaMtx } from '../media/mediamtx.client.js';
 import { imageUrl } from '../../lib/user.js';
+import { imageType } from '../../lib/image.js';
+import { deleteObject, putObject } from '../../lib/storage.js';
 import { getLadderStates, type LadderState } from '../media/ladder.state.js';
 import { clearViewers, getViewerCounts, recordHeartbeat } from '../viewers/viewers.service.js';
 import type {
@@ -54,6 +56,21 @@ function playback(s: StreamRow, ladder: LadderState | undefined) {
   return { playbackUrl: `${config.media.hlsUrl}/live/${user}/index.m3u8`, qualities: ['source'] };
 }
 
+export const THUMBNAIL_MAX_BYTES = 2 * 1024 * 1024;
+
+/** Validates a planned start time: must be in the future and within a year. */
+function scheduleDate(value: string | null | undefined): Date | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  const d = new Date(value);
+  const now = Date.now();
+  if (d.getTime() < now - 60_000)
+    throw new StreamError(400, 'INVALID_SCHEDULE', 'The scheduled time must be in the future');
+  if (d.getTime() > now + 366 * 86400_000)
+    throw new StreamError(400, 'INVALID_SCHEDULE', 'Schedule at most one year ahead');
+  return d;
+}
+
 function toDTO(s: StreamRow, ladder?: LadderState, viewerCount = 0): StreamDTO {
   const live = s.status === 'LIVE';
   return {
@@ -66,7 +83,17 @@ function toDTO(s: StreamRow, ladder?: LadderState, viewerCount = 0): StreamDTO {
     category: s.category,
     creator: s.user,
     ...playback(s, ladder),
-    thumbnailUrl: live ? imageUrl(liveThumbnailKey(s.user.username)) : null,
+    thumbnailUrl: s.thumbnailKey
+      ? imageUrl(s.thumbnailKey)
+      : live
+        ? imageUrl(liveThumbnailKey(s.user.username))
+        : null,
+    hasCustomThumbnail: !!s.thumbnailKey,
+    language: s.language,
+    scheduledFor: s.scheduledFor?.toISOString() ?? null,
+    isMature: s.isMature,
+    recordReplay: s.recordReplay,
+    paidPromotion: s.paidPromotion,
     viewerCount: live ? viewerCount : 0,
     peakViewers: Math.max(s.peakViewers, live ? viewerCount : 0),
     reconnecting: live && s.disconnectedAt !== null,
@@ -108,7 +135,12 @@ export class StreamsService {
         description: input.description,
         categoryId: input.categoryId ?? null,
         tags: input.tags ?? [],
-        visibility: input.visibility ?? 'PUBLIC'
+        visibility: input.visibility ?? 'PUBLIC',
+        language: input.language ?? null,
+        scheduledFor: scheduleDate(input.scheduledFor) ?? null,
+        isMature: input.isMature ?? false,
+        recordReplay: input.recordReplay ?? true,
+        paidPromotion: input.paidPromotion ?? false
       },
       include: streamInclude
     });
@@ -223,7 +255,12 @@ export class StreamsService {
         description: input.description,
         categoryId: input.categoryId,
         tags: input.tags,
-        visibility: input.visibility
+        visibility: input.visibility,
+        language: input.language,
+        scheduledFor: scheduleDate(input.scheduledFor),
+        isMature: input.isMature,
+        recordReplay: input.recordReplay,
+        paidPromotion: input.paidPromotion
       },
       include: streamInclude
     });
@@ -236,6 +273,37 @@ export class StreamsService {
       throw new StreamError(409, 'STREAM_LIVE', 'End the broadcast before deleting this stream');
     }
     await prisma.stream.delete({ where: { id } });
+    if (stream.thumbnailKey) await deleteObject(stream.thumbnailKey).catch(() => undefined);
+  }
+
+  /** Sets a custom thumbnail (PNG/JPEG/WebP, max 2 MB). */
+  async setThumbnail(id: string, userId: string, body: Uint8Array): Promise<StreamDTO> {
+    const before = await this.getOwned(id, userId);
+    if (body.byteLength === 0 || body.byteLength > THUMBNAIL_MAX_BYTES) {
+      throw new StreamError(400, 'INVALID_IMAGE', 'Thumbnails must be an image up to 2 MB');
+    }
+    const type = imageType(body);
+    if (!type) throw new StreamError(400, 'INVALID_IMAGE', 'Use a PNG, JPEG or WebP image');
+    const key = `thumbnails/custom-${id}-${Date.now()}.${type.ext}`;
+    await putObject(key, body, type.mime);
+    const stream = await prisma.stream.update({
+      where: { id },
+      data: { thumbnailKey: key },
+      include: streamInclude
+    });
+    if (before.thumbnailKey) await deleteObject(before.thumbnailKey).catch(() => undefined);
+    return toOneDTO(stream);
+  }
+
+  async removeThumbnail(id: string, userId: string): Promise<StreamDTO> {
+    const before = await this.getOwned(id, userId);
+    const stream = await prisma.stream.update({
+      where: { id },
+      data: { thumbnailKey: null },
+      include: streamInclude
+    });
+    if (before.thumbnailKey) await deleteObject(before.thumbnailKey).catch(() => undefined);
+    return toOneDTO(stream);
   }
 
   // ---- broadcasting lifecycle -------------------------------------------

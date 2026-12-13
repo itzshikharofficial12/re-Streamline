@@ -106,6 +106,13 @@ export interface StreamDTO {
   peakViewers: number;
   /** LIVE, but the creator's connection dropped and the reconnect grace period is running. */
   reconnecting: boolean;
+  /** The creator uploaded a custom thumbnail (thumbnailUrl then points at it). */
+  hasCustomThumbnail: boolean;
+  language: string | null;
+  scheduledFor: string | null;
+  isMature: boolean;
+  recordReplay: boolean;
+  paidPromotion: boolean;
   startedAt: string | null;
   endedAt: string | null;
   createdAt: string;
