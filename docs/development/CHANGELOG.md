@@ -14,6 +14,45 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — UI refactor (2/6): separate viewer app, Creator Studio and Admin console
+
+- **Type:** Frontend / UX
+- **Status:** Validated. Branch `feat/ui-foundation`.
+- **Changes made in this task:**
+  - **Routes:**
+    - Pages are now grouped under `app/(platform)`. Its layout (`PlatformRoot`) provides the session, the `.sl-app` scope, the portal target, toasts and the unread count.
+    - **Viewer app** (`(platform)/(viewer)`): discover, following, browse, watch, channel, vod, notifications, settings, and the account pages.
+    - **Creator Studio** (`/studio`):
+      - `/studio`: dashboard (was `/dashboard`)
+      - `/studio/streams`: stream list (was the `/studio` picker)
+      - `/studio/[id]`: stream manager
+      - `/studio/analytics[/id]`, `/studio/recordings`, `/studio/moderation`
+    - **Admin console:** `/admin`.
+    - Permanent redirects from `/dashboard`, `/analytics/*`, `/recordings` and `/moderation`.
+    - The `@/` import alias was added in `tsconfig`.
+  - **Shells** (`components/shell/`): `ShellFrame` (sidebar + top bar, mobile drawer with scrim), `ViewerShell`, `StudioShell` and `AdminShell`, plus shared parts:
+    - `UserMenu`: Radix avatar dropdown with Your channel, Creator Studio, Admin console (admins only), Settings and Sign out.
+    - `ThemeToggle`, `NotificationsBell` (unread badge), `GoLiveButton`.
+  - **Viewer sidebar:**
+    - Discover, Following and Browse only. Creator items moved to the Studio.
+    - **Followed channels**: live ones first with a red ring, linking to the stream (TanStack Query, refreshed every minute).
+    - Guests get a "Create account" prompt.
+    - The top bar has search (⌘K or `/`), Go live, theme, bell and the avatar menu; guests see Log in and Sign up.
+  - **Studio sidebar:** Dashboard, Streams (also active on the stream manager), Analytics, Recordings and Moderation, plus "View your channel" and "Back to StreamLine". Page titles appear in the top bar.
+  - **Login and signup** now go to `/discover` (viewer-first) instead of the creator dashboard.
+  - Updated Go-live links, the outdated "analytics in Phase 5" dashboard card, and `docs/product/FEATURES.md`.
+  - `components/app/AppShell.tsx` was removed.
+- **Validation:**
+  - Web typecheck, lint, tests (18) and the production build pass.
+  - Headless Chrome:
+    - **Guest:** viewer nav plus the sign-up prompt, and Log in / Sign up.
+    - **User:** login lands on `/discover`; the avatar menu shows Your channel, Creator Studio, Settings and Sign out; Creator Studio opens `/studio` with its own sidebar; `/analytics` redirects to `/studio/analytics`.
+    - **Admin:** the menu adds "Admin console"; `/admin` renders in the Admin shell (6 overview cards); the stream manager shows the "Stream manager" title with Streams active.
+    - Light theme checked. No page errors.
+- **Known limitations:**
+  - The Admin console has a single "Overview" page with tabs; the full sidebar (reports, users, staff, audit log) arrives in step 5.
+  - Followed channels show at most 12 entries.
+
 ### 2026-12-13 — UI refactor (1/6): foundation — theme, fonts, icons, toasts, primitives
 
 - **Type:** Frontend / Architecture

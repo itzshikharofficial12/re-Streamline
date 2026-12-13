@@ -80,7 +80,7 @@ export function MenuItem({
       onSelect={onSelect}
       asChild={!!href}
     >
-      {href ? <a href={href}>{inner}</a> : <div>{inner}</div>}
+      {href ? <a href={href}>{inner}</a> : inner}
     </DropdownMenu.Item>
   );
 }

@@ -16,6 +16,13 @@ live, reconnecting, offline, ended) matter most on the Watch and Studio screens.
 
 ### Navigation shell
 
+> **Updated in UI refactor 2/6:** the app is split into three areas, each with its own shell:
+> the **viewer app** (sidebar: Discover, Following, Browse, plus followed channels with live
+> status; top bar: search, Go live, theme, notifications bell, avatar menu), **Creator Studio**
+> (`/studio/*`: Dashboard, Streams, Analytics, Recordings, Moderation) and the **Admin
+> console** (`/admin`). The avatar menu links them: Your channel, Creator Studio, Admin console
+> (admins only), Settings, Sign out. The section below describes the earlier single shell.
+
 - **Sidebar**
   - **Watch:** Discover, Following, Browse
   - **Creator:** Overview, Studio, Analytics, Recordings, Moderation
@@ -204,7 +211,7 @@ live, reconnecting, offline, ended) matter most on the Watch and Studio screens.
 
 ## Creator pages
 
-### 17. Overview / creator dashboard (`/dashboard`)
+### 17. Creator Studio dashboard (`/studio`)
 
 - **Broadcast status:** Offline, Starting or Live.
 - **Stats:** followers, peak viewers, stream key status ("Not set" or "Set").
@@ -215,7 +222,7 @@ live, reconnecting, offline, ended) matter most on the Watch and Studio screens.
 - **Your streams** table: stream, status, actions (open Studio, analytics, delete).
 - **Empty state:** "No streams yet. Create your first stream to get started."
 
-### 18. Studio, stream picker (`/studio`)
+### 18. Studio, streams (`/studio/streams`)
 
 - "Pick one of your streams or create a new one."
 - **Your streams** list and a **New stream** button.
@@ -251,7 +258,7 @@ live, reconnecting, offline, ended) matter most on the Watch and Studio screens.
   for OBS."
 - **Live chat:** the same panel as on the watch page, with host and moderation powers.
 
-### 20. Analytics (`/analytics`)
+### 20. Analytics (`/studio/analytics`)
 
 - "Audience & stream performance", with a date-range selection.
 - **Summary cards:** watch time, peak viewers, streams, chat messages.
@@ -262,7 +269,7 @@ live, reconnecting, offline, ended) matter most on the Watch and Studio screens.
 - **Per-stream table**, with links to each stream's detail page.
 - **Empty state:** "No broadcasts in this period."
 
-### 21. Stream analytics detail (`/analytics/[id]`)
+### 21. Stream analytics detail (`/studio/analytics/[id]`)
 
 - **Viewers over the broadcast:** chart sampled every 2 seconds.
 - **Stats**
@@ -272,7 +279,7 @@ live, reconnecting, offline, ended) matter most on the Watch and Studio screens.
   - Stream health.
 - **Chat messages per minute** chart.
 
-### 22. Recordings (`/recordings`)
+### 22. Recordings (`/studio/recordings`)
 
 - Table of all your broadcast recordings
   - **Thumbnail** (cover image), broadcast title and date.
@@ -281,7 +288,7 @@ live, reconnecting, offline, ended) matter most on the Watch and Studio screens.
 - **Actions:** **Watch replay**, **Publish / Hide**, **Delete** (with confirmation).
 - **Empty state:** "No recordings yet."
 
-### 23. Moderation (`/moderation`)
+### 23. Moderation (`/studio/moderation`)
 
 - **Chat rules**
   - **Slow mode**, with a choice of interval: "Viewers wait between messages; you and

@@ -1,9 +1,9 @@
 import React from 'react';
 import type { Metadata } from 'next';
-import { Header } from '../components/Header';
-import { Hero } from '../components/Hero';
-import { Footer } from '../components/Footer';
-import { SpaceBackground } from '../components/SpaceBackground';
+import { Header } from '@/components/Header';
+import { Hero } from '@/components/Hero';
+import { Footer } from '@/components/Footer';
+import { SpaceBackground } from '@/components/SpaceBackground';
 
 export const metadata: Metadata = {
   title: 'Streamline — The future of streaming is being built',

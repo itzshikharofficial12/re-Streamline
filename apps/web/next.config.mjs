@@ -21,7 +21,14 @@ export default function nextConfig(phase) {
     output: 'standalone',
     experimental: { outputFileTracingRoot: repoRoot },
     async redirects() {
-      return [{ source: '/live', destination: '/discover', permanent: false }];
+      return [
+        { source: '/live', destination: '/discover', permanent: false },
+        // Creator pages moved into Creator Studio (UI refactor 2/6).
+        { source: '/dashboard', destination: '/studio', permanent: true },
+        { source: '/analytics/:path*', destination: '/studio/analytics/:path*', permanent: true },
+        { source: '/recordings', destination: '/studio/recordings', permanent: true },
+        { source: '/moderation', destination: '/studio/moderation', permanent: true }
+      ];
     }
   };
 }
