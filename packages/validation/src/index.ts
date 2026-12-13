@@ -219,3 +219,21 @@ export const updateProfileSchema = z
   .partial()
   .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' });
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+
+export const createReportSchema = z
+  .object({
+    targetType: z.enum(['STREAM', 'MESSAGE', 'USER']),
+    streamId: z.string().uuid().optional(),
+    messageId: z.string().uuid().optional(),
+    username: usernameSchema.optional(),
+    reason: z.enum(['spam', 'harassment', 'hate', 'sexual', 'violence', 'self_harm', 'other']),
+    details: z.string().trim().max(500).optional()
+  })
+  .refine(
+    (r) =>
+      (r.targetType === 'STREAM' && !!r.streamId) ||
+      (r.targetType === 'MESSAGE' && !!r.messageId) ||
+      (r.targetType === 'USER' && !!r.username),
+    { message: 'Missing the reported stream, message or user' }
+  );
+export type CreateReportInput = z.infer<typeof createReportSchema>;

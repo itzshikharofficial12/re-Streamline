@@ -10,6 +10,8 @@ import { Avatar, StatusPill, formatViewers } from '../../../../components/app/ui
 import { Icon } from '../../../../components/app/Icon';
 import { FollowButton } from '../../../../components/app/FollowButton';
 import { ChatPanel } from '../../../../components/app/ChatPanel';
+import { ReportDialog } from '../../../../components/app/ReportDialog';
+import { useSession } from '../../../../lib/session';
 import { useViewerHeartbeat } from '../../../../hooks/useViewerHeartbeat';
 
 interface Level {
@@ -39,6 +41,8 @@ export default function WatchPage() {
   const [copied, setCopied] = useState(false);
   const [channel, setChannel] = useState<ChannelProfile | null>(null);
   const [replay, setReplay] = useState<RecordingDTO | null>(null);
+  const [reporting, setReporting] = useState(false);
+  const { user } = useSession();
   // Bumped when the creator comes back from a reconnect, to rebuild the player cleanly.
   const [playerEpoch, setPlayerEpoch] = useState(0);
   const wasReconnecting = useRef(false);
@@ -305,6 +309,17 @@ export default function WatchPage() {
               <Icon name="share" />
               {copied ? 'Link copied' : 'Share'}
             </button>
+            {user && user.id !== stream.creator.id && (
+              <button
+                type="button"
+                className="sl-btn"
+                onClick={() => setReporting(true)}
+                aria-label="Report this stream"
+              >
+                <Icon name="flag" />
+                Report
+              </button>
+            )}
             {channel && (
               <FollowButton
                 key={channel.username}
@@ -339,6 +354,12 @@ export default function WatchPage() {
       </div>
 
       <ChatPanel streamId={stream.id} open={live} />
+      {reporting && (
+        <ReportDialog
+          target={{ targetType: 'STREAM', streamId: stream.id, label: 'stream' }}
+          onClose={() => setReporting(false)}
+        />
+      )}
     </div>
   );
 }

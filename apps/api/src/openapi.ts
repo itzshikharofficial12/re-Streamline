@@ -175,6 +175,29 @@ const schemas: Record<string, Schema> = {
     newFollowers: int(),
     reconnects: int()
   }),
+  Report: obj({
+    id: uuid,
+    targetType: { type: 'string', enum: ['STREAM', 'MESSAGE', 'USER'] },
+    reason: str(),
+    details: nullable(str()),
+    excerpt: nullable(str()),
+    status: { type: 'string', enum: ['OPEN', 'RESOLVED', 'DISMISSED'] },
+    reporter: obj({ username: str() }),
+    targetUser: obj({ id: uuid, username: str(), suspended: bool }),
+    stream: nullable(obj({ id: uuid, title: str(), status: ref('StreamStatus') })),
+    messageId: nullable(uuid),
+    createdAt: dateTime
+  }),
+  AdminUser: obj({
+    id: uuid,
+    username: str(),
+    email: str(),
+    role: str(),
+    emailVerified: bool,
+    suspended: bool,
+    streams: int(),
+    createdAt: dateTime
+  }),
   Notification: obj({
     id: uuid,
     type: { type: 'string', enum: ['LIVE', 'NEW_FOLLOWER', 'RECORDING_READY'] },
@@ -806,6 +829,134 @@ const paths: Record<string, Record<string, Op>> = {
     })
   },
 
+  '/reports': {
+    post: op({
+      summary: 'Report a stream, chat message or user',
+      tags: ['Admin'],
+      security: auth,
+      requestBody: json(
+        obj(
+          {
+            targetType: str({ enum: ['STREAM', 'MESSAGE', 'USER'] }),
+            streamId: uuid,
+            messageId: uuid,
+            username: str(),
+            reason: str({
+              enum: ['spam', 'harassment', 'hate', 'sexual', 'violence', 'self_harm', 'other']
+            }),
+            details: str({ maxLength: 500 })
+          },
+          ['targetType', 'reason']
+        )
+      ),
+      responses: {
+        '201': ok(obj({ id: uuid })),
+        '400': err('Invalid or self-report'),
+        '404': err('Target not found'),
+        ...unauthorized
+      }
+    })
+  },
+  '/admin/overview': {
+    get: op({
+      summary: 'Platform counts',
+      tags: ['Admin'],
+      security: auth,
+      responses: {
+        '200': ok(
+          obj({
+            users: int(),
+            suspendedUsers: int(),
+            liveStreams: int(),
+            openReports: int(),
+            recordings: int(),
+            signupsLast7Days: int()
+          })
+        ),
+        '403': err('Admins only')
+      }
+    })
+  },
+  '/admin/reports': {
+    get: op({
+      summary: 'Reports queue',
+      tags: ['Admin'],
+      security: auth,
+      parameters: [query('status', str({ enum: ['OPEN', 'RESOLVED', 'DISMISSED'] }))],
+      responses: { '200': ok(obj({ reports: arr(ref('Report')) })), '403': err('Admins only') }
+    })
+  },
+  '/admin/reports/{id}/resolve': {
+    post: op({
+      summary: 'Mark a report resolved',
+      tags: ['Admin'],
+      security: auth,
+      parameters: [id],
+      responses: { '200': ok(obj({})), '404': err('Not found'), '403': err('Admins only') }
+    })
+  },
+  '/admin/reports/{id}/dismiss': {
+    post: op({
+      summary: 'Dismiss a report',
+      tags: ['Admin'],
+      security: auth,
+      parameters: [id],
+      responses: { '200': ok(obj({})), '404': err('Not found'), '403': err('Admins only') }
+    })
+  },
+  '/admin/users': {
+    get: op({
+      summary: 'Find users',
+      tags: ['Admin'],
+      security: auth,
+      parameters: [query('q', str())],
+      responses: { '200': ok(obj({ users: arr(ref('AdminUser')) })), '403': err('Admins only') }
+    })
+  },
+  '/admin/users/{id}/suspend': {
+    post: op({
+      summary: 'Suspend an account (signs out, ends live streams)',
+      tags: ['Admin'],
+      security: auth,
+      parameters: [id],
+      responses: {
+        '200': ok(obj({})),
+        '400': err('Cannot suspend admins or yourself'),
+        '403': err('Admins only')
+      }
+    })
+  },
+  '/admin/users/{id}/unsuspend': {
+    post: op({
+      summary: 'Lift a suspension',
+      tags: ['Admin'],
+      security: auth,
+      parameters: [id],
+      responses: { '200': ok(obj({})), '403': err('Admins only') }
+    })
+  },
+  '/admin/streams': {
+    get: op({
+      summary: 'All live streams (any visibility)',
+      tags: ['Admin'],
+      security: auth,
+      responses: { '200': ok(obj({ streams: arr(ref('Stream')) })), '403': err('Admins only') }
+    })
+  },
+  '/admin/streams/{id}/end': {
+    post: op({
+      summary: 'Force-end a broadcast',
+      tags: ['Admin'],
+      security: auth,
+      parameters: [id],
+      responses: {
+        '200': ok(obj({ stream: ref('Stream') })),
+        '409': err('Not broadcasting'),
+        '403': err('Admins only')
+      }
+    })
+  },
+
   // ---- internal (MediaMTX / transcoder) ---------------------------------------
   '/internal/media/auth': {
     post: op({
@@ -857,6 +1008,7 @@ const TAGS: Record<string, string> = {
   Analytics: 'Creator analytics',
   Notifications: 'In-app notifications',
   Waitlist: 'Pre-launch waitlist',
+  Admin: 'Reports and platform administration',
   Internal: 'Called by MediaMTX and the transcoder (shared secret), not by browsers'
 };
 

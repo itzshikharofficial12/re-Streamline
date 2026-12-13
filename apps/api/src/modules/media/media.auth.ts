@@ -66,9 +66,9 @@ export async function authorizePublish(body: MediaAuthRequest): Promise<boolean>
   const stream = await prisma.stream.findFirst({
     where: {
       userId,
+      user: { username, suspendedAt: null },
       ...(streamId ? { id: streamId } : {}),
-      status: { in: ['STARTING', 'LIVE'] },
-      user: { username }
+      status: { in: ['STARTING', 'LIVE'] }
     },
     select: { id: true }
   });

@@ -20,7 +20,10 @@ import type {
   AnalyticsOverview,
   AnalyticsRange,
   StreamAnalytics,
-  NotificationListResponse
+  NotificationListResponse,
+  ReportDTO,
+  AdminOverview,
+  AdminUser
 } from '@streamline/types';
 import type {
   SignupInput,
@@ -400,6 +403,49 @@ export const api = {
     },
     read: async (id: string): Promise<void> => {
       await api.post(`/notifications/${id}/read`);
+    }
+  },
+
+  reports: {
+    create: async (input: {
+      targetType: 'STREAM' | 'MESSAGE' | 'USER';
+      streamId?: string;
+      messageId?: string;
+      username?: string;
+      reason: string;
+      details?: string;
+    }) => (await api.post<{ success: true; data: { id: string } }>('/reports', input)).data
+  },
+
+  admin: {
+    overview: async () =>
+      (await api.get<{ success: true; data: AdminOverview }>('/admin/overview')).data,
+    reports: async (status = 'OPEN') =>
+      (
+        await api.get<{ success: true; data: { reports: ReportDTO[] } }>(
+          `/admin/reports?status=${status}`
+        )
+      ).data.reports,
+    closeReport: async (id: string, outcome: 'resolve' | 'dismiss') => {
+      await api.post(`/admin/reports/${id}/${outcome}`);
+    },
+    users: async (q = '') =>
+      (
+        await api.get<{ success: true; data: { users: AdminUser[] } }>(
+          `/admin/users?q=${encodeURIComponent(q)}`
+        )
+      ).data.users,
+    suspend: async (id: string) => {
+      await api.post(`/admin/users/${id}/suspend`);
+    },
+    unsuspend: async (id: string) => {
+      await api.post(`/admin/users/${id}/unsuspend`);
+    },
+    liveStreams: async () =>
+      (await api.get<{ success: true; data: { streams: StreamDTO[] } }>('/admin/streams')).data
+        .streams,
+    endStream: async (id: string) => {
+      await api.post(`/admin/streams/${id}/end`);
     }
   },
 

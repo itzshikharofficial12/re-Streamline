@@ -14,6 +14,8 @@ import {
   thumbStyle
 } from '../../../../components/app/ui';
 import { FollowButton } from '../../../../components/app/FollowButton';
+import { ReportDialog } from '../../../../components/app/ReportDialog';
+import { useSession } from '../../../../lib/session';
 import { Icon } from '../../../../components/app/Icon';
 
 export default function ChannelPage() {
@@ -21,6 +23,8 @@ export default function ChannelPage() {
   const [channel, setChannel] = useState<ChannelProfile | null>(null);
   const [past, setPast] = useState<RecordingDTO[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [reporting, setReporting] = useState(false);
+  const { user } = useSession();
 
   useEffect(() => {
     const load = () => {
@@ -78,7 +82,7 @@ export default function ChannelPage() {
                 display: 'inline-flex'
               }}
             >
-              <Avatar name={channel.username} size={84} />
+              <Avatar name={channel.username} size={84} src={channel.avatarUrl} />
             </span>
             <div style={{ paddingBottom: 6 }}>
               <h2 style={{ fontSize: 22, fontWeight: 600, letterSpacing: '-0.02em' }}>
@@ -98,19 +102,37 @@ export default function ChannelPage() {
                 Go live
               </Link>
             ) : (
-              <FollowButton
-                key={`${channel.username}-${channel.isFollowing}`}
-                username={channel.username}
-                initialFollowing={channel.isFollowing}
-                onChange={(isFollowing, followerCount) =>
-                  setChannel((c) => (c ? { ...c, isFollowing, followerCount } : c))
-                }
-              />
+              <>
+                {user && (
+                  <button
+                    type="button"
+                    className="sl-btn"
+                    onClick={() => setReporting(true)}
+                    aria-label="Report this channel"
+                  >
+                    <Icon name="flag" />
+                  </button>
+                )}
+                <FollowButton
+                  key={`${channel.username}-${channel.isFollowing}`}
+                  username={channel.username}
+                  initialFollowing={channel.isFollowing}
+                  onChange={(isFollowing, followerCount) =>
+                    setChannel((c) => (c ? { ...c, isFollowing, followerCount } : c))
+                  }
+                />
+              </>
             )}
           </div>
         </div>
       </div>
 
+      {reporting && (
+        <ReportDialog
+          target={{ targetType: 'USER', username: channel.username, label: channel.username }}
+          onClose={() => setReporting(false)}
+        />
+      )}
       <div className="sl-section-head">
         <h2>{live ? 'Live now' : 'Offline'}</h2>
       </div>

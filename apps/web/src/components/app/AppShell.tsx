@@ -53,7 +53,11 @@ const TITLES: [string, string][] = [
   ['/moderation', 'Moderation'],
   ['/notifications', 'Notifications'],
   ['/vod', 'Replay'],
-  ['/settings', 'Settings']
+  ['/settings', 'Settings'],
+  ['/admin', 'Admin'],
+  ['/forgot-password', 'Account'],
+  ['/reset-password', 'Account'],
+  ['/verify-email', 'Account']
 ];
 
 type Theme = 'light' | 'dark';
@@ -111,7 +115,17 @@ function Shell({ children }: { children: ReactNode }) {
           <Link href="/discover" className="sl-brand" aria-label="StreamLine home">
             <Logo variant="full" size={26} />
           </Link>
-          {NAV.map((group) => (
+          {[
+            ...NAV,
+            ...(user?.role === 'ADMIN'
+              ? [
+                  {
+                    label: 'Platform',
+                    items: [{ href: '/admin', label: 'Admin', icon: 'shield' as IconName }]
+                  }
+                ]
+              : [])
+          ].map((group) => (
             <div className="sl-nav-group" key={group.label}>
               <div className="sl-nav-label">{group.label}</div>
               {group.items.map((item) => (

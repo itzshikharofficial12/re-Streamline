@@ -292,6 +292,24 @@ export class StreamsService {
   }
 
   /** Ends a broadcast and disconnects the publisher. */
+  /** Every live stream regardless of visibility (platform admins only). */
+  async listAllLive(): Promise<StreamDTO[]> {
+    const rows = await prisma.stream.findMany({
+      where: { status: { in: ['STARTING', 'LIVE'] } },
+      include: streamInclude,
+      orderBy: { startedAt: 'desc' },
+      take: 200
+    });
+    return toDTOs(rows);
+  }
+
+  /** Ends a broadcast as a platform admin (no ownership check). */
+  async forceEnd(id: string): Promise<StreamDTO> {
+    const stream = await prisma.stream.findUnique({ where: { id } });
+    if (!stream) throw new StreamError(404, 'STREAM_NOT_FOUND', 'Stream not found');
+    return this.end(id, stream.userId);
+  }
+
   async end(id: string, userId: string): Promise<StreamDTO> {
     const stream = await this.getOwned(id, userId);
     if (stream.status !== 'STARTING' && stream.status !== 'LIVE') {

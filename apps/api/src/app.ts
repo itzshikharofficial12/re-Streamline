@@ -13,6 +13,7 @@ import {
 } from './modules/streams/streams.routes.js';
 import { createUsersRouter } from './modules/users/users.routes.js';
 import { createAccountAuthRouter, createAccountRouter } from './modules/account/account.routes.js';
+import { createAdminRouter, createReportsRouter } from './modules/admin/admin.routes.js';
 import { createModerationRouter } from './modules/moderation/moderation.routes.js';
 import { createRecordingsRouter } from './modules/recordings/recordings.routes.js';
 import { createAnalyticsRouter } from './modules/analytics/analytics.routes.js';
@@ -84,6 +85,8 @@ export function createApp(): express.Application {
   app.use('/auth', createAuthRouter());
   app.use('/auth', createAccountAuthRouter());
   app.use('/account', createAccountRouter());
+  app.use('/reports', createReportsRouter());
+  app.use('/admin', createAdminRouter());
   app.use('/internal/media', createMediaAuthRouter());
   app.use('/streams', createStreamsRouter());
   app.use('/stream-key', createStreamKeyRouter());

@@ -1472,3 +1472,49 @@
   height: 100%;
   object-fit: cover;
 }
+
+/* ---------- modal ---------- */
+.sl-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(10, 10, 20, 0.45);
+}
+.sl-modal {
+  width: 100%;
+  max-width: 440px;
+}
+.sl-radio {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  font-size: 14px;
+  color: var(--text);
+  cursor: pointer;
+}
+.sl-radio input {
+  accent-color: var(--primary);
+}
+.sl-admin-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 16px;
+}
+.sl-admin-tabs button {
+  border: 0;
+  background: transparent;
+  padding: 10px 14px;
+  font-weight: 500;
+  color: var(--text-muted);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.sl-admin-tabs button.on {
+  color: var(--primary);
+  border-color: var(--primary);
+}

@@ -43,6 +43,8 @@ run(
     'exec',
     'tsx',
     '--test',
+    // End the run once all tests finish, even if a library left a handle open.
+    '--test-force-exit',
     ...(process.argv.slice(2).length ? process.argv.slice(2) : ['tests/**/*.test.ts'])
   ],
   path.resolve(here, '..')

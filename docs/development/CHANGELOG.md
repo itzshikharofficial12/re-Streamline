@@ -14,6 +14,17 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — Launch blockers (4/6): reports and admin dashboard
+
+- **Type:** Feature / Trust & safety / Frontend
+- **Status:** Validated. Branch `feat/launch-blockers`.
+- **Changes made in this task:**
+  - **API:** `POST /reports` (stream, chat message or user; reasons spam/harassment/hate/sexual/violence/self_harm/other; snapshot of the message or title; duplicate open reports collapse; no self-reports; 20/hour). `/admin/*` behind `requireAdmin` (`User.role = ADMIN`): overview counts, reports queue (open/resolved/dismissed, resolve/dismiss), user search, suspend (revokes sessions, ends live broadcasts, blocks sign-in; admins and self protected) / unsuspend, all live streams (any visibility), force-end. Suspended creators are refused by the publish-auth callback. `streamsService.listAllLive/forceEnd`. OpenAPI updated (`Admin` tag).
+  - **Testing:** API and realtime test runners use `--test-force-exit` (a Redis/HTTP handle kept the admin test process alive after all tests passed); `apps/api/tests/admin.test.ts` (5 tests).
+  - **Web:** `ReportDialog` (reason + details) from the watch page ("Report"), chat message menu ("Report message") and channel page; `/admin` page (overview cards, reports queue with end-stream / suspend-user / resolve / dismiss, users table with search and suspend/unsuspend, live streams with force-end); "Platform → Admin" in the sidebar only for admins. Channel header shows display name, bio and avatar. Fixed top-bar titles for admin/account pages.
+- **Validation:** API suite 104 passing (≈4 s). Headless Chrome: viewer reported a live stream ("hate", with note) → admin saw it in the queue with context → "Suspend user" ended the live stream (status ENDED) and the creator's login returned `ACCOUNT_SUSPENDED`; Admin link visible for the admin only (screenshot checked).
+- **Known limitations:** no email to reported/suspended users; reports of chat messages need the message to be persisted (batched every 300 ms).
+
 ### 2026-12-13 — Launch blockers (3/6): rate limits shared through Redis
 
 - **Type:** Security / Scalability

@@ -408,3 +408,44 @@ export interface NotificationPushEvent {
   userIds: string[];
   notification: Omit<NotificationDTO, 'id' | 'read'> & { id?: string };
 }
+
+/**
+ * Reports & admin (launch blockers)
+ */
+export const REPORT_REASONS = ['spam', 'harassment', 'hate', 'sexual', 'violence', 'self_harm', 'other'] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+export type ReportTargetType = 'STREAM' | 'MESSAGE' | 'USER';
+
+export interface ReportDTO {
+  id: string;
+  targetType: ReportTargetType;
+  reason: string;
+  details: string | null;
+  excerpt: string | null;
+  status: 'OPEN' | 'RESOLVED' | 'DISMISSED';
+  reporter: { username: string };
+  targetUser: { id: string; username: string; suspended: boolean };
+  stream: { id: string; title: string; status: StreamStatus } | null;
+  messageId: string | null;
+  createdAt: string;
+}
+
+export interface AdminOverview {
+  users: number;
+  suspendedUsers: number;
+  liveStreams: number;
+  openReports: number;
+  recordings: number;
+  signupsLast7Days: number;
+}
+
+export interface AdminUser {
+  id: string;
+  username: string;
+  email: string;
+  role: 'USER' | 'ADMIN';
+  emailVerified: boolean;
+  suspended: boolean;
+  streams: number;
+  createdAt: string;
+}
