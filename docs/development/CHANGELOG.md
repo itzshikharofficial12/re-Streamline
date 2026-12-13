@@ -14,6 +14,13 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — Launch blockers (3/6): rate limits shared through Redis
+
+- **Type:** Security / Scalability
+- **Status:** Validated. Branch `feat/launch-blockers`.
+- **Changes made in this task:** `apps/api/src/middleware/rateLimit.ts` now keeps counters in Redis (`rl:<route>:<ip>`, atomic INCR + expiry) so login, signup, password reset, follow, heartbeat and other limits hold across API instances and restarts; falls back to the previous in-process store when Redis is unavailable and in tests (each test file is its own process).
+- **Validation:** `POST /auth/forgot-password` (limit 5 / 15 min) returned 200×5 then 429; the Redis key held count 6 with ~15 min TTL; after restarting the API the next request was still 429. API test suite passes.
+
 ### 2026-12-13 — Launch blockers (2/6): real stream and recording thumbnails
 
 - **Type:** Feature / Media / Frontend
