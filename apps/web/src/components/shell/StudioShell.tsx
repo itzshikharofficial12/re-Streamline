@@ -8,36 +8,32 @@ import {
   ChartNoAxesColumn,
   Clapperboard,
   LayoutDashboard,
+  Shield,
   ShieldCheck,
-  UserRound,
   Video
 } from 'lucide-react';
+import { isStaff } from '@streamline/types';
+import { ProfileCard } from './ProfileCard';
 import { useSession } from '@/lib/session';
-import {
-  GoLiveButton,
-  NotificationsBell,
-  ShellFrame,
-  ThemeToggle,
-  UserMenu,
-  type NavGroup
-} from './parts';
+import { GoLiveButton, NotificationsBell, ShellFrame, ThemeToggle, type NavGroup } from './parts';
 
 const UUID = /^\/studio\/[0-9a-f-]{36}$/;
 
 const GROUPS: NavGroup[] = [
   {
     items: [
-      { href: '/studio', label: 'Dashboard', icon: <LayoutDashboard size={18} />, exact: true },
-      { href: '/studio/streams', label: 'Streams', icon: <Video size={18} />, match: UUID },
-      { href: '/studio/analytics', label: 'Analytics', icon: <ChartNoAxesColumn size={18} /> },
-      { href: '/studio/recordings', label: 'Recordings', icon: <Clapperboard size={18} /> },
-      { href: '/studio/moderation', label: 'Moderation', icon: <ShieldCheck size={18} /> }
+      { href: '/studio', label: 'Dashboard', icon: <LayoutDashboard size={21} />, exact: true },
+      { href: '/studio/streams', label: 'Streams', icon: <Video size={21} />, match: UUID },
+      { href: '/studio/analytics', label: 'Analytics', icon: <ChartNoAxesColumn size={21} /> },
+      { href: '/studio/recordings', label: 'Recordings', icon: <Clapperboard size={21} /> },
+      { href: '/studio/moderation', label: 'Moderation', icon: <ShieldCheck size={21} /> }
     ]
   }
 ];
 
 const TITLES: [RegExp, string][] = [
   [/^\/studio$/, 'Dashboard'],
+  [/^\/studio\/streams\/new/, 'Create stream'],
   [/^\/studio\/streams/, 'Streams'],
   [UUID, 'Stream manager'],
   [/^\/studio\/analytics\/.+/, 'Stream analytics'],
@@ -57,26 +53,26 @@ export function StudioShell({ children }: { children: ReactNode }) {
       badge="Studio"
       groups={GROUPS}
       sidebarFooter={
-        <div className="sl-side-links">
-          {user && (
-            <Link href={`/channel/${user.username}`} className="sl-nav-item">
-              <UserRound size={18} />
-              View your channel
-            </Link>
-          )}
+        <div className="sl-side-account">
           <Link href="/discover" className="sl-nav-item">
-            <ArrowLeft size={18} />
+            <ArrowLeft size={21} />
             Back to StreamLine
           </Link>
+          <ProfileCard />
         </div>
       }
       topLeft={<h1 className="sl-top-title">{title}</h1>}
       topRight={
         <>
+          {user && isStaff(user.role) && (
+            <Link href="/admin" className="sl-admin-badge">
+              <Shield size={15} />
+              Admin console
+            </Link>
+          )}
           {!UUID.test(pathname) && <GoLiveButton />}
           <ThemeToggle />
           <NotificationsBell />
-          <UserMenu />
         </>
       }
     >

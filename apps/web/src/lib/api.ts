@@ -264,6 +264,25 @@ export const api = {
       return res.data.stream;
     },
 
+    uploadThumbnail: async (id: string, file: File): Promise<StreamDTO> => {
+      const res = await fetch(`${API_URL}/streams/${id}/thumbnail`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': file.type, 'X-Requested-With': 'XMLHttpRequest' },
+        body: file
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok)
+        throw new ApiError(
+          data?.error?.message ?? 'Upload failed',
+          data?.error?.code ?? 'UPLOAD_FAILED',
+          res.status
+        );
+      return data.data.stream;
+    },
+    removeThumbnail: async (id: string): Promise<StreamDTO> =>
+      (await api.delete<{ success: true; data: { stream: StreamDTO } }>(`/streams/${id}/thumbnail`))
+        .data.stream,
     categories: async (): Promise<CategoryDTO[]> => {
       const res = await api.get<{ success: true; data: { categories: CategoryDTO[] } }>(
         '/categories'

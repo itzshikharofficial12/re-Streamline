@@ -95,6 +95,35 @@ export class StreamsController {
     }
   }
 
+  async setThumbnail(req: Request, res: Response): Promise<void> {
+    if (!Buffer.isBuffer(req.body) || req.body.byteLength === 0) {
+      res.status(415).json({
+        success: false,
+        error: { code: 'INVALID_IMAGE', message: 'Send a PNG, JPEG or WebP image' }
+      });
+      return;
+    }
+    try {
+      const stream = await streamsService.setThumbnail(
+        req.params.id,
+        req.user!.id,
+        new Uint8Array(req.body)
+      );
+      res.json({ success: true, data: { stream } });
+    } catch (err) {
+      fail(res, err, 'setThumbnail');
+    }
+  }
+
+  async removeThumbnail(req: Request, res: Response): Promise<void> {
+    try {
+      const stream = await streamsService.removeThumbnail(req.params.id, req.user!.id);
+      res.json({ success: true, data: { stream } });
+    } catch (err) {
+      fail(res, err, 'removeThumbnail');
+    }
+  }
+
   async heartbeat(req: Request, res: Response): Promise<void> {
     const parsed = viewerHeartbeatSchema.safeParse(req.body);
     if (!parsed.success) return invalid(res, parsed.error);

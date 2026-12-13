@@ -14,6 +14,50 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — Creator Studio dashboard and YouTube-style "Create stream"
+
+- **Type:** Feature / Backend / Frontend / Data
+- **Status:** Validated, awaiting owner review. Branch `feat/studio-dashboard`.
+- **Changes made in this task:**
+  - **Database:** migration `20261213210000_stream_details` adds to `streams`: `thumbnail_key` (custom thumbnail), `language` (BCP 47), `scheduled_for`, `is_mature` (18+), `record_replay` (default true) and `paid_promotion`.
+  - **API:**
+    - The create/update stream schemas accept `language`, `scheduledFor` (must be in the future and within a year: `INVALID_SCHEDULE`), `isMature`, `recordReplay` and `paidPromotion`.
+    - `StreamDTO` exposes these plus `hasCustomThumbnail`. `thumbnailUrl` prefers the custom thumbnail, then the live frame.
+    - New `PUT/DELETE /streams/:id/thumbnail` (owner only; raw PNG/JPEG/WebP up to 2 MB; key `thumbnails/custom-<id>-<ts>.<ext>`). The old object is deleted on replace, removal and stream deletion.
+    - **Replays:** use the custom thumbnail when it exists. Recording does **not** start when `recordReplay` is false.
+    - `imageType` moved to `lib/image.ts` (shared by avatars and thumbnails).
+    - OpenAPI updated.
+  - **Web — Create stream page** (`/studio/streams/new`), modelled on YouTube's create flow:
+    - **Details:** title and description with counters; a **thumbnail upload** (click or drag-drop, preview, validation); category; stream language; tags as chips (Enter / comma / Backspace, max 10).
+    - **Visibility:** cards (Public / Unlisted / Private) and a **Schedule for later** switch with date-time (local timezone shown).
+    - **Audience:** 18+ restriction and paid-promotion switches.
+    - **Replay:** a "Save a replay" switch, plus a pointer to Moderation for chat rules.
+    - A sticky **live preview card** (thumbnail, title, facts) with **Create and go live** / **Save for later** (or **Schedule stream**).
+  - **Web — Dashboard** (`/studio`):
+    - Header: "Channel dashboard" with **Create stream**.
+    - **Stats:** Broadcast status, Followers (+N in 30 days), Peak viewers, and **Watch time (30 days)** with unique viewers. This replaces the stream-key card; the stream key stays in Settings and the stream manager.
+    - **Latest stream** panel (thumbnail, peak, watch time, chat, new followers; links to stream analytics and going live again), or a 3-step "Start your first stream" guide.
+    - **Upcoming** scheduled streams.
+    - **Last 30 days** summary.
+    - **Your streams** table, YouTube-style: thumbnail, description snippet, Live / Starting / Scheduled / Draft / Ended state, visibility, date, peak, and actions (Go live / Manage, Stats, Delete).
+    - The Quick links card was removed.
+  - **Streams page:** the inline create form was replaced by the new **Create stream** page. The old `CreateStreamForm` component was removed.
+  - **Studio sidebar and header:**
+    - The bottom now has **Back to StreamLine** above the shared **profile card** with sign-out (`components/shell/ProfileCard.tsx`, also used by the viewer sidebar).
+    - The header avatar menu was removed; staff get the subtle Admin console button, as in the viewer app.
+  - **Fix:** a legacy global `dl/dt/dd` style from the old landing page leaked into the dashboard summary; it is now overridden inside the app.
+- **Validation:**
+  - API suite 120 passing (new `stream-details.test.ts`: all new fields, defaults, invalid schedule/language, thumbnail upload/serve/remove plus non-image and anonymous rejection, no recording when replays are off).
+  - Web typecheck and lint pass.
+  - Headless Chrome:
+    - The dashboard shows the 4 stats, the latest stream, Upcoming ("16 DEC Weekly Q&A") and a 2-row streams table.
+    - Filling the whole create form with a real PNG thumbnail and saving created the stream with every field persisted (unlisted, tags, category, language, paid promotion, replay, `hasCustomThumbnail`). The thumbnail served 200 `image/png` from the HLS origin.
+    - Screenshots checked.
+  - Temporary accounts were deleted.
+- **Known limitations:**
+  - The stream manager (`/studio/[id]`) still edits only title/category/tags/visibility/description; the new fields can be changed through the API but are not in its form yet.
+  - Viewers don't yet see the 18+ warning, the paid-promotion disclosure, the language or the "Upcoming" schedule on watch and channel pages.
+
 ### 2026-12-13 — Following page: remove the category sections
 
 - **Type:** Frontend / UX

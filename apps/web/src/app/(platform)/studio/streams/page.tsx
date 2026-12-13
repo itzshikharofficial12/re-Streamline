@@ -5,7 +5,9 @@ import { useRouter } from 'next/navigation';
 import type { StreamDTO } from '@streamline/types';
 import { api } from '@/lib/api';
 import { useRequireSession } from '@/lib/session';
-import { CreateStreamForm, StreamsTable } from '@/components/app/streams';
+import Link from 'next/link';
+import { StreamsTable } from '@/components/app/streams';
+import { Plus } from 'lucide-react';
 import { PageSkeleton } from '@/components/app/primitives';
 
 /** "Go live" entry point: resumes an active broadcast, otherwise pick or create a stream. */
@@ -32,29 +34,31 @@ export default function StudioIndexPage() {
     <>
       <div className="sl-page-head">
         <div>
-          <h2>Go live</h2>
-          <p>Pick one of your streams or create a new one.</p>
+          <h2>Streams</h2>
+          <p>Pick a stream to go live, or create a new one.</p>
         </div>
+        <Link href="/studio/streams/new" className="sl-btn sl-btn-primary">
+          <Plus size={16} />
+          Create stream
+        </Link>
       </div>
-      <div className="sl-grid-main">
-        <div className="sl-card">
-          <div className="sl-card-head">Your streams</div>
-          {streams.length === 0 ? (
-            <div className="sl-card-body sl-muted">
-              No streams yet. Create one to open the Studio.
-            </div>
-          ) : (
-            <div style={{ marginTop: 8 }}>
-              <StreamsTable streams={streams} />
-            </div>
-          )}
-        </div>
-        <div className="sl-card">
-          <div className="sl-card-head">New stream</div>
-          <div className="sl-card-body">
-            <CreateStreamForm />
+      <div className="sl-card">
+        {streams.length === 0 ? (
+          <div className="sl-empty" style={{ padding: '48px 24px' }}>
+            <b>No streams yet</b>
+            <span>Create your first stream to go live.</span>
+            <Link
+              href="/studio/streams/new"
+              className="sl-btn sl-btn-primary"
+              style={{ marginTop: 14 }}
+            >
+              <Plus size={16} />
+              Create stream
+            </Link>
           </div>
-        </div>
+        ) : (
+          <StreamsTable streams={streams} />
+        )}
       </div>
     </>
   );
