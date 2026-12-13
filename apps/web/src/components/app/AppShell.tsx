@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Logo } from '../Logo';
-import { api } from '../../lib/api';
 import { Icon, type IconName } from './Icon';
 import { Avatar } from './ui';
 import { SessionProvider, useSession } from '../../lib/session';
@@ -229,10 +228,7 @@ function Shell({ children }: { children: ReactNode }) {
               Go live
             </Link>
           </div>
-          <main className="sl-page">
-            {user && !user.emailVerified && <VerifyBanner email={user.email} />}
-            {children}
-          </main>
+          <main className="sl-page">{children}</main>
           {notifications.toast && (
             <div className="sl-toast" role="status">
               <Icon name="bell" />
@@ -250,39 +246,6 @@ function Shell({ children }: { children: ReactNode }) {
           )}
         </div>
       </div>
-    </div>
-  );
-}
-
-function VerifyBanner({ email }: { email: string }) {
-  const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
-  const resend = async () => {
-    setState('sending');
-    try {
-      await api.account.resendVerification();
-      setState('sent');
-    } catch {
-      setState('error');
-    }
-  };
-  return (
-    <div className="sl-banner" role="status">
-      <Icon name="bell" size={16} />
-      <span style={{ flex: 1 }}>
-        Confirm your email address. We sent a link to <b>{email}</b>.
-      </span>
-      {state === 'sent' ? (
-        <span className="sl-muted">Sent — check your inbox</span>
-      ) : (
-        <button
-          type="button"
-          className="sl-btn sl-btn-sm"
-          onClick={resend}
-          disabled={state === 'sending'}
-        >
-          {state === 'error' ? 'Try again' : state === 'sending' ? 'Sending…' : 'Resend email'}
-        </button>
-      )}
     </div>
   );
 }

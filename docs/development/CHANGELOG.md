@@ -14,6 +14,16 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — Email verification prompt moved to Settings
+
+- **Type:** UI
+- **Status:** Validated. Branch `feat/launch-blockers`.
+- **Changes made in this task:**
+  - Removed the "Confirm your email" banner from the app shell, where it showed on every page. The prompt now lives in `components/app/VerifyBanner.tsx` and is shown only at the top of **Settings → Profile** while the email is unverified.
+  - Removed the now-unused `api` import from `AppShell.tsx`.
+  - No behaviour change: verification still doesn't gate any feature.
+- **Validation:** web typecheck and lint pass. Headless Chrome with a new unverified account: no banner on `/dashboard`; the banner shows in the Settings Profile card (screenshot checked).
+
 ### 2026-12-13 — Launch blockers (6/6): structured logs, error monitoring, error pages
 
 - **Type:** Observability / Reliability / Frontend

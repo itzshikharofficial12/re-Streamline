@@ -7,6 +7,7 @@ import { api, ApiError } from '../../../lib/api';
 import { useRequireSession } from '../../../lib/session';
 import { Alert, Avatar } from '../../../components/app/ui';
 import { Icon } from '../../../components/app/Icon';
+import { VerifyBanner } from '../../../components/app/VerifyBanner';
 
 const msg = (err: unknown) => (err instanceof ApiError ? err.message : 'Something went wrong');
 
@@ -91,6 +92,11 @@ export default function SettingsPage() {
         <div className="sl-stack">
           <div className="sl-card">
             <div className="sl-card-head">Profile</div>
+            {!user.emailVerified && (
+              <div style={{ padding: '16px 20px 0' }}>
+                <VerifyBanner email={user.email} />
+              </div>
+            )}
             <div className="sl-card-body">
               <div className="sl-row" style={{ gap: 16, marginBottom: 20 }}>
                 <Avatar name={user.username} size={72} src={user.avatarUrl} />
