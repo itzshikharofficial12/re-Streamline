@@ -23,17 +23,20 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  refreshSessions RefreshSession[]
-  streams         Stream[]
-  streamKey       StreamKey?
-  following       Follow[]             @relation("Follower")
-  chatMessages    ChatMessage[]        @relation("ChatAuthor")
-  moderatorOf     ChannelModerator[]   @relation("ModeratorUser")
-  moderators      ChannelModerator[]   @relation("ModeratedChannel")
-  bansReceived    ChannelBan[]         @relation("BannedUser")
-  bansIssued      ChannelBan[]         @relation("BannedInChannel")
-  chatSettings    ChannelChatSettings?
-  followers       Follow[]             @relation("Following")
+  refreshSessions    RefreshSession[]
+  streams            Stream[]
+  streamKey          StreamKey?
+  following          Follow[]             @relation("Follower")
+  chatMessages       ChatMessage[]        @relation("ChatAuthor")
+  moderatorOf        ChannelModerator[]   @relation("ModeratorUser")
+  moderators         ChannelModerator[]   @relation("ModeratedChannel")
+  bansReceived       ChannelBan[]         @relation("BannedUser")
+  bansIssued         ChannelBan[]         @relation("BannedInChannel")
+  chatSettings       ChannelChatSettings?
+  recordings         Recording[]
+  notifications      Notification[]       @relation("NotificationRecipient")
+  notificationsActed Notification[]       @relation("NotificationActor")
+  followers          Follow[]             @relation("Following")
 
   @@map("users")
 }
@@ -116,7 +119,9 @@ model Stream {
   createdAt      DateTime         @default(now()) @map("created_at")
   updatedAt      DateTime         @updatedAt @map("updated_at")
 
-  chatMessages ChatMessage[]
+  chatMessages  ChatMessage[]
+  recordings    Recording[]
+  metricBuckets StreamMetricBucket[]
 
   @@index([userId])
   @@index([status, visibility])
@@ -206,4 +211,77 @@ model ChannelChatSettings {
   updatedAt       DateTime @updatedAt @map("updated_at")
 
   @@map("channel_chat_settings")
+}
+
+enum RecordingStatus {
+  RECORDING
+  READY
+  FAILED
+
+  @@map("recording_status")
+}
+
+/// The archived HLS ladder of one broadcast, stored in object storage under `recordings/<id>/`.
+model Recording {
+  id              String          @id @default(uuid())
+  streamId        String          @map("stream_id")
+  stream          Stream          @relation(fields: [streamId], references: [id], onDelete: Cascade)
+  userId          String          @map("user_id")
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status          RecordingStatus @default(RECORDING)
+  /// Hidden recordings are only visible to the creator.
+  published       Boolean         @default(true)
+  renditions      String[]        @default([])
+  durationSeconds Int             @default(0) @map("duration_seconds")
+  sizeBytes       BigInt          @default(0) @map("size_bytes")
+  startedAt       DateTime        @default(now()) @map("started_at")
+  endedAt         DateTime?       @map("ended_at")
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
+
+  @@index([streamId])
+  @@index([userId, createdAt])
+  @@index([status])
+  @@map("recordings")
+}
+
+/// Per-minute audience samples for a live stream (written by the API media sync loop).
+model StreamMetricBucket {
+  streamId    String   @map("stream_id")
+  stream      Stream   @relation(fields: [streamId], references: [id], onDelete: Cascade)
+  bucketStart DateTime @map("bucket_start")
+  viewersMax  Int      @default(0) @map("viewers_max")
+  viewersSum  Int      @default(0) @map("viewers_sum")
+  samples     Int      @default(0)
+  reconnects  Int      @default(0)
+
+  @@id([streamId, bucketStart])
+  @@index([bucketStart])
+  @@map("stream_metric_buckets")
+}
+
+enum NotificationType {
+  LIVE
+  NEW_FOLLOWER
+  RECORDING_READY
+
+  @@map("notification_type")
+}
+
+model Notification {
+  id          String           @id @default(uuid())
+  userId      String           @map("user_id")
+  user        User             @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  type        NotificationType
+  actorId     String?          @map("actor_id")
+  actor       User?            @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Cascade)
+  streamId    String?          @map("stream_id")
+  recordingId String?          @map("recording_id")
+  title       String?
+  createdAt   DateTime         @default(now()) @map("created_at")
+  readAt      DateTime?        @map("read_at")
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@map("notifications")
 }

@@ -174,3 +174,26 @@ export const banRequestSchema = z.object({
 });
 
 export type BanRequestInput = z.infer<typeof banRequestSchema>;
+
+/**
+ * Recordings, analytics, notifications (Phase 5)
+ */
+export const updateRecordingSchema = z.object({ published: z.boolean() });
+export type UpdateRecordingInput = z.infer<typeof updateRecordingSchema>;
+
+export const listRecordingsQuerySchema = z.object({
+  creator: usernameSchema.optional(),
+  streamId: z.string().uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(24)
+});
+export type ListRecordingsQuery = z.infer<typeof listRecordingsQuerySchema>;
+
+export const analyticsRangeSchema = z.enum(['7d', '30d', 'all']).default('7d');
+
+/** Reported by the transcoder when a recording is finalised. */
+export const recordingCompleteSchema = z.object({
+  durationSeconds: z.number().int().min(0),
+  sizeBytes: z.number().int().min(0),
+  renditions: z.array(z.string().max(20)).max(10)
+});
+export type RecordingCompleteInput = z.infer<typeof recordingCompleteSchema>;
