@@ -14,6 +14,25 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-14 — Stream manager v2: YouTube Live Control Room layout
+
+- **Type:** Frontend / UX
+- **Status:** Validated, awaiting owner review. Branch `feat/viewer-stream-details`.
+- **Changes made in this task** (the owner found v1 too big and unbalanced; publishing logic unchanged):
+  - **Compact header:** status, live timer and viewers on one line with the title. Small **Watch page / Edit** buttons and a normal-size **Go live** (40px, pulsing dot) / **End stream**. The large control-bar card was removed.
+  - **Row 1, one card** (as in YouTube's control room):
+    - A **smaller preview** (16:9, about half width) with a compact **Webcam / Streaming software** switch above it.
+    - Beside it, **stream details**: title, description (3 lines), tags and an Edit link.
+    - Below both, a full-width strip of 8 setting chips: category, visibility, language, audience, replay, paid promotion, scheduled, last live.
+  - **Row 2: Stream health as the priority:** an overall rating pill and six tiles with icons and large values (3×2, or 6 across at 1700px and wider), plus quality chips.
+  - **Encoder setup** card (server URL plus stream key generate/rotate/copy, with long keys truncated) appears **only in Streaming software mode**.
+  - **Live chat:** a full-height sticky right column.
+  - The v1 stream-manager CSS was replaced; shared helpers were kept.
+- **Validation:** web typecheck and lint pass. Headless Chrome:
+  - The 8 detail chips render. OBS mode shows the generated key.
+  - **Go live through a real RTMP encoder:** the header showed "Live 0:00:05 · 0 watching", health read "Receiving video", the button became End stream, and ending returned it to Go live.
+  - Screenshots checked (fixed unbalanced preview height, the overflowing key and truncated tile labels). The temporary account was deleted.
+
 ### 2026-12-14 — Stream manager redesign
 
 - **Type:** Frontend / UX
