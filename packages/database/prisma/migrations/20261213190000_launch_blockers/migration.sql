@@ -8,9 +8,6 @@ CREATE TYPE "report_target" AS ENUM ('STREAM', 'MESSAGE', 'USER');
 CREATE TYPE "report_status" AS ENUM ('OPEN', 'RESOLVED', 'DISMISSED');
 
 -- AlterTable
-ALTER TABLE "streams" ADD COLUMN     "thumbnail_at" TIMESTAMP(3);
-
--- AlterTable
 ALTER TABLE "users" ADD COLUMN     "avatar_key" TEXT,
 ADD COLUMN     "bio" TEXT,
 ADD COLUMN     "display_name" TEXT,

@@ -3,6 +3,7 @@ import { prisma, Prisma } from '@streamline/database';
 import { signPublishToken } from '@streamline/auth';
 import { config } from '../../config/env.js';
 import { mediaMtx } from '../media/mediamtx.client.js';
+import { imageUrl } from '../../lib/user.js';
 import { getLadderStates, type LadderState } from '../media/ladder.state.js';
 import { clearViewers, getViewerCounts, recordHeartbeat } from '../viewers/viewers.service.js';
 import type {
@@ -60,6 +61,7 @@ function toDTO(s: StreamRow, ladder?: LadderState, viewerCount = 0): StreamDTO {
     category: s.category,
     creator: s.user,
     ...playback(s, ladder),
+    thumbnailUrl: live ? imageUrl(`thumbnails/${s.user.username}.jpg`) : null,
     viewerCount: live ? viewerCount : 0,
     peakViewers: Math.max(s.peakViewers, live ? viewerCount : 0),
     reconnecting: live && s.disconnectedAt !== null,

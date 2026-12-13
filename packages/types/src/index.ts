@@ -91,6 +91,8 @@ export interface StreamDTO {
   playbackUrl: string | null;
   /** Available qualities while LIVE, e.g. ["720p","480p","360p"], or ["source"]. */
   qualities: string[];
+  /** Live preview image (refreshed every ~30 s); null unless LIVE. May 404 briefly after going live. */
+  thumbnailUrl: string | null;
   /** Current concurrent viewers (0 unless LIVE). */
   viewerCount: number;
   /** Highest concurrent viewers during the latest broadcast. */
@@ -309,6 +311,8 @@ export interface RecordingDTO {
   endedAt: string | null;
   /** HLS master playlist; set only when READY. */
   playbackUrl: string | null;
+  /** Cover image captured during the broadcast (may not exist for very short ones). */
+  thumbnailUrl: string | null;
 }
 
 export interface RecordingListResponse {

@@ -59,7 +59,9 @@ export function createStorage(cfg: StorageConfig) {
                 Effect: 'Allow',
                 Principal: { AWS: ['*'] },
                 Action: ['s3:GetObject'],
-                Resource: ['recordings', 'avatars', 'thumbnails'].map((p) => `arn:aws:s3:::${cfg.bucket}/${p}/*`)
+                Resource: ['recordings', 'avatars', 'thumbnails'].map(
+                  (p) => `arn:aws:s3:::${cfg.bucket}/${p}/*`
+                )
               }
             ]
           })

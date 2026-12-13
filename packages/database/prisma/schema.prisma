@@ -126,8 +126,6 @@ model Stream {
   disconnectedAt DateTime?        @map("disconnected_at")
   /// Highest concurrent viewer count seen during the latest broadcast.
   peakViewers    Int              @default(0) @map("peak_viewers")
-  /// When the live thumbnail (thumbnails/<streamId>.jpg) was last refreshed.
-  thumbnailAt    DateTime?        @map("thumbnail_at")
   createdAt      DateTime         @default(now()) @map("created_at")
   updatedAt      DateTime         @updatedAt @map("updated_at")
 

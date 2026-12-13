@@ -8,6 +8,7 @@ import { useRequireSession } from '../../../lib/session';
 import {
   Alert,
   EmptyState,
+  ThumbImage,
   formatBytes,
   formatDuration,
   thumbStyle
@@ -107,7 +108,9 @@ export default function RecordingsPage() {
                             borderRadius: 8,
                             ...thumbStyle(r.streamId)
                           }}
-                        />
+                        >
+                          <ThumbImage src={r.thumbnailUrl} />
+                        </div>
                         <div>
                           {r.title}
                           <small>

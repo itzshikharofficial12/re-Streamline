@@ -99,11 +99,28 @@ export function StatusPill({ status }: { status: StreamStatus }) {
   );
 }
 
+/** Real thumbnail over the gradient; hidden if it is missing (e.g. just went live). */
+export function ThumbImage({ src, live }: { src: string | null; live?: boolean }) {
+  if (!src) return null;
+  // Live thumbnails change every ~30 s: bust caches on the same cadence.
+  const url = live ? `${src}?t=${Math.floor(Date.now() / 30000)}` : src;
+  return (
+    <img
+      src={url}
+      alt=""
+      className="sl-thumb-img"
+      loading="lazy"
+      onError={(e) => (e.currentTarget.style.display = 'none')}
+    />
+  );
+}
+
 export function StreamCard({ stream }: { stream: StreamDTO }) {
   const live = stream.status === 'LIVE';
   return (
     <Link href={`/watch/${stream.id}`} className="sl-vcard">
       <div className="sl-thumb" style={thumbStyle(stream.id)}>
+        <ThumbImage src={stream.thumbnailUrl} live={live} />
         {live && <span className="sl-badge sl-badge-live sl-thumb-tl">Live</span>}
         <span className="sl-thumb-bl">
           {live
@@ -134,6 +151,7 @@ export function RecordingCard({ recording }: { recording: RecordingDTO }) {
   return (
     <Link href={`/vod/${recording.id}`} className="sl-vcard">
       <div className="sl-thumb" style={thumbStyle(recording.streamId)}>
+        <ThumbImage src={recording.thumbnailUrl} />
         <span className="sl-badge sl-badge-dark sl-thumb-tl">Replay</span>
         <span className="sl-thumb-bl">{formatDuration(recording.durationSeconds)}</span>
       </div>

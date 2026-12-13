@@ -14,6 +14,14 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — Launch blockers (2/6): real stream and recording thumbnails
+
+- **Type:** Feature / Media / Frontend
+- **Status:** Validated. Branch `feat/launch-blockers`.
+- **Changes made in this task:** `services/media/transcoder/src/thumbnails.ts` — every 30 s, for each running ladder, decode one frame of the newest lowest-rendition segment to a 640px JPEG and upload `thumbnails/<username>.jpg`; the first frame of each recording is also stored as `thumbnails/rec-<recordingId>.jpg`. `StreamDTO.thumbnailUrl` (LIVE only) and `RecordingDTO.thumbnailUrl`; recording deletion removes its cover. Web `ThumbImage` overlays the real image on cards (stream, recording, Discover featured, Recordings table) with a 30 s cache-buster for live and falls back to the gradient if missing. `MAIL_FROM` values are now quoted in env files (unquoted `<…>` broke shell `source .env`). Dropped the unused `streams.thumbnail_at` column from the (unmerged) launch-blockers migration.
+- **Validation:** live RTMP feed → `/img/thumbnails/<user>.jpg` served (200, image/jpeg, ~15 KB, visually checked) within 50 s; recording finalised with a cover (`rec-<id>.jpg`, 200). Transcoder 20 and API tests pass.
+- **Known limitations:** thumbnails exist only for streams with a ladder slot; the first ~30 s of a broadcast show the gradient.
+
 ### 2026-12-13 — Launch blockers (1/6): accounts — email, password reset, verification, sessions, profile
 
 - **Type:** Feature / Security / Database / Frontend

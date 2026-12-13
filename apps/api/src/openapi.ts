@@ -87,6 +87,7 @@ const schemas: Record<string, Schema> = {
     creator: obj({ id: uuid, username: str() }),
     playbackUrl: nullable(str({ format: 'uri', description: 'HLS manifest while LIVE' })),
     qualities: arr(str({ examples: ['720p', 'source'] })),
+    thumbnailUrl: nullable(str({ format: 'uri' })),
     viewerCount: int(),
     peakViewers: int(),
     reconnecting: bool,
@@ -159,7 +160,8 @@ const schemas: Record<string, Schema> = {
     sizeBytes: int(),
     startedAt: dateTime,
     endedAt: nullable(dateTime),
-    playbackUrl: nullable(str({ format: 'uri' }))
+    playbackUrl: nullable(str({ format: 'uri' })),
+    thumbnailUrl: nullable(str({ format: 'uri' }))
   }),
   AnalyticsTotals: obj({
     broadcasts: int(),
