@@ -51,9 +51,9 @@ function ChartTooltip({
   );
 }
 
-function Empty() {
+function Empty({ height = HEIGHT }: { height?: number }) {
   return (
-    <div className="sl-chart-empty" style={{ height: HEIGHT }}>
+    <div className="sl-chart-empty" style={{ height }}>
       No data yet.
     </div>
   );
@@ -63,18 +63,20 @@ export function LineChart({
   points,
   color = 'var(--primary)',
   id,
-  unit
+  unit,
+  height = HEIGHT
 }: {
   points: Point[];
   color?: string;
   id: string;
   /** Shown after the value in the tooltip, e.g. "viewers". */
   unit?: string;
+  height?: number;
 }) {
-  if (points.length === 0) return <Empty />;
+  if (points.length === 0) return <Empty height={height} />;
   return (
     <div role="img" aria-label={`Line chart${unit ? ` of ${unit}` : ''}`}>
-      <ResponsiveContainer width="100%" height={HEIGHT}>
+      <ResponsiveContainer width="100%" height={height}>
         <AreaChart data={points} margin={{ top: 10, right: 8, bottom: 0, left: -12 }}>
           <defs>
             <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
@@ -114,16 +116,18 @@ export function LineChart({
 export function BarChart({
   points,
   color = 'var(--lav)',
-  unit
+  unit,
+  height = HEIGHT
 }: {
   points: Point[];
   color?: string;
   unit?: string;
+  height?: number;
 }) {
-  if (points.length === 0) return <Empty />;
+  if (points.length === 0) return <Empty height={height} />;
   return (
     <div role="img" aria-label={`Bar chart${unit ? ` of ${unit}` : ''}`}>
-      <ResponsiveContainer width="100%" height={HEIGHT}>
+      <ResponsiveContainer width="100%" height={height}>
         <RBarChart data={points} margin={{ top: 10, right: 8, bottom: 0, left: -12 }}>
           <CartesianGrid stroke="var(--border)" strokeDasharray="3 4" vertical={false} />
           <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={false} minTickGap={16} />

@@ -14,6 +14,21 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — Studio analytics: metric-tab chart, compact stats
+
+- **Type:** Frontend / UX
+- **Status:** Validated, awaiting owner review. Branch `feat/studio-dashboard`.
+- **Changes made in this task** (`/studio/analytics`, now on TanStack Query):
+  - **Main chart (YouTube Analytics style):** one full-width chart (300px) with **metric tabs** showing each period total: Watch time (area), Peak viewers, Chat messages, New followers (bars, each with its own colour and a caption). This replaces the tall half-empty watch-time card and the two small side charts, removing the dead space.
+  - **Supporting stats** in a compact row with icons: Unique viewers (chatters), Avg watch time, Time live (broadcasts), Reconnects. They don't duplicate the tab totals.
+  - **Header:** "Channel analytics", with a segmented range control (7 days / 30 days / All time).
+  - **Streams in this period** table with right-aligned numbers and a Details button.
+  - The charts accept a `height` prop.
+- **Validation:** web typecheck and lint pass. Headless Chrome with an account seeded with 4 broadcasts of minute buckets:
+  - Tabs read "Watch time 33.1 h · Peak viewers 21 · Chat messages 0 · New followers +0".
+  - Switching to Peak viewers renders 4 bars.
+  - Dark and light screenshots checked. The temporary account was deleted.
+
 ### 2026-12-13 — Studio dashboard: layout that scales with content
 
 - **Type:** Frontend / UX

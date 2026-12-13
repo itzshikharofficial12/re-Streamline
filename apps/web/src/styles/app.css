@@ -3732,3 +3732,113 @@
   padding: 1px 8px;
   font-size: 11.5px;
 }
+
+/* ---------- Studio analytics ---------- */
+.sl-seg {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+.sl-seg button {
+  height: 34px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.sl-seg button:hover {
+  color: var(--text);
+}
+.sl-seg button.on {
+  background: var(--soft);
+  color: var(--text);
+}
+.sl-chart-panel {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+.sl-metric-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid var(--border);
+}
+.sl-metric-tab {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  padding: 18px 22px;
+  border: 0;
+  border-right: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sl-metric-tab:last-child {
+  border-right: 0;
+}
+.sl-metric-tab:hover {
+  background: var(--hover);
+}
+.sl-metric-tab span {
+  font-size: 13.5px;
+}
+.sl-metric-tab b {
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.sl-metric-tab.on {
+  background: var(--soft);
+}
+.sl-metric-tab.on::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 3px;
+  background: var(--metric);
+}
+.sl-metric-tab:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.sl-chart-body {
+  padding: 16px 22px 18px;
+}
+.sl-chart-caption {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.sl-analytics-table td.right,
+.sl-analytics-table th.right {
+  text-align: right;
+}
+.sl-analytics-title {
+  display: block;
+  font-weight: 550;
+}
+@media (max-width: 900px) {
+  .sl-metric-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sl-metric-tab:nth-child(2) {
+    border-right: 0;
+  }
+  .sl-metric-tab:nth-child(-n + 2) {
+    border-bottom: 1px solid var(--border);
+  }
+}
