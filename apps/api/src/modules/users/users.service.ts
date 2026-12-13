@@ -55,7 +55,8 @@ export class UsersService {
       followingCount,
       isFollowing: !!follow,
       isSelf: viewerId === user.id,
-      liveStream: live ? await streamsService.getVisible(live.id, viewerId) : null
+      liveStream: live ? await streamsService.getVisible(live.id, viewerId) : null,
+      upcoming: await streamsService.listUpcoming(user.id)
     };
   }
 

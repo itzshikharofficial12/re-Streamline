@@ -111,6 +111,7 @@ export function StreamCard({ stream }: { stream: StreamDTO }) {
       <div className="sl-thumb" style={thumbStyle(stream.id)}>
         <ThumbImage src={stream.thumbnailUrl} live={live} />
         {live && <span className="sl-badge sl-badge-live sl-thumb-tl">Live</span>}
+        {stream.isMature && <span className="sl-badge sl-badge-mature sl-thumb-tr">18+</span>}
         <span className="sl-thumb-bl">
           {live
             ? stream.reconnecting
@@ -142,6 +143,7 @@ export function RecordingCard({ recording }: { recording: RecordingDTO }) {
       <div className="sl-thumb" style={thumbStyle(recording.streamId)}>
         <ThumbImage src={recording.thumbnailUrl} />
         <span className="sl-badge sl-badge-dark sl-thumb-tl">Replay</span>
+        {recording.isMature && <span className="sl-badge sl-badge-mature sl-thumb-tr">18+</span>}
         <span className="sl-thumb-bl">{formatDuration(recording.durationSeconds)}</span>
       </div>
       <div className="sl-vmeta">

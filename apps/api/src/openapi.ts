@@ -143,7 +143,8 @@ const schemas: Record<string, Schema> = {
     followingCount: int(),
     isFollowing: bool,
     isSelf: bool,
-    liveStream: nullable(ref('Stream'))
+    liveStream: nullable(ref('Stream')),
+    upcoming: arr(ref('Stream'))
   }),
   FollowResult: obj({ following: bool, followerCount: int() }),
   ChatSettings: obj({
@@ -172,7 +173,9 @@ const schemas: Record<string, Schema> = {
     startedAt: dateTime,
     endedAt: nullable(dateTime),
     playbackUrl: nullable(str({ format: 'uri' })),
-    thumbnailUrl: nullable(str({ format: 'uri' }))
+    thumbnailUrl: nullable(str({ format: 'uri' })),
+    isMature: bool,
+    paidPromotion: bool
   }),
   AnalyticsTotals: obj({
     broadcasts: int(),

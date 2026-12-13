@@ -198,13 +198,18 @@ export class ChatService {
     if (typeof messageId !== 'string' || !UUID.test(messageId)) {
       throw new ChatError('NOT_FOUND', 'Message not found');
     }
-    const pending = this.buffer.get(messageId);
-    const row =
-      pending ??
-      (await prisma.chatMessage.findUnique({
+    const lookup = () =>
+      prisma.chatMessage.findUnique({
         where: { id: messageId },
         select: { id: true, streamId: true, userId: true, deletedAt: true }
-      }));
+      });
+    let row = this.buffer.get(messageId) ?? (await lookup());
+    if (!row) {
+      // The message may be mid-flush (taken out of the buffer, not yet committed). Wait for the
+      // in-flight write and look again before reporting it missing.
+      await this.buffer.flush();
+      row = this.buffer.get(messageId) ?? (await lookup());
+    }
     if (!row) throw new ChatError('NOT_FOUND', 'Message not found');
     const stream = await this.stream(row.streamId, user);
     const actor = await getStanding(stream.channelId, user);

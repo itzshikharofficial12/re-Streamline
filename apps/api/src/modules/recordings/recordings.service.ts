@@ -11,6 +11,8 @@ const include = {
   stream: {
     select: {
       thumbnailKey: true,
+      isMature: true,
+      paidPromotion: true,
       title: true,
       visibility: true,
       category: { select: { id: true, slug: true, name: true } }
@@ -43,7 +45,9 @@ export function toRecordingDTO(r: Row): RecordingDTO {
     playbackUrl:
       r.status === 'READY' ? `${config.media.hlsOriginUrl}/vod/${r.id}/master.m3u8` : null,
     // The creator's custom stream thumbnail wins over the auto-captured cover frame.
-    thumbnailUrl: imageUrl(r.stream.thumbnailKey ?? `thumbnails/rec-${r.id}.jpg`)
+    thumbnailUrl: imageUrl(r.stream.thumbnailKey ?? `thumbnails/rec-${r.id}.jpg`),
+    isMature: r.stream.isMature,
+    paidPromotion: r.stream.paidPromotion
   };
 }
 

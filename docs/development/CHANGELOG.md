@@ -14,6 +14,87 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-14 — Fix: deleting a chat message during a buffer flush
+
+- **Type:** Bug fix / Realtime
+- **Status:** Validated. Branch `feat/viewer-stream-details` (PR #14).
+- **Problem:** `ChatBuffer.flush()` removes messages from memory before the database `createMany` commits. A `mod:delete` arriving in that window found the message in neither place and returned `NOT_FOUND`. This made the realtime test "lets moderators delete messages; viewers only their own" fail on PR #14's CI run (it passes locally); it could also happen in production under load.
+- **Fix:** `services/realtime/src/chat/service.ts` `deleteMessage`: on a miss, wait for the in-flight flush (`buffer.flush()`) and look the message up again before reporting it missing.
+- **Validation:** realtime typecheck and lint pass; the realtime suite passes 3/3 consecutive runs (14 tests each).
+
+### 2026-12-14 — Stream manager v2: YouTube Live Control Room layout
+
+- **Type:** Frontend / UX
+- **Status:** Validated, awaiting owner review. Branch `feat/viewer-stream-details`.
+- **Changes made in this task** (the owner found v1 too big and unbalanced; publishing logic unchanged):
+  - **Compact header:** status, live timer and viewers on one line with the title. Small **Watch page / Edit** buttons and a normal-size **Go live** (40px, pulsing dot) / **End stream**. The large control-bar card was removed.
+  - **Row 1, one card** (as in YouTube's control room):
+    - A **smaller preview** (16:9, about half width) with a compact **Webcam / Streaming software** switch above it.
+    - Beside it, **stream details**: title, description (3 lines), tags and an Edit link.
+    - Below both, a full-width strip of 8 setting chips: category, visibility, language, audience, replay, paid promotion, scheduled, last live.
+  - **Row 2: Stream health as the priority:** an overall rating pill and six tiles with icons and large values (3×2, or 6 across at 1700px and wider), plus quality chips.
+  - **Encoder setup** card (server URL plus stream key generate/rotate/copy, with long keys truncated) appears **only in Streaming software mode**.
+  - **Live chat:** a full-height sticky right column.
+  - The v1 stream-manager CSS was replaced; shared helpers were kept.
+- **Validation:** web typecheck and lint pass. Headless Chrome:
+  - The 8 detail chips render. OBS mode shows the generated key.
+  - **Go live through a real RTMP encoder:** the header showed "Live 0:00:05 · 0 watching", health read "Receiving video", the button became End stream, and ending returned it to Go live.
+  - Screenshots checked (fixed unbalanced preview height, the overflowing key and truncated tile labels). The temporary account was deleted.
+
+### 2026-12-14 — Stream manager redesign
+
+- **Type:** Frontend / UX
+- **Status:** Validated, awaiting owner review. Branch `feat/viewer-stream-details`.
+- **Changes made in this task** (`/studio/[id]`; publishing, reconnect and OBS logic unchanged):
+  - **Control bar:** thumbnail (hidden until the first live frame exists), status pill, a **live timer**, live viewers, title and key facts (category · visibility · language · 18+), with **Watch page**, **Edit details**, and a large **Go live** (red, pulsing dot) / **End stream** button.
+  - **Preview panel:** the **Browser camera / OBS** switch moved into its header (disabled while broadcasting).
+    - **Browser camera:** camera preview only (mic/camera toggles, an on-preview LIVE tag and Reconnect); no stream key shown.
+    - **OBS:** numbered setup steps, server with copy, the **stream key** (generate / rotate with confirmation, shown once, copy) and recommended encoder settings.
+  - **Stream health:** an overall rating pill (Excellent / Fair — low bitrate / Poor — packet loss / Receiving video / Waiting for OBS / not connected), six icon tiles (viewers, peak, bitrate, frame rate, resolution, packet loss) and viewer quality chips.
+  - **Stream details:** a structured overview with the thumbnail (custom vs live frame), title, full description and tags, plus a two-column list: category, visibility, language, schedule, audience, paid promotion, replay, created, last live, peak viewers. **Edit details** opens the full form.
+  - **Live chat** is first in the sticky right column at near-full viewport height, so no scrolling is needed. The separate stream-key card was removed; a small note points to OBS mode and Settings.
+  - The inline settings form (and its categories/form state) was removed in favour of the Edit details page. The new classes avoid an old unused `.sl-details` rule.
+- **Validation:**
+  - Web typecheck and lint pass.
+  - Headless Chrome, as the owner of a stream with full details:
+    - The details list renders all 10 fields.
+    - OBS mode → Generate key shows the server and key.
+    - **Go live via a real RTMP encoder:** the control bar showed "Live 0:00:06", health read "Receiving video", the button became "End stream", and ending returned it to "Go live".
+    - Screenshots checked. The temporary account was deleted.
+
+### 2026-12-14 — Viewers see stream details: 18+ gate, paid promotion, language, upcoming
+
+- **Type:** Feature / Frontend / Backend
+- **Status:** Validated, awaiting owner review. Branch `feat/viewer-stream-details` (stacked on `feat/studio-dashboard`, PR #13).
+- **Changes made in this task:**
+  - **API:**
+    - `ChannelProfile.upcoming`: the channel's **public** streams scheduled for the future (offline/ended), soonest first, up to 6 (`streamsService.listUpcoming`).
+    - `RecordingDTO` now carries the stream's `isMature` and `paidPromotion`.
+    - OpenAPI updated.
+  - **Web — shared** `components/app/StreamNotices.tsx`:
+    - `useAgeGate` + `AgeGate`: an "Age-restricted content" screen in place of the player. "I'm 18 or older — continue" is remembered per stream for the browser session; creators skip it.
+    - `PaidPromotionChip`: inline, or as an overlay on the player.
+    - `UpcomingState`: "Upcoming · Starts in 1d 1h", the full date and time, and a follow nudge; refreshes every 30 s.
+    - `scheduleLabel`.
+    - `lib/language.ts` turns language codes into names in the viewer's locale (`Intl.DisplayNames`).
+  - **Watch page:**
+    - The age gate comes first.
+    - Scheduled offline streams show the upcoming state (until 15 minutes past the start time).
+    - A paid-promotion overlay appears while live.
+    - Info badges: Upcoming date (instead of the status), **18+**, **Includes paid promotion**, **language**, category and tags.
+  - **Replay page:** age gate, paid-promotion overlay, and 18+ / paid-promotion badges.
+  - **Channel page:** an **Upcoming streams** section of date cards linking to the watch page.
+  - **Cards:** stream and recording cards show an **18+** badge.
+- **Validation:**
+  - API suite 121 passing (new: channel upcoming is public-only and ordered, carries `isMature`; recordings carry `isMature`/`paidPromotion`).
+  - Web typecheck and lint pass.
+  - Headless Chrome as a guest on an 18+, paid-promotion, Hindi stream scheduled for tomorrow:
+    - The age gate is shown; after continuing, the upcoming state reads "Starts in 1d 1h · Tuesday 15 December · 02:25 · Follow the channel…".
+    - Badges: "Upcoming · Tue 15 Dec, 02:25 | 18+ | Includes paid promotion | Hindi | #coding".
+    - The gate is remembered after a reload. The channel page lists the upcoming stream.
+    - Screenshots checked. The temporary account was deleted.
+- **Known limitations:** the 18+ gate is a self-declaration (no date of birth is stored), the same for guests and signed-in users.
+
 ### 2026-12-13 — Studio Streams page completed: filters, search, sort, actions menu, edit details
 
 - **Type:** Frontend / UX

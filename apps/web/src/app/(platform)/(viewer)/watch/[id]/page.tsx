@@ -12,6 +12,15 @@ import { ChatPanel } from '@/components/app/ChatPanel';
 import dynamic from 'next/dynamic';
 
 import { PlayerSkeleton } from '@/components/app/primitives';
+import {
+  AgeGate,
+  PaidPromotionChip,
+  UpcomingState,
+  scheduleLabel,
+  useAgeGate
+} from '@/components/app/StreamNotices';
+import { languageName } from '@/lib/language';
+import { Languages } from 'lucide-react';
 import { ReportDialog } from '@/components/app/ReportDialog';
 import { useSession } from '@/lib/session';
 import { useViewerHeartbeat } from '@/hooks/useViewerHeartbeat';
@@ -44,6 +53,7 @@ export default function WatchPage() {
   const wasReconnecting = useRef(false);
 
   const live = stream?.status === 'LIVE';
+  const [ageOk, confirmAge] = useAgeGate(id, !!stream?.isMature, stream?.creator.id);
   const heartbeatCount = useViewerHeartbeat(id, live && !stream?.reconnecting);
   const creatorName = stream?.creator.username;
 
@@ -128,6 +138,10 @@ export default function WatchPage() {
     );
   }
   if (!stream) return <PlayerSkeleton />;
+  const upcoming =
+    stream.status === 'OFFLINE' &&
+    !!stream.scheduledFor &&
+    new Date(stream.scheduledFor).getTime() > Date.now() - 15 * 60_000;
 
   const viewers = heartbeatCount ?? stream.viewerCount;
   const [offTitle, offText] = OFFLINE_TEXT[stream.status];
@@ -136,7 +150,14 @@ export default function WatchPage() {
     <div className="sl-watch">
       <div>
         <div className="sl-player">
-          {live && stream.reconnecting ? (
+          {!ageOk ? (
+            <AgeGate onConfirm={confirmAge} />
+          ) : upcoming ? (
+            <UpcomingState
+              scheduledFor={stream.scheduledFor!}
+              canFollow={!!channel && !channel.isSelf && !channel.isFollowing}
+            />
+          ) : live && stream.reconnecting ? (
             <div className="sl-player-state">
               <div>
                 <b>The creator is reconnecting…</b>
@@ -174,6 +195,11 @@ export default function WatchPage() {
                   offText
                 )}
               </div>
+            </div>
+          )}
+          {live && ageOk && stream.paidPromotion && (
+            <div className="sl-player-tr">
+              <PaidPromotionChip overlay />
             </div>
           )}
           {live && (
@@ -218,7 +244,20 @@ export default function WatchPage() {
                   </span>
                 )}
                 <div className="sl-row" style={{ gap: 8, marginTop: 4 }}>
-                  <StatusPill status={stream.status} />
+                  {upcoming ? (
+                    <span className="sl-badge sl-badge-soft">
+                      Upcoming · {scheduleLabel(stream.scheduledFor!)}
+                    </span>
+                  ) : (
+                    <StatusPill status={stream.status} />
+                  )}
+                  {stream.isMature && <span className="sl-badge sl-badge-mature">18+</span>}
+                  {stream.paidPromotion && <PaidPromotionChip />}
+                  {languageName(stream.language) && (
+                    <span className="sl-badge sl-badge-soft">
+                      <Languages size={12} /> {languageName(stream.language)}
+                    </span>
+                  )}
                   {stream.category && (
                     <span className="sl-badge sl-badge-soft">{stream.category.name}</span>
                   )}

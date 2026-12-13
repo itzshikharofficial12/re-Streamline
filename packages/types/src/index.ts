@@ -168,6 +168,8 @@ export interface ChannelProfile {
   isFollowing: boolean;
   isSelf: boolean;
   liveStream: StreamDTO | null;
+  /** Public streams scheduled for the future, soonest first (up to 6). */
+  upcoming: StreamDTO[];
 }
 
 export interface FollowResult {
@@ -327,6 +329,10 @@ export interface RecordingDTO {
   playbackUrl: string | null;
   /** Cover image captured during the broadcast (may not exist for very short ones). */
   thumbnailUrl: string | null;
+  /** Age-restricted (18+) — from the stream's settings. */
+  isMature: boolean;
+  /** Contains paid promotion — from the stream's settings. */
+  paidPromotion: boolean;
 }
 
 export interface RecordingListResponse {
