@@ -14,6 +14,7 @@ import {
   thumbStyle
 } from '@/components/app/ui';
 import { FollowButton } from '@/components/app/FollowButton';
+import { scheduleLabel } from '@/components/app/StreamNotices';
 import { ReportDialog } from '@/components/app/ReportDialog';
 import { useSession } from '@/lib/session';
 import { Icon } from '@/components/app/Icon';
@@ -149,6 +150,35 @@ export default function ChannelPage() {
         </div>
       ) : (
         <p className="sl-muted">{channel.username} is not live right now.</p>
+      )}
+
+      {channel.upcoming.length > 0 && (
+        <>
+          <div className="sl-section-head">
+            <h2>Upcoming streams</h2>
+          </div>
+          <div className="sl-upcoming-cards">
+            {channel.upcoming.map((u) => {
+              const d = new Date(u.scheduledFor!);
+              return (
+                <Link key={u.id} href={`/watch/${u.id}`} className="sl-upcoming-card">
+                  <span className="sl-upcoming-date">
+                    <b>{d.getDate()}</b>
+                    {d.toLocaleDateString(undefined, { month: 'short' })}
+                  </span>
+                  <span className="sl-upcoming-text">
+                    <b>{u.title}</b>
+                    <small>
+                      {scheduleLabel(u.scheduledFor!)}
+                      {u.category ? ` · ${u.category.name}` : ''}
+                      {u.isMature ? ' · 18+' : ''}
+                    </small>
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </>
       )}
 
       <div className="sl-section-head">

@@ -8,6 +8,7 @@ import { api, ApiError } from '@/lib/api';
 import dynamic from 'next/dynamic';
 
 import { PlayerSkeleton } from '@/components/app/primitives';
+import { AgeGate, PaidPromotionChip, useAgeGate } from '@/components/app/StreamNotices';
 import { Avatar, EmptyState, RecordingCard, formatDuration } from '@/components/app/ui';
 
 // The player (Video.js + hls.js) is large; load it only when a video is shown.
@@ -21,6 +22,7 @@ export default function VodPage() {
   const [rec, setRec] = useState<RecordingDTO | null>(null);
   const [more, setMore] = useState<RecordingDTO[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [ageOk, confirmAge] = useAgeGate(`rec:${id}`, !!rec?.isMature, rec?.creator.id);
 
   useEffect(() => {
     api.recordings
@@ -54,9 +56,18 @@ export default function VodPage() {
 
   return (
     <>
-      {rec.playbackUrl ? (
+      {!ageOk ? (
+        <div className="sl-player">
+          <AgeGate onConfirm={confirmAge} />
+        </div>
+      ) : rec.playbackUrl ? (
         <div className="sl-player">
           <VideoPlayer src={rec.playbackUrl} title={rec.title} />
+          {rec.paidPromotion && (
+            <div className="sl-player-tr">
+              <PaidPromotionChip overlay />
+            </div>
+          )}
         </div>
       ) : (
         <div className="sl-player">
@@ -93,7 +104,11 @@ export default function VodPage() {
             </div>
           </div>
         </div>
-        <span className="sl-badge sl-badge-soft">Replay</span>
+        <div className="sl-row" style={{ gap: 6 }}>
+          {rec.isMature && <span className="sl-badge sl-badge-mature">18+</span>}
+          {rec.paidPromotion && <PaidPromotionChip />}
+          <span className="sl-badge sl-badge-soft">Replay</span>
+        </div>
       </div>
       {more.length > 0 && (
         <>

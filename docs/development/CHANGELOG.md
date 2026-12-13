@@ -14,6 +14,39 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-14 — Viewers see stream details: 18+ gate, paid promotion, language, upcoming
+
+- **Type:** Feature / Frontend / Backend
+- **Status:** Validated, awaiting owner review. Branch `feat/viewer-stream-details` (stacked on `feat/studio-dashboard`, PR #13).
+- **Changes made in this task:**
+  - **API:**
+    - `ChannelProfile.upcoming`: the channel's **public** streams scheduled for the future (offline/ended), soonest first, up to 6 (`streamsService.listUpcoming`).
+    - `RecordingDTO` now carries the stream's `isMature` and `paidPromotion`.
+    - OpenAPI updated.
+  - **Web — shared** `components/app/StreamNotices.tsx`:
+    - `useAgeGate` + `AgeGate`: an "Age-restricted content" screen in place of the player. "I'm 18 or older — continue" is remembered per stream for the browser session; creators skip it.
+    - `PaidPromotionChip`: inline, or as an overlay on the player.
+    - `UpcomingState`: "Upcoming · Starts in 1d 1h", the full date and time, and a follow nudge; refreshes every 30 s.
+    - `scheduleLabel`.
+    - `lib/language.ts` turns language codes into names in the viewer's locale (`Intl.DisplayNames`).
+  - **Watch page:**
+    - The age gate comes first.
+    - Scheduled offline streams show the upcoming state (until 15 minutes past the start time).
+    - A paid-promotion overlay appears while live.
+    - Info badges: Upcoming date (instead of the status), **18+**, **Includes paid promotion**, **language**, category and tags.
+  - **Replay page:** age gate, paid-promotion overlay, and 18+ / paid-promotion badges.
+  - **Channel page:** an **Upcoming streams** section of date cards linking to the watch page.
+  - **Cards:** stream and recording cards show an **18+** badge.
+- **Validation:**
+  - API suite 121 passing (new: channel upcoming is public-only and ordered, carries `isMature`; recordings carry `isMature`/`paidPromotion`).
+  - Web typecheck and lint pass.
+  - Headless Chrome as a guest on an 18+, paid-promotion, Hindi stream scheduled for tomorrow:
+    - The age gate is shown; after continuing, the upcoming state reads "Starts in 1d 1h · Tuesday 15 December · 02:25 · Follow the channel…".
+    - Badges: "Upcoming · Tue 15 Dec, 02:25 | 18+ | Includes paid promotion | Hindi | #coding".
+    - The gate is remembered after a reload. The channel page lists the upcoming stream.
+    - Screenshots checked. The temporary account was deleted.
+- **Known limitations:** the 18+ gate is a self-declaration (no date of birth is stored), the same for guests and signed-in users.
+
 ### 2026-12-13 — Studio Streams page completed: filters, search, sort, actions menu, edit details
 
 - **Type:** Frontend / UX

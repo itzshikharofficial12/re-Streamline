@@ -102,11 +102,27 @@ describe('Stream details (YouTube-style fields) and custom thumbnails', () => {
     assert.equal(del.body.data.stream.hasCustomThumbnail, false);
   });
 
+  it('lists public scheduled streams on the channel, soonest first', async () => {
+    const soon = new Date(Date.now() + 86400_000).toISOString();
+    const later = new Date(Date.now() + 3 * 86400_000).toISOString();
+    await send('post', '/streams', { title: 'Later', scheduledFor: later });
+    await send('post', '/streams', { title: 'Soon', scheduledFor: soon, isMature: true });
+    await send('post', '/streams', { title: 'Hidden', scheduledFor: soon, visibility: 'PRIVATE' });
+    const ch = await request(app).get(`/users/${name}`);
+    const titles = ch.body.data.upcoming.map((u: { title: string }) => u.title);
+    assert.deepEqual(titles, ['Soon', 'Later'], 'public only, ordered by date');
+    assert.equal(ch.body.data.upcoming[0].isMature, true);
+  });
+
   it('does not start a recording when replays are turned off', async () => {
     await prisma.stream.update({ where: { id }, data: { status: 'LIVE', startedAt: new Date() } });
     assert.equal(await recordingsService.startForUser(name), null);
     await prisma.stream.update({ where: { id }, data: { recordReplay: true } });
-    assert.ok(await recordingsService.startForUser(name), 'records once replays are on');
+    const recId = await recordingsService.startForUser(name);
+    assert.ok(recId, 'records once replays are on');
+    const rec = await agent.get(`/recordings/${recId}`);
+    assert.equal(rec.body.data.recording.isMature, true, 'recordings carry the 18+ flag');
+    assert.equal(rec.body.data.recording.paidPromotion, true);
     await prisma.stream.update({ where: { id }, data: { status: 'ENDED' } });
   });
 });

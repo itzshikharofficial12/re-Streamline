@@ -365,6 +365,22 @@ export class StreamsService {
   }
 
   /** Ends a broadcast and disconnects the publisher. */
+  /** A channel's public streams scheduled for the future, soonest first. */
+  async listUpcoming(userId: string, limit = 6): Promise<StreamDTO[]> {
+    const rows = await prisma.stream.findMany({
+      where: {
+        userId,
+        visibility: 'PUBLIC',
+        status: { in: ['OFFLINE', 'ENDED'] },
+        scheduledFor: { gt: new Date() }
+      },
+      include: streamInclude,
+      orderBy: { scheduledFor: 'asc' },
+      take: limit
+    });
+    return toDTOs(rows);
+  }
+
   /** Every live stream regardless of visibility (platform admins only). */
   async listAllLive(): Promise<StreamDTO[]> {
     const rows = await prisma.stream.findMany({
