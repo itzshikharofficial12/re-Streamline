@@ -1,0 +1,803 @@
+/**
+ * OpenAPI 3.1 description of the StreamLine REST API, served at GET /openapi.json and
+ * rendered at GET /docs. tests/openapi.test.ts fails if a route is added without being
+ * documented here.
+ */
+
+type Schema = Record<string, unknown>;
+const ref = (name: string): Schema => ({ $ref: `#/components/schemas/${name}` });
+const str = (extra: Schema = {}): Schema => ({ type: 'string', ...extra });
+const int = (extra: Schema = {}): Schema => ({ type: 'integer', ...extra });
+const bool: Schema = { type: 'boolean' };
+const nullable = (s: Schema): Schema => ({ anyOf: [s, { type: 'null' }] });
+const arr = (items: Schema): Schema => ({ type: 'array', items });
+const obj = (properties: Record<string, Schema>, required = Object.keys(properties)): Schema => ({
+  type: 'object',
+  properties,
+  required
+});
+const uuid = str({ format: 'uuid' });
+const dateTime = str({ format: 'date-time' });
+
+/** `{ success: true, data }` envelope */
+const ok = (data: Schema, description = 'OK') => ({
+  description,
+  content: { 'application/json': { schema: obj({ success: { const: true }, data }) } }
+});
+const noContent = { description: 'No content' };
+const err = (description: string) => ({
+  description,
+  content: { 'application/json': { schema: ref('Error') } }
+});
+const json = (schema: Schema) => ({
+  required: true,
+  content: { 'application/json': { schema } }
+});
+const pathParam = (name: string, schema: Schema = str()) => ({
+  name,
+  in: 'path',
+  required: true,
+  schema
+});
+const query = (name: string, schema: Schema, description?: string) => ({
+  name,
+  in: 'query',
+  required: false,
+  schema,
+  ...(description ? { description } : {})
+});
+
+const auth = [{ cookieAuth: [] }, { bearerAuth: [] }];
+const optionalAuth = [{}, ...auth];
+const unauthorized = { '401': err('Not signed in') };
+
+interface Op {
+  summary: string;
+  tags: string[];
+  security?: unknown[];
+  parameters?: unknown[];
+  requestBody?: unknown;
+  responses: Record<string, unknown>;
+}
+const op = (o: Op) => o;
+
+const schemas: Record<string, Schema> = {
+  Error: obj({
+    success: { const: false },
+    error: obj({ code: str(), message: str(), details: {} }, ['code', 'message'])
+  }),
+  User: obj({
+    id: uuid,
+    email: str({ format: 'email' }),
+    username: str(),
+    createdAt: dateTime,
+    updatedAt: dateTime
+  }),
+  Category: obj({ id: uuid, slug: str(), name: str() }),
+  StreamStatus: { type: 'string', enum: ['OFFLINE', 'STARTING', 'LIVE', 'ENDED'] },
+  Visibility: { type: 'string', enum: ['PUBLIC', 'UNLISTED', 'PRIVATE'] },
+  Stream: obj({
+    id: uuid,
+    title: str(),
+    description: nullable(str()),
+    tags: arr(str()),
+    visibility: ref('Visibility'),
+    status: ref('StreamStatus'),
+    category: nullable(ref('Category')),
+    creator: obj({ id: uuid, username: str() }),
+    playbackUrl: nullable(str({ format: 'uri', description: 'HLS manifest while LIVE' })),
+    qualities: arr(str({ examples: ['720p', 'source'] })),
+    viewerCount: int(),
+    peakViewers: int(),
+    reconnecting: bool,
+    startedAt: nullable(dateTime),
+    endedAt: nullable(dateTime),
+    createdAt: dateTime,
+    updatedAt: dateTime
+  }),
+  StreamInput: obj(
+    {
+      title: str({ minLength: 1, maxLength: 100 }),
+      description: str({ maxLength: 2000 }),
+      categoryId: nullable(uuid),
+      tags: arr(str({ pattern: '^[a-z0-9_-]{2,30}$' })),
+      visibility: ref('Visibility')
+    },
+    ['title']
+  ),
+  StreamKeyInfo: obj({
+    exists: bool,
+    prefix: nullable(str()),
+    createdAt: nullable(dateTime),
+    rotatedAt: nullable(dateTime)
+  }),
+  GoLive: obj({
+    stream: ref('Stream'),
+    publish: obj({
+      path: str(),
+      token: str({ description: 'Short-lived WHIP token' }),
+      whipUrl: str(),
+      rtmpUrl: str()
+    })
+  }),
+  Channel: obj({
+    id: uuid,
+    username: str(),
+    createdAt: dateTime,
+    followerCount: int(),
+    followingCount: int(),
+    isFollowing: bool,
+    isSelf: bool,
+    liveStream: nullable(ref('Stream'))
+  }),
+  FollowResult: obj({ following: bool, followerCount: int() }),
+  ChatSettings: obj({
+    slowModeSeconds: int({ minimum: 0, maximum: 300 }),
+    followersOnly: bool,
+    blockLinks: bool
+  }),
+  Moderator: obj({ username: str(), addedAt: dateTime }),
+  Ban: obj({
+    username: str(),
+    expiresAt: nullable(dateTime),
+    reason: nullable(str()),
+    createdAt: dateTime
+  }),
+  Recording: obj({
+    id: uuid,
+    streamId: uuid,
+    title: str(),
+    category: nullable(ref('Category')),
+    creator: obj({ id: uuid, username: str() }),
+    status: { type: 'string', enum: ['RECORDING', 'READY', 'FAILED'] },
+    published: bool,
+    renditions: arr(str()),
+    durationSeconds: int(),
+    sizeBytes: int(),
+    startedAt: dateTime,
+    endedAt: nullable(dateTime),
+    playbackUrl: nullable(str({ format: 'uri' }))
+  }),
+  AnalyticsTotals: obj({
+    broadcasts: int(),
+    liveMinutes: int(),
+    peakViewers: int(),
+    viewerMinutes: { type: 'number' },
+    uniqueViewers: int(),
+    avgWatchMinutes: { type: 'number' },
+    chatMessages: int(),
+    chatters: int(),
+    newFollowers: int(),
+    reconnects: int()
+  }),
+  Notification: obj({
+    id: uuid,
+    type: { type: 'string', enum: ['LIVE', 'NEW_FOLLOWER', 'RECORDING_READY'] },
+    actor: nullable(obj({ username: str() })),
+    streamId: nullable(uuid),
+    recordingId: nullable(uuid),
+    title: nullable(str()),
+    createdAt: dateTime,
+    read: bool
+  })
+};
+
+const id = pathParam('id', uuid);
+const username = pathParam('username', str({ pattern: '^[a-zA-Z0-9_]{3,30}$' }));
+const credentials = obj({ email: str({ format: 'email' }), password: str() });
+
+const paths: Record<string, Record<string, Op>> = {
+  '/': {
+    get: op({
+      summary: 'API index',
+      tags: ['System'],
+      responses: { '200': { description: 'Name, version and endpoint map' } }
+    })
+  },
+  '/health': {
+    get: op({
+      summary: 'Health check',
+      tags: ['System'],
+      responses: { '200': { description: 'Service is up' } }
+    })
+  },
+
+  '/auth/signup': {
+    post: op({
+      summary: 'Create an account (sets HttpOnly session cookies)',
+      tags: ['Auth'],
+      requestBody: json(
+        obj({
+          email: str({ format: 'email' }),
+          username: str(),
+          password: str({ minLength: 8, maxLength: 128 })
+        })
+      ),
+      responses: {
+        '201': ok(obj({ user: ref('User') })),
+        '400': err('Invalid input'),
+        '409': err('Email or username taken'),
+        '429': err('Rate limited')
+      }
+    })
+  },
+  '/auth/login': {
+    post: op({
+      summary: 'Sign in (sets HttpOnly session cookies)',
+      tags: ['Auth'],
+      requestBody: json(credentials),
+      responses: {
+        '200': ok(obj({ user: ref('User') })),
+        '401': err('Wrong email or password'),
+        '429': err('Rate limited')
+      }
+    })
+  },
+  '/auth/refresh': {
+    post: op({
+      summary: 'Rotate the refresh token and issue a new access token',
+      tags: ['Auth'],
+      responses: { '200': ok(obj({ user: ref('User') })), ...unauthorized }
+    })
+  },
+  '/auth/logout': {
+    post: op({
+      summary: 'Sign out and revoke the session',
+      tags: ['Auth'],
+      responses: { '200': { description: 'Signed out' } }
+    })
+  },
+  '/auth/me': {
+    get: op({
+      summary: 'The signed-in user',
+      tags: ['Auth'],
+      security: auth,
+      responses: { '200': ok(obj({ user: ref('User') })), ...unauthorized }
+    })
+  },
+
+  '/waitlist': {
+    post: op({
+      summary: 'Join the waitlist',
+      tags: ['Waitlist'],
+      requestBody: json(obj({ email: str({ format: 'email' }), source: str() }, ['email'])),
+      responses: {
+        '201': { description: 'Added' },
+        '400': err('Invalid email'),
+        '409': err('Already registered')
+      }
+    })
+  },
+  '/api/waitlist': {
+    post: op({
+      summary: 'Join the waitlist (alias)',
+      tags: ['Waitlist'],
+      requestBody: json(obj({ email: str() }, ['email'])),
+      responses: { '201': { description: 'Added' } }
+    })
+  },
+
+  '/categories': {
+    get: op({
+      summary: 'List categories',
+      tags: ['Streams'],
+      responses: { '200': ok(obj({ categories: arr(ref('Category')) })) }
+    })
+  },
+  '/streams': {
+    get: op({
+      summary: 'Discover public streams',
+      tags: ['Streams'],
+      security: optionalAuth,
+      parameters: [
+        query('status', ref('StreamStatus'), 'Default: LIVE and ENDED'),
+        query('category', str(), 'Category slug'),
+        query('tag', str()),
+        query('q', str(), 'Title search'),
+        query('creator', str(), 'Username'),
+        query(
+          'following',
+          str({ enum: ['true', '1'] }),
+          'Only creators you follow (requires a session)'
+        ),
+        query('sort', str({ enum: ['viewers', 'recent'] }), 'LIVE listings default to viewers'),
+        query('page', int({ minimum: 1 })),
+        query('limit', int({ minimum: 1, maximum: 50 }))
+      ],
+      responses: {
+        '200': ok(obj({ streams: arr(ref('Stream')), page: int(), limit: int(), total: int() })),
+        '400': err('Invalid query'),
+        ...unauthorized
+      }
+    }),
+    post: op({
+      summary: 'Create a stream',
+      tags: ['Streams'],
+      security: auth,
+      requestBody: json(ref('StreamInput')),
+      responses: {
+        '201': ok(obj({ stream: ref('Stream') })),
+        '400': err('Invalid input'),
+        ...unauthorized
+      }
+    })
+  },
+  '/streams/me': {
+    get: op({
+      summary: 'Your streams',
+      tags: ['Streams'],
+      security: auth,
+      responses: { '200': ok(obj({ streams: arr(ref('Stream')) })), ...unauthorized }
+    })
+  },
+  '/streams/{id}': {
+    get: op({
+      summary: 'Get a stream',
+      tags: ['Streams'],
+      security: optionalAuth,
+      parameters: [id],
+      responses: { '200': ok(obj({ stream: ref('Stream') })), '404': err('Not found or private') }
+    }),
+    patch: op({
+      summary: 'Update a stream',
+      tags: ['Streams'],
+      security: auth,
+      parameters: [id],
+      requestBody: json(ref('StreamInput')),
+      responses: {
+        '200': ok(obj({ stream: ref('Stream') })),
+        '403': err('Not the owner'),
+        ...unauthorized
+      }
+    }),
+    delete: op({
+      summary: 'Delete a stream',
+      tags: ['Streams'],
+      security: auth,
+      parameters: [id],
+      responses: { '204': noContent, '409': err('Stream is live'), ...unauthorized }
+    })
+  },
+  '/streams/{id}/go-live': {
+    post: op({
+      summary: 'Arm the stream for broadcasting',
+      tags: ['Broadcasting'],
+      security: auth,
+      parameters: [id],
+      responses: { '200': ok(ref('GoLive')), '409': err('Another stream is live'), ...unauthorized }
+    })
+  },
+  '/streams/{id}/end': {
+    post: op({
+      summary: 'End the broadcast',
+      tags: ['Broadcasting'],
+      security: auth,
+      parameters: [id],
+      responses: {
+        '200': ok(obj({ stream: ref('Stream') })),
+        '409': err('Not broadcasting'),
+        ...unauthorized
+      }
+    })
+  },
+  '/streams/{id}/viewers/heartbeat': {
+    post: op({
+      summary: 'Viewer heartbeat (every ~10 s while watching)',
+      tags: ['Viewers'],
+      security: optionalAuth,
+      parameters: [id],
+      requestBody: json(obj({ clientId: uuid })),
+      responses: {
+        '200': ok(obj({ viewerCount: nullable(int()) })),
+        '409': err('Not live'),
+        '429': err('Rate limited')
+      }
+    })
+  },
+  '/stream-key': {
+    get: op({
+      summary: 'Stream key metadata (never the key)',
+      tags: ['Broadcasting'],
+      security: auth,
+      responses: { '200': ok(ref('StreamKeyInfo')), ...unauthorized }
+    })
+  },
+  '/stream-key/rotate': {
+    post: op({
+      summary: 'Create or replace your stream key (returned once)',
+      tags: ['Broadcasting'],
+      security: auth,
+      responses: {
+        '201': ok({ allOf: [ref('StreamKeyInfo'), obj({ key: str() })] }),
+        ...unauthorized
+      }
+    })
+  },
+
+  '/users/{username}': {
+    get: op({
+      summary: 'Channel profile',
+      tags: ['Channels'],
+      security: optionalAuth,
+      parameters: [username],
+      responses: { '200': ok(ref('Channel')), '404': err('Not found') }
+    })
+  },
+  '/users/{username}/follow': {
+    put: op({
+      summary: 'Follow (idempotent)',
+      tags: ['Channels'],
+      security: auth,
+      parameters: [username],
+      responses: {
+        '200': ok(ref('FollowResult')),
+        '400': err('Cannot follow yourself'),
+        ...unauthorized
+      }
+    }),
+    delete: op({
+      summary: 'Unfollow (idempotent)',
+      tags: ['Channels'],
+      security: auth,
+      parameters: [username],
+      responses: { '200': ok(ref('FollowResult')), ...unauthorized }
+    })
+  },
+  '/users/me/following': {
+    get: op({
+      summary: 'Channels you follow (live first)',
+      tags: ['Channels'],
+      security: auth,
+      responses: {
+        '200': ok(
+          obj({
+            following: arr(
+              obj({
+                username: str(),
+                followedAt: dateTime,
+                liveStream: nullable(obj({ id: uuid, title: str() }))
+              })
+            )
+          })
+        ),
+        ...unauthorized
+      }
+    })
+  },
+
+  '/moderation/settings': {
+    get: op({
+      summary: 'Your chat rules',
+      tags: ['Moderation'],
+      security: auth,
+      responses: { '200': ok(ref('ChatSettings')), ...unauthorized }
+    }),
+    patch: op({
+      summary: 'Update chat rules',
+      tags: ['Moderation'],
+      security: auth,
+      requestBody: json(ref('ChatSettings')),
+      responses: { '200': ok(ref('ChatSettings')), '400': err('Invalid'), ...unauthorized }
+    })
+  },
+  '/moderation/moderators': {
+    get: op({
+      summary: 'Your moderators',
+      tags: ['Moderation'],
+      security: auth,
+      responses: { '200': ok(obj({ moderators: arr(ref('Moderator')) })), ...unauthorized }
+    })
+  },
+  '/moderation/moderators/{username}': {
+    put: op({
+      summary: 'Add a moderator',
+      tags: ['Moderation'],
+      security: auth,
+      parameters: [username],
+      responses: {
+        '200': ok(obj({ moderators: arr(ref('Moderator')) })),
+        '404': err('User not found'),
+        ...unauthorized
+      }
+    }),
+    delete: op({
+      summary: 'Remove a moderator',
+      tags: ['Moderation'],
+      security: auth,
+      parameters: [username],
+      responses: { '200': ok(obj({ moderators: arr(ref('Moderator')) })), ...unauthorized }
+    })
+  },
+  '/moderation/bans': {
+    get: op({
+      summary: 'Active bans and timeouts',
+      tags: ['Moderation'],
+      security: auth,
+      responses: { '200': ok(obj({ bans: arr(ref('Ban')) })), ...unauthorized }
+    }),
+    post: op({
+      summary: 'Ban or time out a user',
+      tags: ['Moderation'],
+      security: auth,
+      requestBody: json(
+        obj(
+          {
+            username: str(),
+            durationSeconds: int({ minimum: 10, maximum: 604800 }),
+            reason: str({ maxLength: 200 })
+          },
+          ['username']
+        )
+      ),
+      responses: {
+        '200': ok(obj({ bans: arr(ref('Ban')) })),
+        '400': err('Invalid'),
+        ...unauthorized
+      }
+    })
+  },
+  '/moderation/bans/{username}': {
+    delete: op({
+      summary: 'Lift a ban or timeout',
+      tags: ['Moderation'],
+      security: auth,
+      parameters: [username],
+      responses: { '200': ok(obj({ bans: arr(ref('Ban')) })), ...unauthorized }
+    })
+  },
+
+  '/recordings': {
+    get: op({
+      summary: 'Public replays',
+      tags: ['Recordings'],
+      parameters: [
+        query('creator', str()),
+        query('streamId', uuid),
+        query('limit', int({ minimum: 1, maximum: 50 }))
+      ],
+      responses: { '200': ok(obj({ recordings: arr(ref('Recording')), total: int() })) }
+    })
+  },
+  '/recordings/me': {
+    get: op({
+      summary: 'Your recordings (all states)',
+      tags: ['Recordings'],
+      security: auth,
+      responses: { '200': ok(obj({ recordings: arr(ref('Recording')) })), ...unauthorized }
+    })
+  },
+  '/recordings/{id}': {
+    get: op({
+      summary: 'Get a recording',
+      tags: ['Recordings'],
+      security: optionalAuth,
+      parameters: [id],
+      responses: { '200': ok(obj({ recording: ref('Recording') })), '404': err('Not found') }
+    }),
+    patch: op({
+      summary: 'Publish or hide',
+      tags: ['Recordings'],
+      security: auth,
+      parameters: [id],
+      requestBody: json(obj({ published: bool })),
+      responses: {
+        '200': ok(obj({ recording: ref('Recording') })),
+        '403': err('Not the owner'),
+        ...unauthorized
+      }
+    }),
+    delete: op({
+      summary: 'Delete a recording and its files',
+      tags: ['Recordings'],
+      security: auth,
+      parameters: [id],
+      responses: { '204': noContent, '409': err('Still recording'), ...unauthorized }
+    })
+  },
+
+  '/analytics/overview': {
+    get: op({
+      summary: 'Creator analytics overview',
+      tags: ['Analytics'],
+      security: auth,
+      parameters: [query('range', str({ enum: ['7d', '30d', 'all'] }))],
+      responses: {
+        '200': ok(
+          obj({
+            range: str(),
+            totals: ref('AnalyticsTotals'),
+            days: arr(
+              obj({
+                date: str({ format: 'date' }),
+                viewerMinutes: { type: 'number' },
+                peakViewers: int(),
+                chatMessages: int(),
+                newFollowers: int()
+              })
+            ),
+            streams: arr(
+              obj({
+                streamId: uuid,
+                title: str(),
+                lastLiveAt: nullable(dateTime),
+                liveMinutes: int(),
+                peakViewers: int(),
+                viewerMinutes: { type: 'number' },
+                chatMessages: int()
+              })
+            )
+          })
+        ),
+        '400': err('Invalid range'),
+        ...unauthorized
+      }
+    })
+  },
+  '/analytics/streams/{id}': {
+    get: op({
+      summary: "Minute-by-minute view of a stream's latest broadcast",
+      tags: ['Analytics'],
+      security: auth,
+      parameters: [id],
+      responses: {
+        '200': ok(
+          obj({
+            streamId: uuid,
+            title: str(),
+            totals: ref('AnalyticsTotals'),
+            minutes: arr(
+              obj({
+                minute: dateTime,
+                viewersAvg: { type: 'number' },
+                viewersMax: int(),
+                chatMessages: int(),
+                reconnects: int()
+              })
+            )
+          })
+        ),
+        '404': err('Not found'),
+        ...unauthorized
+      }
+    })
+  },
+
+  '/notifications': {
+    get: op({
+      summary: 'Your notifications',
+      tags: ['Notifications'],
+      security: auth,
+      responses: {
+        '200': ok(obj({ notifications: arr(ref('Notification')), unread: int() })),
+        ...unauthorized
+      }
+    })
+  },
+  '/notifications/unread-count': {
+    get: op({
+      summary: 'Unread count',
+      tags: ['Notifications'],
+      security: auth,
+      responses: { '200': ok(obj({ unread: int() })), ...unauthorized }
+    })
+  },
+  '/notifications/read-all': {
+    post: op({
+      summary: 'Mark all read',
+      tags: ['Notifications'],
+      security: auth,
+      responses: { '200': ok(obj({ updated: int() })), ...unauthorized }
+    })
+  },
+  '/notifications/{id}/read': {
+    post: op({
+      summary: 'Mark one read',
+      tags: ['Notifications'],
+      security: auth,
+      parameters: [id],
+      responses: { '200': ok(obj({})), ...unauthorized }
+    })
+  },
+
+  // ---- internal (MediaMTX / transcoder) ---------------------------------------
+  '/internal/media/auth': {
+    post: op({
+      summary: 'MediaMTX publish authorisation callback',
+      tags: ['Internal'],
+      parameters: [query('secret', str(), 'MEDIA_AUTH_SECRET')],
+      requestBody: json(
+        obj({ action: str(), path: str(), password: str(), token: str() }, ['action', 'path'])
+      ),
+      responses: { '200': { description: 'Allowed' }, '401': { description: 'Denied' } }
+    })
+  },
+  '/internal/media/recordings/start': {
+    post: op({
+      summary: 'Transcoder: recording id for the current broadcast',
+      tags: ['Internal'],
+      parameters: [query('secret', str())],
+      requestBody: json(obj({ username: str() })),
+      responses: {
+        '200': ok(obj({ recordingId: uuid })),
+        '409': { description: 'Not live (retry later)' }
+      }
+    })
+  },
+  '/internal/media/recordings/{id}/complete': {
+    post: op({
+      summary: 'Transcoder: recording finished',
+      tags: ['Internal'],
+      parameters: [id, query('secret', str())],
+      requestBody: json(obj({ durationSeconds: int(), sizeBytes: int(), renditions: arr(str()) })),
+      responses: {
+        '200': ok(obj({ recording: ref('Recording') })),
+        '404': { description: 'Recording deleted' },
+        '409': { description: 'Broadcast still live' }
+      }
+    })
+  }
+};
+
+const TAGS: Record<string, string> = {
+  System: 'Health and service metadata',
+  Auth: 'Accounts and cookie sessions',
+  Streams: 'Stream setup and discovery',
+  Broadcasting: 'Going live, ending, stream keys',
+  Viewers: 'Live viewer presence',
+  Channels: 'Channel profiles and follows',
+  Moderation: 'Chat rules, moderators and bans for your channel',
+  Recordings: 'Replays of past broadcasts',
+  Analytics: 'Creator analytics',
+  Notifications: 'In-app notifications',
+  Waitlist: 'Pre-launch waitlist',
+  Internal: 'Called by MediaMTX and the transcoder (shared secret), not by browsers'
+};
+
+/** `GET /streams/{id}/go-live` -> `getStreamsIdGoLive` */
+const operationId = (method: string, path: string) =>
+  method +
+  (path === '/'
+    ? 'Root'
+    : path
+        .split('/')
+        .filter(Boolean)
+        .map((part) => part.replace(/[{}]/g, ''))
+        .map((part) => part.replace(/(^|[-_])(\w)/g, (_m, _s, c: string) => c.toUpperCase()))
+        .join(''));
+
+for (const [path, ops] of Object.entries(paths)) {
+  for (const [method, operation] of Object.entries(ops)) {
+    Object.assign(operation, { operationId: operationId(method, path) });
+  }
+}
+
+export const openApiDocument = {
+  openapi: '3.1.0',
+  info: {
+    title: 'StreamLine API',
+    version: '0.1.0',
+    description:
+      'REST API for StreamLine. Browser clients authenticate with HttpOnly cookies set by /auth/*; ' +
+      'state-changing requests must send an Origin matching FRONTEND_URL and an X-Requested-With header. ' +
+      'Live chat uses Socket.IO (see docs/realtime/REALTIME.md).'
+  },
+  servers: [{ url: '/' }],
+  // Public by default; operations that need a session declare `security` themselves.
+  security: [],
+  tags: Object.entries(TAGS).map(([name, description]) => ({ name, description })),
+  components: {
+    securitySchemes: {
+      cookieAuth: { type: 'apiKey', in: 'cookie', name: 'access_token' },
+      bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' }
+    },
+    schemas
+  },
+  paths
+};
+
+/** Minimal HTML page that renders the spec with Redoc (loaded from a CDN). */
+export const docsHtml = `<!DOCTYPE html>
+<html><head><meta charset="utf-8"/><title>StreamLine API</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"/></head>
+<body><redoc spec-url="/openapi.json"></redoc>
+<script src="https://cdn.redoc.ly/redoc/v2.1.5/bundles/redoc.standalone.js"></script></body></html>`;
