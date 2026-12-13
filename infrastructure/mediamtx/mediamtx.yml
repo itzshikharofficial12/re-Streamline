@@ -42,8 +42,10 @@ webrtcAdditionalHosts: [127.0.0.1]
 # - Publishing is authorised by the StreamLine API (stream key or publish token, and the
 #   creator must have pressed "Go live"). The address below is a placeholder; docker-compose
 #   overrides it via MTX_AUTHHTTPADDRESS so the shared secret is not committed.
-# - Viewing (HLS/WebRTC read, playback) is public and handled locally for performance:
-#   calling the API for every HLS segment request would not scale.
+# - Reading (HLS passthrough / WebRTC / RTSP) is also checked by the API, which refuses
+#   HLS/WebRTC reads of PRIVATE broadcasts (cached for 10 s). RTSP stays allowed: it is only
+#   reachable inside the Docker network (the transcoder). Most viewers use the signed
+#   multi-quality origin (nginx), not MediaMTX.
 # - The control API is only reachable from loopback/private networks (host port is also
 #   bound to 127.0.0.1).
 authMethod: http
@@ -52,16 +54,9 @@ authHTTPExclude:
   - action: api
   - action: metrics
   - action: pprof
-  - action: read
   - action: playback
 
 authInternalUsers:
-  - user: any
-    pass:
-    ips: []
-    permissions:
-      - action: read
-      - action: playback
   - user: any
     pass:
     ips: ['127.0.0.1', '::1', '172.16.0.0/12', '192.168.0.0/16', '10.0.0.0/8']

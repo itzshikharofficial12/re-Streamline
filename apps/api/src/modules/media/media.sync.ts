@@ -4,6 +4,7 @@ import { mediaMtx, type MediaPath } from './mediamtx.client.js';
 import { clearViewers, getViewerCounts } from '../viewers/viewers.service.js';
 import { onStreamLive } from '../notifications/notifications.service.js';
 import { recordingsService } from '../recordings/recordings.service.js';
+import { logger, reportError, errMessage } from '../../lib/monitoring.js';
 
 export interface SyncDeps {
   listPaths: () => Promise<MediaPath[]>;
@@ -98,10 +99,7 @@ export async function syncStreams(deps: SyncDeps): Promise<SyncResult> {
     .filter((id) => !result.ended.includes(id));
   for (const id of result.wentLive) {
     await (deps.onLive ?? onStreamLive)(id).catch((err) =>
-      console.error(
-        '[MediaSync] live notifications failed:',
-        err instanceof Error ? err.message : err
-      )
+      reportError(err, '[MediaSync] live notifications failed')
     );
   }
 
@@ -145,19 +143,16 @@ export function startMediaSync(): () => void {
     try {
       if (ticks++ % 30 === 0) {
         const failed = await recordingsService.failStale().catch(() => 0);
-        if (failed) console.log(`[MediaSync] marked ${failed} stale recording(s) as failed`);
+        if (failed) logger.info(`[MediaSync] marked ${failed} stale recording(s) as failed`);
       }
       const r = await syncStreams({ listPaths: () => mediaMtx.listPaths() });
       warned = false;
-      for (const id of r.wentLive) console.log(`[MediaSync] stream ${id} is LIVE`);
-      for (const id of r.ended) console.log(`[MediaSync] stream ${id} ENDED (publisher gone)`);
+      for (const id of r.wentLive) logger.info(`[MediaSync] stream ${id} is LIVE`);
+      for (const id of r.ended) logger.info(`[MediaSync] stream ${id} ENDED (publisher gone)`);
     } catch (err) {
       // Media server unreachable: leave stream states untouched rather than ending them.
       if (!warned) {
-        console.warn(
-          '[MediaSync] media server unreachable:',
-          err instanceof Error ? err.message : err
-        );
+        logger.warn({ err: errMessage(err) }, '[MediaSync] media server unreachable');
         warned = true;
       }
     } finally {

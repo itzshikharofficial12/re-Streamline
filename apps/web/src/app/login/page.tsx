@@ -191,6 +191,9 @@ export default function LoginPage() {
                 <label htmlFor="password" className="auth-label">
                   Password
                 </label>
+                <Link href="/forgot-password" className="auth-switch-link" style={{ fontSize: 13 }}>
+                  Forgot password?
+                </Link>
               </div>
               <div className="auth-input-container">
                 <span className="auth-input-icon" aria-hidden="true">

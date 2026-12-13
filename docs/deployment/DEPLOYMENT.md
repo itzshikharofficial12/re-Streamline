@@ -50,15 +50,15 @@ Migrations run automatically before the new API starts. Media in flight (live st
 
 ## Configuration reference
 
-| Variable                                                                                 | Purpose                                                                                                                                                         |
-| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PUBLIC_HOST`, `PUBLIC_URL`                                                              | Public hostname and base URL (used for HTTPS, cookies/CSRF, playback and WHIP URLs, and baked into the web bundle at build time — rebuild `web` after changing) |
-| `JWT_SECRET`, `MEDIA_AUTH_SECRET`, `POSTGRES_PASSWORD`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Secrets (required)                                                                                                                                              |
-| `COOKIE_SECURE`                                                                          | `true` in production (HTTPS)                                                                                                                                    |
-| `LADDER_MAX_JOBS`                                                                        | Concurrent multi-quality ladders (≈ 1 CPU core each at 720p30)                                                                                                  |
-| `RECORDING_ENABLED`                                                                      | Archive broadcasts to MinIO                                                                                                                                     |
-| `RTMP_PORT`, `WEBRTC_ICE_PORT`, `EDGE_HTTP_PORT`, `EDGE_HTTPS_PORT`                      | Host ports                                                                                                                                                      |
-| `SITE_ADDRESS`                                                                           | Caddy site address override (local smoke tests: `http://localhost:8088`)                                                                                        |
+| Variable                                                                                                       | Purpose                                                                                                                                                         |
+| -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_HOST`, `PUBLIC_URL`                                                                                    | Public hostname and base URL (used for HTTPS, cookies/CSRF, playback and WHIP URLs, and baked into the web bundle at build time — rebuild `web` after changing) |
+| `JWT_SECRET`, `MEDIA_AUTH_SECRET`, `HLS_SIGNING_SECRET`, `POSTGRES_PASSWORD`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Secrets (required)                                                                                                                                              |
+| `COOKIE_SECURE`                                                                                                | `true` in production (HTTPS)                                                                                                                                    |
+| `LADDER_MAX_JOBS`                                                                                              | Concurrent multi-quality ladders (≈ 1 CPU core each at 720p30)                                                                                                  |
+| `RECORDING_ENABLED`                                                                                            | Archive broadcasts to MinIO                                                                                                                                     |
+| `RTMP_PORT`, `WEBRTC_ICE_PORT`, `EDGE_HTTP_PORT`, `EDGE_HTTPS_PORT`                                            | Host ports                                                                                                                                                      |
+| `SITE_ADDRESS`                                                                                                 | Caddy site address override (local smoke tests: `http://localhost:8088`)                                                                                        |
 
 ## Local production smoke test
 
@@ -72,6 +72,7 @@ SITE_ADDRESS=http://localhost:8088
 COOKIE_SECURE=false
 JWT_SECRET=smoke_test_secret_value_that_is_long_enough_123456
 MEDIA_AUTH_SECRET=smoke_media_secret
+HLS_SIGNING_SECRET=smoke_hls_signing_secret
 POSTGRES_PASSWORD=smoke_pg_password
 S3_ACCESS_KEY=smokeaccess
 S3_SECRET_KEY=smokesecretkey123
@@ -99,3 +100,11 @@ Building the images needs roughly 6-8 GB of free disk space.
 - **Media server:** run `mediamtx`, `transcoder` and `hls-origin` on a second host (they scale with concurrent streams, not with web traffic). Point `MEDIAMTX_API_URL`, `MTX_AUTHHTTPADDRESS` and `API_INTERNAL_URL` across the private network, and route `/hls`, `/vod` and `/live` at the edge to that host.
 - **CDN:** put a CDN in front of `/hls/*` and `/vod/*` (segments are cacheable; playlists are `no-cache`).
 - **More app instances:** `api` and `realtime` are stateless apart from Redis; run several behind the edge (Socket.IO uses the Redis adapter). The API's media sync loop is idempotent but would run on every instance (ADR-0003 risk).
+
+## Logs and error monitoring
+
+- The API and realtime services write structured JSON logs to stdout using Pino.
+- Read them with `docker compose -f docker-compose.prod.yml logs -f api realtime`.
+- Each API response carries an `X-Request-Id` header. Unexpected 500 responses include that id as `error.requestId`, so you can find the matching log line from a user's report.
+- Set `LOG_LEVEL` (`debug`/`info`/`warn`/`error`) to change verbosity.
+- Set `SENTRY_DSN` to send unexpected errors, unhandled rejections and crashes to Sentry. This covers the API and realtime services, with no tracing by default. Monitoring is off when `SENTRY_DSN` is empty.

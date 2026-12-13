@@ -16,6 +16,7 @@ import { MessageBuffer } from './chat/buffer.js';
 import { ChatLimits } from './chat/limits.js';
 import { getSettings, invalidateChannel, invalidateUser } from './chat/permissions.js';
 import { ChatError, ChatService } from './chat/service.js';
+import { reportError } from './monitoring.js';
 
 interface SocketData {
   user: SocketUser | null;
@@ -38,7 +39,7 @@ function toError(err: unknown): ChatAck['error'] {
   if (err instanceof ChatError) {
     return { code: err.code, message: err.message, retryAfterMs: err.retryAfterMs };
   }
-  console.error('[realtime] unexpected error:', err instanceof Error ? err.message : err);
+  reportError(err, '[realtime] unexpected error');
   return { code: 'INTERNAL_ERROR', message: 'Something went wrong' };
 }
 
@@ -103,7 +104,7 @@ export async function createRealtimeServer(httpServer: HttpServer, opts: Realtim
         channelId: event.channelId,
         restriction: event.until === undefined ? null : { until: event.until }
       });
-    })().catch((err) => console.error('[realtime] event handling failed:', err));
+    })().catch((err) => reportError(err, '[realtime] event handling failed'));
   });
 
   // Notifications published by the API: deliver to each user's sockets on this instance.

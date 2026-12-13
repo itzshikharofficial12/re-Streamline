@@ -18,6 +18,7 @@ export const config = {
   recordingEnabled: process.env.RECORDING_ENABLED !== 'false',
   apiUrl: process.env.API_INTERNAL_URL ?? 'http://host.docker.internal:4000',
   mediaSecret: process.env.MEDIA_AUTH_SECRET ?? 'streamline_dev_media_secret',
+  hlsSigningSecret: process.env.HLS_SIGNING_SECRET ?? 'streamline_dev_hls_signing_secret',
   s3: {
     endpoint: process.env.S3_ENDPOINT ?? 'http://minio:9000',
     region: process.env.S3_REGION ?? 'us-east-1',

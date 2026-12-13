@@ -8,6 +8,7 @@ import { probeSource } from './probe.ts';
 import { createWorker, type RunningProcess } from './worker.ts';
 import { Recorder } from './recorder.ts';
 import { createStorage } from './storage.ts';
+import { ThumbnailMaker } from './thumbnails.ts';
 
 const log = (msg: string) => console.log(`${new Date().toISOString()} ${msg}`);
 const dirFor = (username: string) => path.join(config.hlsDir, username);
@@ -101,6 +102,19 @@ const recorder = new Recorder({
   log
 });
 
+const thumbnails = new ThumbnailMaker({
+  ffmpegPath: config.ffmpegPath,
+  readPlaylist: (username, rendition) =>
+    readFile(path.join(dirFor(username), rendition, 'index.m3u8'), 'utf8').catch(() => null),
+  segmentPath: (username, rendition, file) =>
+    path.join(dirFor(username), rendition, path.basename(file)),
+  put: (key, body, contentType) => storage.put(key, body, contentType),
+  secret: config.hlsSigningSecret,
+  log
+});
+/** Latest renditions per running ladder, for thumbnails (filled by onRunning). */
+const liveLadders = new Map<string, { rendition: string; seen: number }>();
+
 const worker = createWorker({
   listPaths,
   probe: (username) => probeSource(config.ffprobePath, inputFor(username)),
@@ -121,12 +135,14 @@ const worker = createWorker({
   log,
   ...(config.recordingEnabled
     ? {
-        onRunning: (username, renditions, epoch) =>
-          recorder.capture(
+        onRunning: (username, renditions, epoch) => {
+          liveLadders.set(username, { rendition: renditions.at(-1)!.name, seen: Date.now() });
+          return recorder.capture(
             username,
             renditions.map((r) => r.name),
             epoch
-          ),
+          );
+        },
         onSweep: (running) => recorder.sweep(running)
       }
     : {})
@@ -163,6 +179,22 @@ const timer = setInterval(async () => {
     running = false;
   }
 }, config.pollMs);
+
+// Thumbnails every 30 s for ladders seen in the last few seconds.
+const thumbTimer = setInterval(() => {
+  const now = Date.now();
+  const recordings = new Map(recorder.snapshot().map((r) => [r.username, r.recordingId]));
+  const live = [...liveLadders]
+    .filter(([, v]) => now - v.seen < 10_000)
+    .map(([username, v]) => ({
+      username,
+      rendition: v.rendition,
+      recordingId: recordings.get(username)
+    }));
+  for (const [u, v] of liveLadders) if (now - v.seen > 60_000) liveLadders.delete(u);
+  void thumbnails.refresh(live);
+}, 30_000);
+thumbTimer.unref();
 
 log(
   `[worker] transcoder started (max ${config.maxJobs} ladders, ${config.segmentSeconds}s segments, output ${config.hlsDir})`

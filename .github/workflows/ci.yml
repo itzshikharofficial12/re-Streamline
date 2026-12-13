@@ -38,11 +38,13 @@ jobs:
       REDIS_URL: redis://localhost:6379
       JWT_SECRET: ci_only_secret_value_that_is_long_enough_for_hs256_tokens
       MEDIA_AUTH_SECRET: ci_media_secret
+      HLS_SIGNING_SECRET: ci_hls_signing_secret
       API_PORT: '4000'
       FRONTEND_URL: http://localhost:3000
       NEXT_PUBLIC_API_URL: http://localhost:4000
       NEXT_PUBLIC_REALTIME_URL: http://localhost:4002
-      # MediaMTX, MinIO and the transcoder are not started in CI; the API tolerates their absence.
+      # MediaMTX and the transcoder are not started in CI; the API tolerates their absence.
+      # MinIO is started below (avatar upload tests need object storage).
       MEDIAMTX_API_URL: http://localhost:9997
       TURBO_TELEMETRY_DISABLED: '1'
 
@@ -58,6 +60,14 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Start object storage (MinIO)
+        run: |
+          docker run -d --name minio -p 9000:9000 \
+            -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
+            --entrypoint /bin/bash chainguard/minio:latest \
+            -c 'mkdir -p /data/streamline-media && exec minio server /data'
+          for i in $(seq 1 30); do curl -sf http://localhost:9000/minio/health/live && break; sleep 1; done
 
       - name: Generate Prisma client and migrate
         run: |

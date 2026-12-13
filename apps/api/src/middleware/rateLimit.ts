@@ -1,28 +1,63 @@
 import type { Request, Response, NextFunction } from 'express';
+import { getRedis, redisReady } from '../lib/redis.js';
 
 interface RateLimitRecord {
   count: number;
   resetAt: number;
 }
 
-export function createRateLimiter(options: { windowMs: number; max: number; message?: string }) {
+export interface RateLimitOptions {
+  windowMs: number;
+  max: number;
+  message?: string;
+}
+
+/**
+ * Fixed-window rate limiter keyed by route + client IP.
+ *
+ * Counters live in Redis (`rl:<route>:<ip>`) so limits hold across API instances; when Redis
+ * is unavailable — and in tests, where every test file runs its own process — an in-process
+ * store is used instead.
+ */
+export function createRateLimiter(options: RateLimitOptions) {
   const store = new Map<string, RateLimitRecord>();
 
-  // Periodically clean up expired entries every 5 minutes
+  // Periodically clean up expired in-memory entries every 5 minutes
   setInterval(
     () => {
       const now = Date.now();
       for (const [key, value] of store.entries()) {
-        if (now > value.resetAt) {
-          store.delete(key);
-        }
+        if (now > value.resetAt) store.delete(key);
       }
     },
     5 * 60 * 1000
   ).unref();
 
-  return (req: Request, res: Response, next: NextFunction): void => {
-    // Identify client by IP (or forwarded IP)
+  const local = (key: string, now: number): { count: number; resetAt: number } => {
+    const record = store.get(key);
+    if (!record || now > record.resetAt) {
+      const fresh = { count: 1, resetAt: now + options.windowMs };
+      store.set(key, fresh);
+      return fresh;
+    }
+    record.count += 1;
+    return record;
+  };
+
+  const shared = async (key: string, now: number): Promise<{ count: number; resetAt: number }> => {
+    const redisKey = `rl:${key}`;
+    const results = await getRedis().multi().incr(redisKey).pttl(redisKey).exec();
+    const count = Number(results?.[0]?.[1] ?? 1);
+    let ttl = Number(results?.[1]?.[1] ?? -1);
+    if (ttl < 0) {
+      await getRedis().pexpire(redisKey, options.windowMs);
+      ttl = options.windowMs;
+    }
+    return { count, resetAt: now + ttl };
+  };
+
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    // Identify client by IP (or forwarded IP from the edge proxy)
     const ip =
       (req.headers['x-forwarded-for'] as string)?.split(',')[0].trim() ||
       req.socket.remoteAddress ||
@@ -30,17 +65,19 @@ export function createRateLimiter(options: { windowMs: number; max: number; mess
     const key = `${req.baseUrl || ''}${req.path}:${ip}`;
     const now = Date.now();
 
-    const record = store.get(key);
-
-    if (!record || now > record.resetAt) {
-      store.set(key, { count: 1, resetAt: now + options.windowMs });
-      return next();
+    let record: { count: number; resetAt: number };
+    if (process.env.NODE_ENV !== 'test' && redisReady()) {
+      try {
+        record = await shared(key, now);
+      } catch {
+        record = local(key, now);
+      }
+    } else {
+      record = local(key, now);
     }
 
-    record.count += 1;
-
     if (record.count > options.max) {
-      const retryAfterSeconds = Math.ceil((record.resetAt - now) / 1000);
+      const retryAfterSeconds = Math.max(1, Math.ceil((record.resetAt - now) / 1000));
       res.setHeader('Retry-After', retryAfterSeconds);
       res.status(429).json({
         success: false,

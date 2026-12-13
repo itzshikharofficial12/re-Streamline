@@ -3,6 +3,7 @@ import { verifyAccessToken } from '@streamline/auth';
 import { prisma } from '@streamline/database';
 import type { SafeUser } from '@streamline/types';
 import { config } from '../config/env.js';
+import { toSafeUser } from '../lib/user.js';
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -45,11 +46,11 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       where: { id: payload.sub }
     });
 
-    if (!user) {
+    if (!user || user.suspendedAt) {
       res.status(401).json({
         success: false,
         error: {
-          code: 'USER_NOT_FOUND',
+          code: user ? 'ACCOUNT_SUSPENDED' : 'USER_NOT_FOUND',
           message: 'User account no longer exists'
         }
       });
@@ -57,13 +58,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     }
 
     // 4. Attach safe user to request context
-    req.user = {
-      id: user.id,
-      email: user.email,
-      username: user.username,
-      createdAt: user.createdAt.toISOString(),
-      updatedAt: user.updatedAt.toISOString()
-    };
+    req.user = toSafeUser(user);
 
     next();
   } catch (err: unknown) {
@@ -99,15 +94,7 @@ export async function optionalAuth(
         audience: config.jwt.audience
       });
       const user = await prisma.user.findUnique({ where: { id: payload.sub } });
-      if (user) {
-        req.user = {
-          id: user.id,
-          email: user.email,
-          username: user.username,
-          createdAt: user.createdAt.toISOString(),
-          updatedAt: user.updatedAt.toISOString()
-        };
-      }
+      if (user && !user.suspendedAt) req.user = toSafeUser(user);
     }
   } catch {
     // Invalid/expired token on a public endpoint: continue as anonymous.

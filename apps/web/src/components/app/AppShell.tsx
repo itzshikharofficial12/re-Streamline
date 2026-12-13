@@ -52,7 +52,11 @@ const TITLES: [string, string][] = [
   ['/moderation', 'Moderation'],
   ['/notifications', 'Notifications'],
   ['/vod', 'Replay'],
-  ['/settings', 'Settings']
+  ['/settings', 'Settings'],
+  ['/admin', 'Admin'],
+  ['/forgot-password', 'Account'],
+  ['/reset-password', 'Account'],
+  ['/verify-email', 'Account']
 ];
 
 type Theme = 'light' | 'dark';
@@ -110,7 +114,17 @@ function Shell({ children }: { children: ReactNode }) {
           <Link href="/discover" className="sl-brand" aria-label="StreamLine home">
             <Logo variant="full" size={26} />
           </Link>
-          {NAV.map((group) => (
+          {[
+            ...NAV,
+            ...(user?.role === 'ADMIN'
+              ? [
+                  {
+                    label: 'Platform',
+                    items: [{ href: '/admin', label: 'Admin', icon: 'shield' as IconName }]
+                  }
+                ]
+              : [])
+          ].map((group) => (
             <div className="sl-nav-group" key={group.label}>
               <div className="sl-nav-label">{group.label}</div>
               {group.items.map((item) => (
@@ -141,9 +155,9 @@ function Shell({ children }: { children: ReactNode }) {
                 style={{ flex: 1, minWidth: 0, gap: 11, flexWrap: 'nowrap' }}
                 title="Your channel"
               >
-                <Avatar name={user.username} size={36} />
+                <Avatar name={user.username} size={36} src={user.avatarUrl} />
                 <div style={{ minWidth: 0 }}>
-                  <b>{user.username}</b>
+                  <b>{user.displayName || user.username}</b>
                   <small>Your channel</small>
                 </div>
               </Link>

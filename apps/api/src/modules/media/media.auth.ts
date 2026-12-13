@@ -8,6 +8,7 @@ import { hashStreamKey } from '../streams/streams.service.js';
 import { recordingCompleteSchema, usernameSchema } from '@streamline/validation';
 import { recordingsService } from '../recordings/recordings.service.js';
 import { onRecordingReady } from '../notifications/notifications.service.js';
+import { reportError } from '../../lib/monitoring.js';
 
 /** Publishing happens on `live/<username>`; viewers read the same path over HLS. */
 export const PUBLISH_PATH = /^live\/([a-z0-9_]{3,30})$/;
@@ -66,13 +67,41 @@ export async function authorizePublish(body: MediaAuthRequest): Promise<boolean>
   const stream = await prisma.stream.findFirst({
     where: {
       userId,
+      user: { username, suspendedAt: null },
       ...(streamId ? { id: streamId } : {}),
-      status: { in: ['STARTING', 'LIVE'] },
-      user: { username }
+      status: { in: ['STARTING', 'LIVE'] }
     },
     select: { id: true }
   });
   return stream !== null;
+}
+
+/** Short cache so HLS passthrough requests don't each hit the database. */
+const readCache = new Map<string, { allowed: boolean; at: number }>();
+const READ_CACHE_MS = 10_000;
+
+/**
+ * Decides whether a viewer may read `path` directly from MediaMTX (single-quality HLS
+ * passthrough or WebRTC). RTSP is only reachable inside the Docker network (the
+ * transcoder), so it is always allowed. Over HLS/WebRTC, a channel's path is readable
+ * unless its current broadcast is PRIVATE — private streams are only playable through
+ * the signed multi-quality origin.
+ */
+export async function authorizeRead(body: MediaAuthRequest): Promise<boolean> {
+  if (body.protocol === 'rtsp') return true;
+  const match = PUBLISH_PATH.exec(body.path ?? '');
+  if (!match) return false;
+  const username = match[1];
+  const cached = readCache.get(username);
+  if (cached && Date.now() - cached.at < READ_CACHE_MS) return cached.allowed;
+  const privateLive = await prisma.stream.findFirst({
+    where: { user: { username }, status: { in: ['STARTING', 'LIVE'] }, visibility: 'PRIVATE' },
+    select: { id: true }
+  });
+  const allowed = privateLive === null;
+  readCache.set(username, { allowed, at: Date.now() });
+  if (readCache.size > 5000) readCache.clear();
+  return allowed;
 }
 
 /** Callback target for MediaMTX `authMethod: http`. Not part of the public API. */
@@ -86,12 +115,15 @@ export function createMediaAuthRouter(): Router {
     }
     const body = (req.body ?? {}) as MediaAuthRequest;
     try {
-      // Reads (HLS/WebRTC playback) are excluded from HTTP auth in mediamtx.yml; any other
-      // non-publish action reaching here is denied.
-      const allowed = body.action === 'publish' && (await authorizePublish(body));
+      const allowed =
+        body.action === 'publish'
+          ? await authorizePublish(body)
+          : body.action === 'read'
+            ? await authorizeRead(body)
+            : false;
       res.status(allowed ? 200 : 401).end();
     } catch (err) {
-      console.error('[MediaAuth] error:', err instanceof Error ? err.message : err);
+      reportError(err, '[MediaAuth] error');
       res.status(500).end();
     }
   });
@@ -107,10 +139,7 @@ export function createMediaAuthRouter(): Router {
       if (!recordingId) return void res.status(409).json({ success: false });
       res.json({ success: true, data: { recordingId } });
     } catch (err) {
-      console.error(
-        '[MediaAuth] recording start failed:',
-        err instanceof Error ? err.message : err
-      );
+      reportError(err, '[MediaAuth] recording start failed');
       res.status(500).end();
     }
   });
@@ -127,10 +156,7 @@ export function createMediaAuthRouter(): Router {
       if (recording?.status === 'READY') await onRecordingReady(recording).catch(() => undefined);
       res.json({ success: true, data: { recording } });
     } catch (err) {
-      console.error(
-        '[MediaAuth] recording complete failed:',
-        err instanceof Error ? err.message : err
-      );
+      reportError(err, '[MediaAuth] recording complete failed');
       res.status(500).end();
     }
   });

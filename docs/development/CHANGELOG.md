@@ -14,6 +14,119 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — CI: fix a race creating the test database
+
+- **Type:** CI / Testing
+- **Status:** Validated. Branch `feat/launch-blockers` (PR #9).
+- **Changes made in this task:** `apps/api/scripts/run-tests.mjs` and `services/realtime/scripts/run-tests.mjs` now retry `prisma migrate deploy` up to 3 times. Turbo runs both suites in parallel, and on a fresh CI database both runners tried to create `<db>_test` at the same time. The loser failed with `P2002 Unique constraint failed on the fields: (datname)`; that was the PR #9 CI failure.
+- **Also:** CI now starts MinIO (`chainguard/minio`, bucket `streamline-media`) before the tests. The account test's avatar upload needs object storage and returned 500 in CI without it.
+- **Validation:** after dropping `streamline_test` locally and running both suites at once, the API runner logged "migrate failed (attempt 1), retrying…" and then passed (110). Realtime passed (14).
+
+### 2026-12-13 — Email verification prompt moved to Settings
+
+- **Type:** UI
+- **Status:** Validated. Branch `feat/launch-blockers`.
+- **Changes made in this task:**
+  - Removed the "Confirm your email" banner from the app shell, where it showed on every page. The prompt now lives in `components/app/VerifyBanner.tsx` and is shown only at the top of **Settings → Profile** while the email is unverified.
+  - Removed the now-unused `api` import from `AppShell.tsx`.
+  - No behaviour change: verification still doesn't gate any feature.
+- **Validation:** web typecheck and lint pass. Headless Chrome with a new unverified account: no banner on `/dashboard`; the banner shows in the Settings Profile card (screenshot checked).
+
+### 2026-12-13 — Launch blockers (6/6): structured logs, error monitoring, error pages
+
+- **Type:** Observability / Reliability / Frontend
+- **Status:** Validated. Branch `feat/launch-blockers`.
+- **Changes made in this task:**
+  - **API and realtime:** new `monitoring.ts` in each service (`apps/api/src/lib/`, `services/realtime/src/`):
+    - Pino logger: JSON in production, single-line pretty output in development (`pino-pretty`, dev dependency), silent in tests. Cookie, authorization and set-cookie headers are redacted.
+    - Optional Sentry (`@sentry/node`), enabled only when `SENTRY_DSN` is set. No tracing by default.
+    - `reportError()` logs the error and sends it to Sentry. Unhandled rejections and uncaught exceptions are also captured, and Sentry is flushed on shutdown.
+    - Every `console.*` call in both services (except the CLIs) now goes through the logger. Unexpected-error branches use `reportError`.
+  - **API middleware** (`middleware/observability.ts`):
+    - `pino-http` writes one log line per request, skipping health checks and heartbeats.
+    - `X-Request-Id`: a well-formed incoming id is reused, otherwise one is generated. It is echoed in the response and exposed through CORS.
+    - Unknown routes return a JSON 404 instead of the Express HTML page.
+    - Malformed JSON returns 400 `INVALID_JSON`, and oversized bodies return 413.
+    - The last-resort error handler returns a generic 500 that includes `requestId`.
+    - The `x-powered-by` header is disabled.
+  - **Web:**
+    - `app/not-found.tsx`: a branded 404 inside the app shell.
+    - `app/(app)/error.tsx`: an error boundary that keeps the shell and offers "Try again".
+    - `app/global-error.tsx`.
+  - **Config:** `LOG_LEVEL` and `SENTRY_DSN` added to the env examples and to `docker-compose.prod.yml`. `DEPLOYMENT.md` has a new "Logs and error monitoring" section.
+- **Validation:**
+  - Tests: API 110 passing (new `observability.test.ts`), realtime 14, web 18 (with `.env` loaded), transcoder 21.
+  - Lint, typecheck and Prettier pass.
+  - A fake Sentry ingest endpoint received the error envelope from `reportError` with `NODE_ENV=production`, and the JSON log line contained the stack.
+  - Dev logs show `WARN: GET /nope 404 1ms`, and `/nope` returns `X-Request-Id`.
+  - Headless Chrome showed the branded 404 page (screenshot checked).
+- **Known limitations:**
+  - The web app has no Sentry SDK yet; browser errors only reach the error boundary and the console.
+  - The transcoder keeps its plain `console` logger.
+  - Logs go to stdout only; there is no log shipping or retention.
+
+### 2026-12-13 — Launch blockers (5/6): private streams — signed live playback
+
+- **Type:** Security / Media
+- **Status:** Validated. Branch `feat/launch-blockers`.
+- **Architectural decision:** [ADR-0009](../decisions/0009-signed-live-playback.md).
+- **Changes made in this task:**
+  - **API:** `lib/mediaSign.ts` signs live playback links: `/hls/<expires>/<sig>/<user>/master.m3u8`, hour-aligned, valid for 6–7 hours. It also generates unguessable live thumbnail keys (`thumbnails/live-<user>-<hmac>.jpg`). The MediaMTX auth callback now handles `read`: RTSP is allowed (internal only), and HLS/WebRTC reads are refused while the channel's broadcast is PRIVATE (10 s cache). Private streams no longer advertise the unsigned passthrough. New `HLS_SIGNING_SECRET`, required in production.
+  - **Media:** `infrastructure/nginx/hls-origin.conf` became `hls-origin.conf.template`, rendered by envsubst, with `secure_link` plus an internal rewrite; unsigned `/hls/<user>/…` now returns 404. In `mediamtx.yml`, `read` is no longer excluded from auth, and the unused internal read user was removed. The transcoder uploads live thumbnails under the HMAC key.
+  - **Web:** the watch page player restarts on a stable key (the URL without its signature), so the hourly re-signing doesn't interrupt playback. A 403/410 reloads with the latest link.
+  - **Config:** `HLS_SIGNING_SECRET` added to `.env`, `.env.example`, `.env.production.example`, both compose files, CI and `DEPLOYMENT.md`.
+- **Validation:** API tests 107 passing (new `media-sign.test.ts`, plus read-auth tests in `media.test.ts`); transcoder tests 21 passing (thumbnail-key vector shared with the API). Checked against the live stack with a private RTMP stream:
+  - Anonymous detail request: 404.
+  - Signed master, variant and segment: 200.
+  - Unsigned path: 404.
+  - Bad signature, tampered expiry, and a signature reused on another channel: 403.
+  - MediaMTX HLS passthrough: 401 while private, 200 after switching to public.
+  - HMAC thumbnail: 200; the old guessable name: 404.
+  - Headless Chrome played a public stream through signed links for 12 s across polling: 15 HLS responses, all 200, no reloads.
+- **Known limitations:**
+  - Anyone holding a signed link can share it until it expires.
+  - Safari's native HLS doesn't get the 403-reload path.
+  - The 10 s read cache means the passthrough can stay open for up to 10 s after a stream is switched to private.
+
+### 2026-12-13 — Launch blockers (4/6): reports and admin dashboard
+
+- **Type:** Feature / Trust & safety / Frontend
+- **Status:** Validated. Branch `feat/launch-blockers`.
+- **Changes made in this task:**
+  - **API:** `POST /reports` (stream, chat message or user; reasons spam/harassment/hate/sexual/violence/self_harm/other; snapshot of the message or title; duplicate open reports collapse; no self-reports; 20/hour). `/admin/*` behind `requireAdmin` (`User.role = ADMIN`): overview counts, reports queue (open/resolved/dismissed, resolve/dismiss), user search, suspend (revokes sessions, ends live broadcasts, blocks sign-in; admins and self protected) / unsuspend, all live streams (any visibility), force-end. Suspended creators are refused by the publish-auth callback. `streamsService.listAllLive/forceEnd`. OpenAPI updated (`Admin` tag).
+  - **Testing:** API and realtime test runners use `--test-force-exit` (a Redis/HTTP handle kept the admin test process alive after all tests passed); `apps/api/tests/admin.test.ts` (5 tests).
+  - **Web:** `ReportDialog` (reason + details) from the watch page ("Report"), chat message menu ("Report message") and channel page; `/admin` page (overview cards, reports queue with end-stream / suspend-user / resolve / dismiss, users table with search and suspend/unsuspend, live streams with force-end); "Platform → Admin" in the sidebar only for admins. Channel header shows display name, bio and avatar. Fixed top-bar titles for admin/account pages.
+- **Validation:** API suite 104 passing (≈4 s). Headless Chrome: viewer reported a live stream ("hate", with note) → admin saw it in the queue with context → "Suspend user" ended the live stream (status ENDED) and the creator's login returned `ACCOUNT_SUSPENDED`; Admin link visible for the admin only (screenshot checked).
+- **Known limitations:** no email to reported/suspended users; reports of chat messages need the message to be persisted (batched every 300 ms).
+
+### 2026-12-13 — Launch blockers (3/6): rate limits shared through Redis
+
+- **Type:** Security / Scalability
+- **Status:** Validated. Branch `feat/launch-blockers`.
+- **Changes made in this task:** `apps/api/src/middleware/rateLimit.ts` now keeps counters in Redis (`rl:<route>:<ip>`, atomic INCR + expiry) so login, signup, password reset, follow, heartbeat and other limits hold across API instances and restarts; falls back to the previous in-process store when Redis is unavailable and in tests (each test file is its own process).
+- **Validation:** `POST /auth/forgot-password` (limit 5 / 15 min) returned 200×5 then 429; the Redis key held count 6 with ~15 min TTL; after restarting the API the next request was still 429. API test suite passes.
+
+### 2026-12-13 — Launch blockers (2/6): real stream and recording thumbnails
+
+- **Type:** Feature / Media / Frontend
+- **Status:** Validated. Branch `feat/launch-blockers`.
+- **Changes made in this task:** `services/media/transcoder/src/thumbnails.ts` — every 30 s, for each running ladder, decode one frame of the newest lowest-rendition segment to a 640px JPEG and upload `thumbnails/<username>.jpg`; the first frame of each recording is also stored as `thumbnails/rec-<recordingId>.jpg`. `StreamDTO.thumbnailUrl` (LIVE only) and `RecordingDTO.thumbnailUrl`; recording deletion removes its cover. Web `ThumbImage` overlays the real image on cards (stream, recording, Discover featured, Recordings table) with a 30 s cache-buster for live and falls back to the gradient if missing. `MAIL_FROM` values are now quoted in env files (unquoted `<…>` broke shell `source .env`). Dropped the unused `streams.thumbnail_at` column from the (unmerged) launch-blockers migration.
+- **Validation:** live RTMP feed → `/img/thumbnails/<user>.jpg` served (200, image/jpeg, ~15 KB, visually checked) within 50 s; recording finalised with a cover (`rec-<id>.jpg`, 200). Transcoder 20 and API tests pass.
+- **Known limitations:** thumbnails exist only for streams with a ladder slot; the first ~30 s of a broadcast show the gradient.
+
+### 2026-12-13 — Launch blockers (1/6): accounts — email, password reset, verification, sessions, profile
+
+- **Type:** Feature / Security / Database / Frontend
+- **Status:** Validated. Branch `feat/launch-blockers`.
+- **Changes made in this task:**
+  - **Database:** migration `20261213190000_launch_blockers` (all launch-blocker schema: `users.email_verified_at/display_name/bio/avatar_key/suspended_at`, `streams.thumbnail_at`, `auth_tokens`, `reports`).
+  - **Email:** `apps/api/src/lib/mailer.ts` (nodemailer over `SMTP_URL`; logs when unset; test outbox when `NODE_ENV=test`), branded HTML emails; **Mailpit** added to `docker-compose.yml` (inbox http://localhost:8025); `SMTP_URL`/`MAIL_FROM` in `.env.example`, `.env.production.example`, prod compose.
+  - **API:** `modules/account` — `POST /auth/forgot-password` (no account enumeration), `/auth/reset-password` (single-use 1 h token, revokes sessions), `/auth/verify-email` (48 h token), `/auth/resend-verification`, `/auth/change-password` (keeps this browser signed in, signs out others), `/auth/logout-all`, `PATCH /account/profile`, `PUT/DELETE /account/avatar` (PNG/JPEG/WebP by magic bytes, ≤2 MB, stored in MinIO), `DELETE /account`. Signup sends a verification email. Suspended accounts cannot sign in or use sessions. Shared `lib/user.ts` `toSafeUser` (SafeUser gains displayName, bio, avatarUrl, emailVerified, role). Channel profiles expose displayName/bio/avatarUrl. OpenAPI updated.
+  - **Storage/infra:** one public-read bucket policy for `recordings/*`, `avatars/*`, `thumbnails/*` applied by both API (startup) and transcoder; HLS origin serves `/img/(avatars|thumbnails)/…`; Caddy routes `/img/*`.
+  - **Web:** `/forgot-password`, `/reset-password`, `/verify-email` pages; unverified-email banner with resend; Settings rebuilt (avatar upload/remove, display name, bio, change password, sign out everywhere, delete account); real avatar images in `Avatar`; "Forgot password?" link on login.
+- **Validation:** `apps/api/tests/account.test.ts` (7 tests) and OpenAPI coverage pass; curl end to end with Mailpit; headless Chrome: signup → banner → emailed link verifies → avatar upload shown in settings and sidebar → profile save → change password → forgot/reset via emailed link → login with new password; no page errors.
+- **Known limitations:** deleting an account leaves its recording files and avatar in object storage (rows are removed); no email change flow yet.
+
 ### 2026-12-13 — Phase 6: CI, OpenAPI docs, production deployment, load testing
 
 - **Type:** Infrastructure / DevOps / Documentation / Testing / Bug fixes

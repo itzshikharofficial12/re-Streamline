@@ -15,13 +15,20 @@ enum UserRole {
 }
 
 model User {
-  id           String   @id @default(uuid())
-  email        String   @unique
-  username     String   @unique
-  passwordHash String   @map("password_hash")
-  role         UserRole @default(USER)
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  id              String    @id @default(uuid())
+  email           String    @unique
+  username        String    @unique
+  passwordHash    String    @map("password_hash")
+  emailVerifiedAt DateTime? @map("email_verified_at")
+  displayName     String?   @map("display_name")
+  bio             String?
+  /// Object-storage key of the current avatar image (avatars/...).
+  avatarKey       String?   @map("avatar_key")
+  /// Set by a platform admin: the account cannot sign in or broadcast.
+  suspendedAt     DateTime? @map("suspended_at")
+  role            UserRole  @default(USER)
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
 
   refreshSessions    RefreshSession[]
   streams            Stream[]
@@ -33,6 +40,9 @@ model User {
   bansReceived       ChannelBan[]         @relation("BannedUser")
   bansIssued         ChannelBan[]         @relation("BannedInChannel")
   chatSettings       ChannelChatSettings?
+  authTokens         AuthToken[]
+  reportsFiled       Report[]             @relation("Reporter")
+  reportsAgainst     Report[]             @relation("ReportedUser")
   recordings         Recording[]
   notifications      Notification[]       @relation("NotificationRecipient")
   notificationsActed Notification[]       @relation("NotificationActor")
@@ -284,4 +294,64 @@ model Notification {
   @@index([userId, createdAt])
   @@index([userId, readAt])
   @@map("notifications")
+}
+
+enum AuthTokenType {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+
+  @@map("auth_token_type")
+}
+
+/// Single-use emailed tokens. Only a SHA-256 hash is stored.
+model AuthToken {
+  id        String        @id @default(uuid())
+  userId    String        @map("user_id")
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      AuthTokenType
+  tokenHash String        @unique @map("token_hash")
+  expiresAt DateTime      @map("expires_at")
+  usedAt    DateTime?     @map("used_at")
+  createdAt DateTime      @default(now()) @map("created_at")
+
+  @@index([userId, type])
+  @@map("auth_tokens")
+}
+
+enum ReportTarget {
+  STREAM
+  MESSAGE
+  USER
+
+  @@map("report_target")
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+
+  @@map("report_status")
+}
+
+model Report {
+  id           String       @id @default(uuid())
+  reporterId   String       @map("reporter_id")
+  reporter     User         @relation("Reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  targetType   ReportTarget @map("target_type")
+  targetUserId String       @map("target_user_id")
+  targetUser   User         @relation("ReportedUser", fields: [targetUserId], references: [id], onDelete: Cascade)
+  streamId     String?      @map("stream_id")
+  messageId    String?      @map("message_id")
+  /// Snapshot of the reported content (e.g. the chat message text) at report time.
+  excerpt      String?
+  reason       String
+  details      String?
+  status       ReportStatus @default(OPEN)
+  resolvedById String?      @map("resolved_by_id")
+  resolvedAt   DateTime?    @map("resolved_at")
+  createdAt    DateTime     @default(now()) @map("created_at")
+
+  @@index([status, createdAt])
+  @@map("reports")
 }

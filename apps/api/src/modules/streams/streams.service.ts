@@ -2,7 +2,9 @@ import crypto from 'node:crypto';
 import { prisma, Prisma } from '@streamline/database';
 import { signPublishToken } from '@streamline/auth';
 import { config } from '../../config/env.js';
+import { liveThumbnailKey, signedLivePath } from '../../lib/mediaSign.js';
 import { mediaMtx } from '../media/mediamtx.client.js';
+import { imageUrl } from '../../lib/user.js';
 import { getLadderStates, type LadderState } from '../media/ladder.state.js';
 import { clearViewers, getViewerCounts, recordHeartbeat } from '../viewers/viewers.service.js';
 import type {
@@ -37,14 +39,18 @@ const streamInclude = {
 type StreamRow = Prisma.StreamGetPayload<{ include: typeof streamInclude }>;
 
 function playback(s: StreamRow, ladder: LadderState | undefined) {
-  if (s.status !== 'LIVE') return { playbackUrl: null, qualities: [] as string[] };
+  const none = { playbackUrl: null, qualities: [] as string[] };
+  if (s.status !== 'LIVE') return none;
   const user = s.user.username;
   if (ladder) {
     return {
-      playbackUrl: `${config.media.hlsOriginUrl}/hls/${user}/master.m3u8`,
+      playbackUrl: `${config.media.hlsOriginUrl}${signedLivePath(user)}/master.m3u8`,
       qualities: ladder.renditions.map((r) => r.name)
     };
   }
+  // The single-quality passthrough is unsigned (MediaMTX refuses it for private streams),
+  // so private streams wait for the signed multi-quality ladder.
+  if (s.visibility === 'PRIVATE') return none;
   return { playbackUrl: `${config.media.hlsUrl}/live/${user}/index.m3u8`, qualities: ['source'] };
 }
 
@@ -60,6 +66,7 @@ function toDTO(s: StreamRow, ladder?: LadderState, viewerCount = 0): StreamDTO {
     category: s.category,
     creator: s.user,
     ...playback(s, ladder),
+    thumbnailUrl: live ? imageUrl(liveThumbnailKey(s.user.username)) : null,
     viewerCount: live ? viewerCount : 0,
     peakViewers: Math.max(s.peakViewers, live ? viewerCount : 0),
     reconnecting: live && s.disconnectedAt !== null,
@@ -290,6 +297,24 @@ export class StreamsService {
   }
 
   /** Ends a broadcast and disconnects the publisher. */
+  /** Every live stream regardless of visibility (platform admins only). */
+  async listAllLive(): Promise<StreamDTO[]> {
+    const rows = await prisma.stream.findMany({
+      where: { status: { in: ['STARTING', 'LIVE'] } },
+      include: streamInclude,
+      orderBy: { startedAt: 'desc' },
+      take: 200
+    });
+    return toDTOs(rows);
+  }
+
+  /** Ends a broadcast as a platform admin (no ownership check). */
+  async forceEnd(id: string): Promise<StreamDTO> {
+    const stream = await prisma.stream.findUnique({ where: { id } });
+    if (!stream) throw new StreamError(404, 'STREAM_NOT_FOUND', 'Stream not found');
+    return this.end(id, stream.userId);
+  }
+
   async end(id: string, userId: string): Promise<StreamDTO> {
     const stream = await this.getOwned(id, userId);
     if (stream.status !== 'STARTING' && stream.status !== 'LIVE') {

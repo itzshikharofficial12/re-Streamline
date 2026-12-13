@@ -9,6 +9,7 @@ import {
   EmptyState,
   RecordingCard,
   StreamCard,
+  ThumbImage,
   formatViewers,
   thumbStyle
 } from '../../../components/app/ui';
@@ -75,6 +76,7 @@ export default function DiscoverPage() {
       ) : featured ? (
         <div className="sl-card sl-feature">
           <Link href={`/watch/${featured.id}`} className="sl-thumb" style={thumbStyle(featured.id)}>
+            <ThumbImage src={featured.thumbnailUrl} live />
             <span className="sl-badge sl-badge-live sl-thumb-tl">Live</span>
             <span className="sl-thumb-bl">
               {featured.reconnecting

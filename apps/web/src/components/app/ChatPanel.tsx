@@ -7,6 +7,7 @@ import { CHAT_MESSAGE_MAX_LENGTH } from '@streamline/validation';
 import { useChat } from '../../lib/chat';
 import { useSession } from '../../lib/session';
 import { Icon } from './Icon';
+import { ReportDialog } from './ReportDialog';
 
 const NAME_COLORS = [
   '#5B46F5',
@@ -63,6 +64,7 @@ export function ChatPanel({
   const chat = useChat(streamId, loading ? undefined : (user?.id ?? null));
   const [draft, setDraft] = useState('');
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [reportId, setReportId] = useState<string | null>(null);
   const [atBottom, setAtBottom] = useState(true);
   const listRef = useRef<HTMLDivElement>(null);
   const until = chat.me?.restriction?.until ?? null;
@@ -108,6 +110,7 @@ export function ChatPanel({
       items.push({ label: 'Timeout 10 min', run: () => void chat.timeout(m.user.id, 600) });
       items.push({ label: 'Ban from chat', danger: true, run: () => void chat.ban(m.user.id) });
     }
+    if (user && !own) items.push({ label: 'Report message', run: () => setReportId(m.id) });
     return items;
   };
 
@@ -246,6 +249,12 @@ export function ChatPanel({
             {cooldown > 0 ? `${cooldown}s` : 'Chat'}
           </button>
         </form>
+      )}
+      {reportId && (
+        <ReportDialog
+          target={{ targetType: 'MESSAGE', messageId: reportId, label: 'message' }}
+          onClose={() => setReportId(null)}
+        />
       )}
       {RANK[myRole ?? 'viewer'] > 0 && (
         <div className="sl-chat-modnote">You can moderate this chat: use ⋯ on a message.</div>

@@ -20,6 +20,11 @@ export interface AppConfig {
     expiresDays: number;
   };
   redisUrl: string;
+  mail: {
+    /** smtp://user:pass@host:port (Mailpit locally). Empty = log emails instead of sending. */
+    smtpUrl: string;
+    from: string;
+  };
   s3: {
     endpoint: string;
     region: string;
@@ -35,6 +40,8 @@ export interface AppConfig {
     apiUrl: string;
     hlsOriginUrl: string;
     hlsUrl: string;
+    /** Shared with the HLS origin (nginx secure_link) and the transcoder (thumbnail names). */
+    hlsSigningSecret: string;
     webrtcUrl: string;
     rtmpUrl: string;
     authSecret: string;
@@ -65,6 +72,11 @@ if (process.env.NODE_ENV === 'production' && !process.env.MEDIA_AUTH_SECRET) {
   throw new Error('FATAL: MEDIA_AUTH_SECRET must be set in production');
 }
 
+const hlsSigningSecret = process.env.HLS_SIGNING_SECRET || 'streamline_dev_hls_signing_secret';
+if (process.env.NODE_ENV === 'production' && !process.env.HLS_SIGNING_SECRET) {
+  throw new Error('FATAL: HLS_SIGNING_SECRET must be set in production');
+}
+
 export const config: AppConfig = {
   port: Number(process.env.API_PORT || process.env.PORT || 4000),
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:3000',
@@ -78,6 +90,10 @@ export const config: AppConfig = {
     expiresDays: Number(process.env.REFRESH_TOKEN_EXPIRES_DAYS || 30)
   },
   redisUrl: process.env.REDIS_URL || 'redis://localhost:6379',
+  mail: {
+    smtpUrl: process.env.SMTP_URL ?? '',
+    from: process.env.MAIL_FROM || 'StreamLine <no-reply@streamline.local>'
+  },
   s3: {
     endpoint: process.env.S3_ENDPOINT || 'http://localhost:9000',
     region: process.env.S3_REGION || 'us-east-1',
@@ -92,6 +108,7 @@ export const config: AppConfig = {
     apiUrl: process.env.MEDIAMTX_API_URL || 'http://localhost:9997',
     hlsOriginUrl: process.env.HLS_ORIGIN_URL || 'http://localhost:8080',
     hlsUrl: process.env.MEDIAMTX_HLS_URL || 'http://localhost:8888',
+    hlsSigningSecret,
     webrtcUrl: process.env.MEDIAMTX_WEBRTC_URL || 'http://localhost:8889',
     rtmpUrl: process.env.MEDIAMTX_RTMP_URL || 'rtmp://localhost:1935',
     authSecret: mediaAuthSecret,

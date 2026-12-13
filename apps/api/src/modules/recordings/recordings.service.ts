@@ -2,8 +2,10 @@ import { prisma, Prisma } from '@streamline/database';
 import type { RecordingDTO, RecordingListResponse } from '@streamline/types';
 import type { ListRecordingsQuery, RecordingCompleteInput } from '@streamline/validation';
 import { config } from '../../config/env.js';
-import { deletePrefix } from '../../lib/storage.js';
+import { deleteObject, deletePrefix } from '../../lib/storage.js';
+import { imageUrl } from '../../lib/user.js';
 import { StreamError } from '../streams/streams.service.js';
+import { reportError } from '../../lib/monitoring.js';
 
 const include = {
   stream: {
@@ -38,7 +40,8 @@ export function toRecordingDTO(r: Row): RecordingDTO {
     startedAt: r.startedAt.toISOString(),
     endedAt: r.endedAt?.toISOString() ?? null,
     playbackUrl:
-      r.status === 'READY' ? `${config.media.hlsOriginUrl}/vod/${r.id}/master.m3u8` : null
+      r.status === 'READY' ? `${config.media.hlsOriginUrl}/vod/${r.id}/master.m3u8` : null,
+    thumbnailUrl: imageUrl(`thumbnails/rec-${r.id}.jpg`)
   };
 }
 
@@ -100,11 +103,9 @@ export class RecordingsService {
       throw new StreamError(409, 'RECORDING_IN_PROGRESS', 'End the broadcast before deleting it');
     }
     await prisma.recording.delete({ where: { id } });
+    await deleteObject(`thumbnails/rec-${id}.jpg`).catch(() => undefined);
     await deletePrefix(`recordings/${id}/`).catch((err) =>
-      console.error(
-        '[Recordings] failed to delete objects:',
-        err instanceof Error ? err.message : err
-      )
+      reportError(err, '[Recordings] failed to delete objects')
     );
   }
 

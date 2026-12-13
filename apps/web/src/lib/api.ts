@@ -20,7 +20,10 @@ import type {
   AnalyticsOverview,
   AnalyticsRange,
   StreamAnalytics,
-  NotificationListResponse
+  NotificationListResponse,
+  ReportDTO,
+  AdminOverview,
+  AdminUser
 } from '@streamline/types';
 import type {
   SignupInput,
@@ -400,6 +403,111 @@ export const api = {
     },
     read: async (id: string): Promise<void> => {
       await api.post(`/notifications/${id}/read`);
+    }
+  },
+
+  reports: {
+    create: async (input: {
+      targetType: 'STREAM' | 'MESSAGE' | 'USER';
+      streamId?: string;
+      messageId?: string;
+      username?: string;
+      reason: string;
+      details?: string;
+    }) => (await api.post<{ success: true; data: { id: string } }>('/reports', input)).data
+  },
+
+  admin: {
+    overview: async () =>
+      (await api.get<{ success: true; data: AdminOverview }>('/admin/overview')).data,
+    reports: async (status = 'OPEN') =>
+      (
+        await api.get<{ success: true; data: { reports: ReportDTO[] } }>(
+          `/admin/reports?status=${status}`
+        )
+      ).data.reports,
+    closeReport: async (id: string, outcome: 'resolve' | 'dismiss') => {
+      await api.post(`/admin/reports/${id}/${outcome}`);
+    },
+    users: async (q = '') =>
+      (
+        await api.get<{ success: true; data: { users: AdminUser[] } }>(
+          `/admin/users?q=${encodeURIComponent(q)}`
+        )
+      ).data.users,
+    suspend: async (id: string) => {
+      await api.post(`/admin/users/${id}/suspend`);
+    },
+    unsuspend: async (id: string) => {
+      await api.post(`/admin/users/${id}/unsuspend`);
+    },
+    liveStreams: async () =>
+      (await api.get<{ success: true; data: { streams: StreamDTO[] } }>('/admin/streams')).data
+        .streams,
+    endStream: async (id: string) => {
+      await api.post(`/admin/streams/${id}/end`);
+    }
+  },
+
+  account: {
+    forgotPassword: async (email: string) =>
+      (
+        await api.post<{ success: true; data: { message: string } }>('/auth/forgot-password', {
+          email
+        })
+      ).data,
+    resetPassword: async (token: string, password: string) =>
+      (
+        await api.post<{ success: true; data: { message: string } }>('/auth/reset-password', {
+          token,
+          password
+        })
+      ).data,
+    verifyEmail: async (token: string) =>
+      (
+        await api.post<{ success: true; data: { message: string } }>('/auth/verify-email', {
+          token
+        })
+      ).data,
+    resendVerification: async () => {
+      await api.post('/auth/resend-verification');
+    },
+    changePassword: async (currentPassword: string, newPassword: string) =>
+      (
+        await api.post<{ success: true; data: { user: SafeUser; message: string } }>(
+          '/auth/change-password',
+          {
+            currentPassword,
+            newPassword
+          }
+        )
+      ).data,
+    logoutAll: async () => {
+      await api.post('/auth/logout-all');
+    },
+    updateProfile: async (patch: { displayName?: string | null; bio?: string | null }) =>
+      (await api.patch<{ success: true; data: { user: SafeUser } }>('/account/profile', patch)).data
+        .user,
+    uploadAvatar: async (file: File): Promise<SafeUser> => {
+      const res = await fetch(`${API_URL}/account/avatar`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': file.type, 'X-Requested-With': 'XMLHttpRequest' },
+        body: file
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok)
+        throw new ApiError(
+          data?.error?.message ?? 'Upload failed',
+          data?.error?.code ?? 'UPLOAD_FAILED',
+          res.status
+        );
+      return data.data.user;
+    },
+    removeAvatar: async () =>
+      (await api.delete<{ success: true; data: { user: SafeUser } }>('/account/avatar')).data.user,
+    deleteAccount: async () => {
+      await api.delete('/account');
     }
   },
 

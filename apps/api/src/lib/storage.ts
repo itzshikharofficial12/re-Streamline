@@ -1,4 +1,13 @@
-import { DeleteObjectsCommand, ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
+import {
+  DeleteObjectCommand,
+  DeleteObjectsCommand,
+  CreateBucketCommand,
+  HeadBucketCommand,
+  ListObjectsV2Command,
+  PutBucketPolicyCommand,
+  PutObjectCommand,
+  S3Client
+} from '@aws-sdk/client-s3';
 import { config } from '../config/env.js';
 
 let client: S3Client | null = null;
@@ -38,4 +47,51 @@ export async function deletePrefix(prefix: string): Promise<number> {
     token = page.IsTruncated ? page.NextContinuationToken : undefined;
   } while (token);
   return deleted;
+}
+
+export async function putObject(key: string, body: Uint8Array, contentType: string): Promise<void> {
+  await s3().send(
+    new PutObjectCommand({
+      Bucket: config.s3.bucket,
+      Key: key,
+      Body: body,
+      ContentType: contentType,
+      CacheControl: 'public, max-age=31536000, immutable'
+    })
+  );
+}
+
+export async function deleteObject(key: string): Promise<void> {
+  await s3().send(new DeleteObjectCommand({ Bucket: config.s3.bucket, Key: key }));
+}
+
+/**
+ * Ensures the bucket exists and that public media prefixes are anonymously readable.
+ * Kept identical to services/media/transcoder/src/storage.ts (both may apply it).
+ */
+export async function ensurePublicMedia(): Promise<void> {
+  const bucket = config.s3.bucket;
+  try {
+    await s3().send(new HeadBucketCommand({ Bucket: bucket }));
+  } catch {
+    await s3().send(new CreateBucketCommand({ Bucket: bucket }));
+  }
+  await s3().send(
+    new PutBucketPolicyCommand({
+      Bucket: bucket,
+      Policy: JSON.stringify({
+        Version: '2012-10-17',
+        Statement: [
+          {
+            Effect: 'Allow',
+            Principal: { AWS: ['*'] },
+            Action: ['s3:GetObject'],
+            Resource: ['recordings', 'avatars', 'thumbnails'].map(
+              (p) => `arn:aws:s3:::${bucket}/${p}/*`
+            )
+          }
+        ]
+      })
+    })
+  );
 }

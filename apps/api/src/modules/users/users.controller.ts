@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { usernameSchema } from '@streamline/validation';
 import { StreamError } from '../streams/streams.service.js';
 import { usersService } from './users.service.js';
+import { reportError } from '../../lib/monitoring.js';
 
 function fail(res: Response, err: unknown, ctx: string): void {
   if (err instanceof StreamError) {
@@ -10,10 +11,7 @@ function fail(res: Response, err: unknown, ctx: string): void {
       .json({ success: false, error: { code: err.code, message: err.message } });
     return;
   }
-  console.error(
-    `[UsersController.${ctx}] Unexpected error:`,
-    err instanceof Error ? err.message : err
-  );
+  reportError(err, `[UsersController.${ctx}] Unexpected error`);
   res.status(500).json({
     success: false,
     error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' }

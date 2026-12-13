@@ -3,6 +3,7 @@ import { listRecordingsQuerySchema, updateRecordingSchema } from '@streamline/va
 import { optionalAuth, requireAuth } from '../../middleware/auth.js';
 import { StreamError } from '../streams/streams.service.js';
 import { recordingsService as svc } from './recordings.service.js';
+import { reportError } from '../../lib/monitoring.js';
 
 function fail(res: Response, err: unknown): void {
   if (err instanceof StreamError) {
@@ -11,7 +12,7 @@ function fail(res: Response, err: unknown): void {
       .json({ success: false, error: { code: err.code, message: err.message } });
     return;
   }
-  console.error('[Recordings] Unexpected error:', err instanceof Error ? err.message : err);
+  reportError(err, '[Recordings] Unexpected error');
   res.status(500).json({
     success: false,
     error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' }

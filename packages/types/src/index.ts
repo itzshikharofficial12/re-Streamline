@@ -31,6 +31,11 @@ export interface SafeUser {
   id: string;
   email: string;
   username: string;
+  displayName: string | null;
+  bio: string | null;
+  avatarUrl: string | null;
+  emailVerified: boolean;
+  role: 'USER' | 'ADMIN';
   createdAt: string;
   updatedAt: string;
 }
@@ -86,6 +91,8 @@ export interface StreamDTO {
   playbackUrl: string | null;
   /** Available qualities while LIVE, e.g. ["720p","480p","360p"], or ["source"]. */
   qualities: string[];
+  /** Live preview image (refreshed every ~30 s); null unless LIVE. May 404 briefly after going live. */
+  thumbnailUrl: string | null;
   /** Current concurrent viewers (0 unless LIVE). */
   viewerCount: number;
   /** Highest concurrent viewers during the latest broadcast. */
@@ -137,6 +144,9 @@ export interface GoLiveResponse {
 export interface ChannelProfile {
   id: string;
   username: string;
+  displayName: string | null;
+  bio: string | null;
+  avatarUrl: string | null;
   createdAt: string;
   followerCount: number;
   followingCount: number;
@@ -301,6 +311,8 @@ export interface RecordingDTO {
   endedAt: string | null;
   /** HLS master playlist; set only when READY. */
   playbackUrl: string | null;
+  /** Cover image captured during the broadcast (may not exist for very short ones). */
+  thumbnailUrl: string | null;
 }
 
 export interface RecordingListResponse {
@@ -395,4 +407,53 @@ export const NOTIFICATIONS_CHANNEL = 'streamline:notifications';
 export interface NotificationPushEvent {
   userIds: string[];
   notification: Omit<NotificationDTO, 'id' | 'read'> & { id?: string };
+}
+
+/**
+ * Reports & admin (launch blockers)
+ */
+export const REPORT_REASONS = [
+  'spam',
+  'harassment',
+  'hate',
+  'sexual',
+  'violence',
+  'self_harm',
+  'other'
+] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+export type ReportTargetType = 'STREAM' | 'MESSAGE' | 'USER';
+
+export interface ReportDTO {
+  id: string;
+  targetType: ReportTargetType;
+  reason: string;
+  details: string | null;
+  excerpt: string | null;
+  status: 'OPEN' | 'RESOLVED' | 'DISMISSED';
+  reporter: { username: string };
+  targetUser: { id: string; username: string; suspended: boolean };
+  stream: { id: string; title: string; status: StreamStatus } | null;
+  messageId: string | null;
+  createdAt: string;
+}
+
+export interface AdminOverview {
+  users: number;
+  suspendedUsers: number;
+  liveStreams: number;
+  openReports: number;
+  recordings: number;
+  signupsLast7Days: number;
+}
+
+export interface AdminUser {
+  id: string;
+  username: string;
+  email: string;
+  role: 'USER' | 'ADMIN';
+  emailVerified: boolean;
+  suspended: boolean;
+  streams: number;
+  createdAt: string;
 }

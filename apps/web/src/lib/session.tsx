@@ -9,12 +9,15 @@ interface Session {
   user: SafeUser | null;
   loading: boolean;
   logout: () => Promise<void>;
+  /** Replace the cached user after a profile/account change. */
+  setUser: (u: SafeUser | null) => void;
 }
 
 const SessionContext = createContext<Session>({
   user: null,
   loading: true,
-  logout: async () => undefined
+  logout: async () => undefined,
+  setUser: () => undefined
 });
 
 /** Loads the signed-in user once for the whole app shell. */
@@ -46,7 +49,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [router]);
 
   return (
-    <SessionContext.Provider value={{ user, loading, logout }}>{children}</SessionContext.Provider>
+    <SessionContext.Provider value={{ user, loading, logout, setUser }}>
+      {children}
+    </SessionContext.Provider>
   );
 }
 
