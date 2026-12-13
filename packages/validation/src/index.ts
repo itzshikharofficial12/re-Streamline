@@ -99,7 +99,11 @@ export const createStreamSchema = z.object({
     .nullable()
     .optional(),
   /** Planned start time (ISO 8601). */
-  scheduledFor: z.string().datetime({ offset: true, message: 'Invalid date' }).nullable().optional(),
+  scheduledFor: z
+    .string()
+    .datetime({ offset: true, message: 'Invalid date' })
+    .nullable()
+    .optional(),
   isMature: z.boolean().optional(),
   recordReplay: z.boolean().optional(),
   paidPromotion: z.boolean().optional()
