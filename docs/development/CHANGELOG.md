@@ -14,6 +14,37 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — Discover page and viewer sidebar redesign
+
+- **Type:** Frontend / UX
+- **Status:** Validated, awaiting owner review. Branch `feat/ui-foundation` (PR #10).
+- **Changes made in this task:**
+  - **Viewer sidebar** (`components/shell/ViewerShell.tsx`):
+    - Larger nav items (Discover, Following, Browse).
+    - A **Categories** section with a coloured icon per category (`lib/categories.tsx`) and a live count. It fills the sidebar even with no follows.
+    - **Followed channels** appear only once you follow someone (live first, up to 8).
+    - **Bottom of the sidebar:**
+      - A gradient-bordered **Creator Studio** card ("Go live, analytics, recordings").
+      - **Admin console** for staff, with a Super/Staff badge.
+      - A **profile row** (avatar, name, @username → your channel) with a **Settings gear**.
+      - Guests see a "Stream on StreamLine" card plus Log in / Sign up.
+    - **Header:** on desktop the avatar menu is hidden because the profile is in the sidebar. It stays on small screens.
+  - **Discover page** (rewritten on TanStack Query; the live list is shared with the sidebar through one query key):
+    - **Hero that never looks empty:** the most-watched **live** stream; otherwise the **latest replay** ("Nobody's live right now · catch up on the latest", with Watch replay / Go live yourself); otherwise a welcome hero.
+    - **Live channels** grid, only when more than one stream is live.
+    - **Browse by category**: a 4×2 tile grid with a tint per category and "N live now / Browse replays".
+    - **Recent replays**.
+    - A **creator call-to-action band** (Open Creator Studio / Start streaming).
+    - The filter chips were replaced by the category tiles and the sidebar categories.
+- **Validation:**
+  - Web typecheck and lint pass.
+  - Headless Chrome screenshots checked:
+    - Guest (replay hero, sign-up card).
+    - Signed-in super admin with 2 follows (followed channels, Creator Studio card, Admin console, profile + gear).
+    - Light theme, and a 420px phone width.
+    - A **real live RTMP stream** in Tech & Coding: live hero with the thumbnail, "Live now · Tech & Coding", the sidebar showing "Tech & Coding ● 1" and the tile "1 live now".
+  - Temporary test accounts were deleted.
+
 ### 2026-12-13 — UI refactor (5/6): super admin, staff by email, audit log, categories, Admin console pages
 
 - **Type:** Feature / Backend / Frontend / Data
