@@ -4,10 +4,9 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Clapperboard, Eye, Play, Radio, Video } from 'lucide-react';
-import type { CategoryDTO, RecordingDTO, StreamDTO } from '@streamline/types';
+import type { RecordingDTO, StreamDTO } from '@streamline/types';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
-import { categoryMeta } from '@/lib/categories';
 import {
   Avatar,
   RecordingCard,
@@ -19,6 +18,7 @@ import {
 } from '@/components/app/ui';
 import { CardGridSkeleton, Skeleton } from '@/components/app/primitives';
 import { useLiveStreams } from '@/components/shell/ViewerShell';
+import { CategoryTiles } from '@/components/app/CategoryTiles';
 
 function timeAgo(iso: string): string {
   const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
@@ -179,36 +179,6 @@ function WelcomeHero({ signedIn }: { signedIn: boolean }) {
         {signedIn ? 'Go live' : 'Create an account'}
       </Link>
     </section>
-  );
-}
-
-function CategoryTiles({ categories, live }: { categories: CategoryDTO[]; live: StreamDTO[] }) {
-  const counts = new Map<string, number>();
-  for (const s of live)
-    if (s.category) counts.set(s.category.slug, (counts.get(s.category.slug) ?? 0) + 1);
-  return (
-    <div className="sl-cat-grid">
-      {categories.map((c) => {
-        const { icon: CatIcon, tint } = categoryMeta(c.slug);
-        const n = counts.get(c.slug) ?? 0;
-        return (
-          <Link
-            key={c.id}
-            href={`/browse?category=${c.slug}`}
-            className="sl-cat-tile"
-            style={{ ['--tint' as string]: tint }}
-          >
-            <span className="sl-cat-tile-ic">
-              <CatIcon size={22} />
-            </span>
-            <span className="sl-cat-tile-text">
-              <b>{c.name}</b>
-              <small>{n > 0 ? `${n} live now` : 'Browse replays'}</small>
-            </span>
-          </Link>
-        );
-      })}
-    </div>
   );
 }
 

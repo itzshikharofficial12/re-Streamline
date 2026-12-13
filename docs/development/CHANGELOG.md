@@ -14,6 +14,56 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — Following page: remove the category sections
+
+- **Type:** Frontend / UX
+- **Status:** Validated, awaiting owner review.
+- **Changes made in this task:** removed the "Find more channels" rail card (category chips plus notification tip) and the "Explore more channels" category-tile section from the Following page, as the owner requested. Their unused CSS was deleted too. The header "All ▾" category menu stays. `CategoryTiles` is still used on Discover.
+- **Validation:** web typecheck and lint pass. Headless Chrome full-page screenshot checked (account following 2 channels). The temporary account was deleted.
+
+### 2026-12-13 — Following page: spacing, compact status pills, no empty areas
+
+- **Type:** Frontend / UX
+- **Status:** Validated, awaiting owner review.
+- **Changes made in this task:**
+  - **Spacing:**
+    - More room below the top bar on every viewer page (`.sl-top` bottom padding 18 → 28px), so the All/Search row no longer crowds the page title.
+    - Larger section gaps on Following (40px).
+  - **Status messages:** the full-width "Nobody you follow is live" strip and the "no replays yet" strip are now compact inline pills (`.sl-status-pill`).
+  - **No empty areas:**
+    - The main column ends with **Explore more channels**, the category tiles.
+    - The right column is a sticky stack: **Channels you follow**, then a **Find more channels** card (category chips plus a "you get a notification when a channel goes live" tip).
+    - `CategoryTiles` moved to `components/app/CategoryTiles.tsx`, shared by Discover and Following.
+- **Validation:** web typecheck and lint pass. Headless Chrome (account following 2 channels): viewport and full-page screenshots checked; no page errors. The temporary account was deleted.
+
+### 2026-12-13 — Following page redesign
+
+- **Type:** Frontend / UX
+- **Status:** Validated, awaiting owner review.
+- **Changes made in this task** (`app/(platform)/(viewer)/following/page.tsx`, rewritten on TanStack Query; no API changes):
+  - **Two-column layout:** a main feed plus a sticky **right rail**. Below 1280px it stacks, with the rail on top.
+  - **Rail — "Channels you follow":**
+    - A stacked list with avatar, name, and either "● Live · title" or the date followed. Live channels come first, then alphabetical.
+    - The header shows the count and how many are live.
+    - A filter box appears when following more than 8.
+    - A hover **unfollow** button with a toast.
+  - **Main feed:**
+    - A header ("Following · N channels · M live now").
+    - **Live now:** stream cards, or a compact one-line status ("Nobody you follow is live right now. We'll notify you the moment they go live.") instead of the big empty banner.
+    - **Latest from your channels:** replays from up to 12 followed creators, merged newest first (up to 12, 3 per row).
+    - **Channels you might like:** creators with recent replays whom you don't follow (excluding yourself), as vertical cards with a one-click **Follow** that refreshes the page data.
+  - **Empty states:**
+    - New accounts see a "Build your feed" card plus suggestions.
+    - Guests see a sign-in intro.
+  - The header and sidebar are unchanged, as requested.
+- **Validation:**
+  - Web typecheck and lint pass.
+  - Headless Chrome:
+    - **New account:** 3 suggestions, empty rail; following from a suggestion updates the rail.
+    - **Following 10:** "10 channels · 0 live now", 3 replays, rail of 10 with the filter ("shikhar" leaves 2 rows), unfollow shows the "Unfollowed shikhar" toast.
+    - Screenshots checked (after fixing cramped suggestion cards and oversized replay cards).
+  - Temporary accounts were deleted.
+
 ### 2026-12-13 — Sidebar shows only the 2 most recent replays
 
 - **Type:** Frontend / UX
