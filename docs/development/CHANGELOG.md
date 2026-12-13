@@ -14,6 +14,27 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-14 — Stream manager redesign
+
+- **Type:** Frontend / UX
+- **Status:** Validated, awaiting owner review. Branch `feat/viewer-stream-details`.
+- **Changes made in this task** (`/studio/[id]`; publishing, reconnect and OBS logic unchanged):
+  - **Control bar:** thumbnail (hidden until the first live frame exists), status pill, a **live timer**, live viewers, title and key facts (category · visibility · language · 18+), with **Watch page**, **Edit details**, and a large **Go live** (red, pulsing dot) / **End stream** button.
+  - **Preview panel:** the **Browser camera / OBS** switch moved into its header (disabled while broadcasting).
+    - **Browser camera:** camera preview only (mic/camera toggles, an on-preview LIVE tag and Reconnect); no stream key shown.
+    - **OBS:** numbered setup steps, server with copy, the **stream key** (generate / rotate with confirmation, shown once, copy) and recommended encoder settings.
+  - **Stream health:** an overall rating pill (Excellent / Fair — low bitrate / Poor — packet loss / Receiving video / Waiting for OBS / not connected), six icon tiles (viewers, peak, bitrate, frame rate, resolution, packet loss) and viewer quality chips.
+  - **Stream details:** a structured overview with the thumbnail (custom vs live frame), title, full description and tags, plus a two-column list: category, visibility, language, schedule, audience, paid promotion, replay, created, last live, peak viewers. **Edit details** opens the full form.
+  - **Live chat** is first in the sticky right column at near-full viewport height, so no scrolling is needed. The separate stream-key card was removed; a small note points to OBS mode and Settings.
+  - The inline settings form (and its categories/form state) was removed in favour of the Edit details page. The new classes avoid an old unused `.sl-details` rule.
+- **Validation:**
+  - Web typecheck and lint pass.
+  - Headless Chrome, as the owner of a stream with full details:
+    - The details list renders all 10 fields.
+    - OBS mode → Generate key shows the server and key.
+    - **Go live via a real RTMP encoder:** the control bar showed "Live 0:00:06", health read "Receiving video", the button became "End stream", and ending returned it to "Go live".
+    - Screenshots checked. The temporary account was deleted.
+
 ### 2026-12-14 — Viewers see stream details: 18+ gate, paid promotion, language, upcoming
 
 - **Type:** Feature / Frontend / Backend
