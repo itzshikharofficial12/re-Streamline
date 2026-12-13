@@ -209,7 +209,7 @@ export default function SignupPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} action="javascript:void(0);" noValidate>
+          <form onSubmit={handleSubmit} noValidate>
             {/* Name Field */}
             <div className="auth-field">
               <label htmlFor="name" className="auth-label">

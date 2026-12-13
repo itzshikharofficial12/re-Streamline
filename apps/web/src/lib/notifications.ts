@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { NotificationPushEvent } from '@streamline/types';
 import { api } from './api';
 import { ensureSocketIdentity, getSocket } from './chat';
@@ -45,13 +45,9 @@ export function useNotifications(userId: string | null | undefined) {
     };
   }, [userId]);
 
-  useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(null), 6000);
-    return () => clearTimeout(t);
-  }, [toast]);
-
-  return { unread, toast, dismissToast: () => setToast(null) };
+  // The shell shows the pushed notification as a toast, then clears it here.
+  const dismissToast = useCallback(() => setToast(null), []);
+  return { unread, toast, dismissToast };
 }
 
 export function notificationText(n: {

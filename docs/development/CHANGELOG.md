@@ -14,6 +14,33 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — UI refactor (1/6): foundation — theme, fonts, icons, toasts, primitives
+
+- **Type:** Frontend / Architecture
+- **Status:** Validated. Branch `feat/ui-foundation`.
+- **Architectural decision:** [ADR-0010](../decisions/0010-ui-foundation-libraries.md). We keep our own CSS (Option A) and add focused libraries.
+- **Changes made in this task:**
+  - **Libraries:** added `next-themes`, `geist`, `lucide-react`, `sonner`, `@tanstack/react-query`, and the Radix dropdown-menu, dialog and tooltip packages to `apps/web`.
+  - **Providers:** `components/Providers.tsx` sets up the theme (dark by default; `data-theme` on `<html>`; same `sl-theme` storage key, so saved choices carry over), the Query client and the tooltip provider. It is wired into the root layout.
+  - **Fonts:** Geist Sans and Geist Mono replace Inter in the app.
+  - **Icons:** `Icon` now renders lucide icons behind the same `name` API, so no page changes were needed.
+  - **Primitives:** new `components/app/primitives.tsx` with `Menu`/`MenuItem`, `Modal`, `Tip`, `Skeleton`/`CardSkeleton`/`CardGridSkeleton` and a re-exported `toast`. Overlays portal into the `.sl-app` root through `PortalContainer`.
+  - **Migrated:**
+    - The report dialog uses `Modal`: focus trap, Esc to close, labelled.
+    - The chat message ⋯ menu uses `Menu`, with keyboard navigation.
+    - Real-time notifications use sonner toasts with an "Open" action.
+    - The old custom toast, modal and chat-menu CSS was removed.
+  - **Theme toggle:** uses next-themes.
+  - **Fixes:** removed `action="javascript:void(0)"` from the login and signup forms, which caused a React warning.
+- **Validation:**
+  - Web typecheck, lint, tests (18 passing) and the production build pass. Shared first-load JS is unchanged at 87.4 kB.
+  - Headless Chrome:
+    - Dark by default; the light toggle persists across a reload; Geist is applied; 17 lucide icons render; no console errors.
+    - The report dialog opens styled inside the app and closes on Esc.
+    - A real "started following you" notification appeared as a sonner toast with "Open".
+- **Known limitations:** pages don't use TanStack Query yet; they migrate in the later steps.
+- **Also in this branch:** `docs/deployment/AZURE.md` (tech stack and Azure requirements) and `docs/product/FEATURES.md` (every feature by page, used as the UI brief).
+
 ### 2026-12-13 — CI: fix a race creating the test database
 
 - **Type:** CI / Testing

@@ -8,6 +8,8 @@ import { useChat } from '../../lib/chat';
 import { useSession } from '../../lib/session';
 import { Icon } from './Icon';
 import { ReportDialog } from './ReportDialog';
+import { Menu, MenuItem } from './primitives';
+import { MoreHorizontal } from 'lucide-react';
 
 const NAME_COLORS = [
   '#5B46F5',
@@ -164,32 +166,22 @@ export function ChatPanel({
                 <b style={{ color: colorFor(m.user.username) }}>{m.user.username}</b>
                 <span className="sl-chat-text">{m.body}</span>
                 {items.length > 0 && (
-                  <span className="sl-chat-actions">
-                    <button
-                      type="button"
-                      aria-label={`Moderate message from ${m.user.username}`}
-                      onClick={() => setMenuFor(menuFor === m.id ? null : m.id)}
+                  <span className={`sl-chat-actions ${menuFor === m.id ? 'open' : ''}`}>
+                    <Menu
+                      width={170}
+                      onOpenChange={(o) => setMenuFor(o ? m.id : null)}
+                      trigger={
+                        <button type="button" aria-label={`Message actions for ${m.user.username}`}>
+                          <MoreHorizontal size={15} />
+                        </button>
+                      }
                     >
-                      ⋯
-                    </button>
-                    {menuFor === m.id && (
-                      <span className="sl-chat-menu" role="menu">
-                        {items.map((it) => (
-                          <button
-                            type="button"
-                            role="menuitem"
-                            key={it.label}
-                            className={it.danger ? 'danger' : ''}
-                            onClick={() => {
-                              setMenuFor(null);
-                              it.run();
-                            }}
-                          >
-                            {it.label}
-                          </button>
-                        ))}
-                      </span>
-                    )}
+                      {items.map((it) => (
+                        <MenuItem key={it.label} danger={it.danger} onSelect={it.run}>
+                          {it.label}
+                        </MenuItem>
+                      ))}
+                    </Menu>
                   </span>
                 )}
               </div>

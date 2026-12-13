@@ -141,7 +141,7 @@ export default function LoginPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} action="javascript:void(0);" noValidate>
+          <form onSubmit={handleSubmit} noValidate>
             {/* Email Field */}
             <div className="auth-field">
               <label htmlFor="email" className="auth-label">

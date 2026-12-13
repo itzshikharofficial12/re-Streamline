@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { api, ApiError } from '../../lib/api';
 import { Alert } from './ui';
+import { Modal } from './primitives';
 
 const REASONS: [string, string][] = [
   ['spam', 'Spam or scam'],
@@ -46,70 +47,59 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
   };
 
   return (
-    <div
-      className="sl-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Report ${target.label}`}
-      onClick={onClose}
+    <Modal
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={`Report ${target.label}`}
+      description={state === 'sent' ? undefined : 'Reports go to the StreamLine moderators.'}
     >
-      <div className="sl-card sl-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="sl-card-head">
-          Report {target.label}
-          <button type="button" className="sl-btn sl-btn-sm" onClick={onClose} aria-label="Close">
-            ×
+      {state === 'sent' ? (
+        <>
+          <Alert kind="ok">Thanks. Our moderators will review this report.</Alert>
+          <button type="button" className="sl-btn sl-btn-block" onClick={onClose}>
+            Close
           </button>
-        </div>
-        <div className="sl-card-body">
-          {state === 'sent' ? (
-            <>
-              <Alert kind="ok">Thanks. Our moderators will review this report.</Alert>
-              <button type="button" className="sl-btn sl-btn-block" onClick={onClose}>
-                Close
-              </button>
-            </>
-          ) : (
-            <form onSubmit={submit}>
-              {error && <Alert kind="error">{error}</Alert>}
-              <fieldset style={{ border: 0, padding: 0, margin: '0 0 14px' }}>
-                <legend className="sl-label">What&apos;s wrong?</legend>
-                {REASONS.map(([value, text]) => (
-                  <label key={value} className="sl-radio">
-                    <input
-                      type="radio"
-                      name="reason"
-                      value={value}
-                      checked={reason === value}
-                      onChange={() => setReason(value)}
-                    />
-                    {text}
-                  </label>
-                ))}
-              </fieldset>
-              <div className="sl-field">
-                <label className="sl-label" htmlFor="rp-details">
-                  Details (optional)
-                </label>
-                <textarea
-                  id="rp-details"
-                  className="sl-input"
-                  rows={3}
-                  maxLength={500}
-                  value={details}
-                  onChange={(e) => setDetails(e.target.value)}
+        </>
+      ) : (
+        <form onSubmit={submit}>
+          {error && <Alert kind="error">{error}</Alert>}
+          <fieldset style={{ border: 0, padding: 0, margin: '0 0 14px' }}>
+            <legend className="sl-label">What&apos;s wrong?</legend>
+            {REASONS.map(([value, text]) => (
+              <label key={value} className="sl-radio">
+                <input
+                  type="radio"
+                  name="reason"
+                  value={value}
+                  checked={reason === value}
+                  onChange={() => setReason(value)}
                 />
-              </div>
-              <button
-                type="submit"
-                className="sl-btn sl-btn-danger sl-btn-block"
-                disabled={state === 'sending'}
-              >
-                {state === 'sending' ? 'Sending…' : 'Send report'}
-              </button>
-            </form>
-          )}
-        </div>
-      </div>
-    </div>
+                {text}
+              </label>
+            ))}
+          </fieldset>
+          <div className="sl-field">
+            <label className="sl-label" htmlFor="rp-details">
+              Details (optional)
+            </label>
+            <textarea
+              id="rp-details"
+              className="sl-input"
+              rows={3}
+              maxLength={500}
+              value={details}
+              onChange={(e) => setDetails(e.target.value)}
+            />
+          </div>
+          <button
+            type="submit"
+            className="sl-btn sl-btn-danger sl-btn-block"
+            disabled={state === 'sending'}
+          >
+            {state === 'sending' ? 'Sending…' : 'Send report'}
+          </button>
+        </form>
+      )}
+    </Modal>
   );
 }
