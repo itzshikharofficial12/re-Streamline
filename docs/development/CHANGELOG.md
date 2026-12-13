@@ -14,6 +14,106 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — Sidebar shows only the 2 most recent replays
+
+- **Type:** Frontend / UX
+- **Status:** Validated. Branch `feat/ui-foundation` (PR #10).
+- **Changes made in this task:** the "Recent replays" list in the viewer sidebar is capped at the 2 newest recordings (was 3). The Discover page's Recent replays grid is unchanged.
+- **Validation:** web typecheck passes.
+
+### 2026-12-13 — Collapsible Following list; subtle Admin console button
+
+- **Type:** Frontend / UX
+- **Status:** Validated, awaiting owner review. Branch `feat/ui-foundation` (PR #10).
+- **Changes made in this task:**
+  - **Following list in the viewer sidebar:**
+    - The "Following" header is now a toggle button with a count and a chevron (`aria-expanded`).
+    - The open/closed choice is remembered per device (`localStorage` key `sl-following-open`).
+    - When collapsed, it still shows how many followed channels are live.
+    - It shows up to 5 channels, with "Show N more / Show less".
+  - **Header Admin console:** restyled from amber to a quiet outline button (muted text, hairline border, hover background) that matches the other header controls.
+- **Validation:** web typecheck and lint pass. Headless Chrome with an account following 7 channels:
+  - 5 shown with "Show 2 more"; expanding shows 7; collapsing shows 0.
+  - After a reload it is still collapsed (`aria-expanded=false`).
+  - Screenshots checked. The temporary account was deleted.
+
+### 2026-12-13 — Viewer sidebar and header: no duplicated account links
+
+- **Type:** Frontend / UX
+- **Status:** Validated, awaiting owner review. Branch `feat/ui-foundation` (PR #10).
+- **Changes made in this task** (owner's request):
+  - **Sidebar:** Profile and Admin console were removed from the nav. The new order is:
+    1. Home / Explore / Following.
+    2. Followed channels.
+    3. **Creator Studio** (mint "Create" tag).
+    4. At the bottom: **Recent replays**, a gear **Settings** row, then a **profile card** (avatar, display name, @username → your channel) with a **sign-out** button on the right.
+  - **Header (viewer app):**
+    - The avatar dropdown was removed, since everything in it was duplicated in the sidebar.
+    - Signed in: an amber **Admin console** badge (staff only; it collapses to the shield icon on phones), Go live, theme toggle, notifications.
+    - Guests: Log in / Sign up.
+- **Validation:** web typecheck and lint pass. Headless Chrome screenshots checked as a signed-in super admin (desktop and 420px phone). The temporary account was deleted.
+- **Known limitations:** the Studio and Admin shells still use the avatar dropdown; they will be aligned when those pages are reviewed.
+
+### 2026-12-13 — Theme v3 (owner's reference): neutral charcoal + mint, floating sidebar, banner hero, no gradients
+
+- **Type:** Frontend / Design
+- **Status:** Validated, awaiting owner review. Branch `feat/ui-foundation` (PR #10).
+- **Changes made in this task** (follows the owner's reference screenshot and the "no gradient stuff" request):
+  - **Theme tokens** (appended "Theme v3" layer in `styles/app.css`): neutral charcoal dark (`#141416` / `#1d1d20`) and a neutral light theme, with a single **mint** accent (`#5fe0bf` dark / `#0f9f7f` light).
+    - Body font is now **Outfit** (`next/font`); Geist Mono stays for code.
+    - **Removed every decorative gradient:** primary buttons (also the dark override), Creator Studio card, hero radial, category tiles, creator band, and the mesh placeholders behind thumbnails (now flat colours).
+    - Kept: image scrims for text legibility and the skeleton shimmer.
+  - **Layout:**
+    - The sidebar is a floating rounded panel (28px). The main area has no frame.
+    - Top bar: an "All ▾" category pill (Radix menu → `/browse?category=`), a wide pill search, round icon buttons and the avatar.
+    - Pill buttons and inputs, 22px cards, 18px thumbnails, no shadows.
+  - **Viewer sidebar:**
+    - Home / Explore / Following, using large items with the accent colour for the active item and no pill.
+    - Profile and Settings.
+    - **Creator Studio** with a mint "Create" tag; **Admin console** with an amber "Super"/"Staff" tag (staff only).
+    - Followed channels (only when following someone).
+    - A **Recent replays** list at the bottom with thumbnails and round play buttons ("continue watching"-style).
+    - Guests get a "Join StreamLine" box.
+    - The categories list moved out of the sidebar into the top-bar menu and the Discover tiles.
+  - **Discover hero:** a full-bleed image banner with glass chips (Live now · viewers, or Latest replay · duration), category/tag chips, a large title, creator, description, a **white "Watch now/replay" pill** and a glass secondary button. The text block grows with its content, so it doesn't overlap on phones.
+  - **Category tiles:** horizontal, flat, with a tinted icon.
+  - Studio and Admin pick up the same look automatically.
+- **Validation:**
+  - Web typecheck and lint pass; web tests pass.
+  - Headless Chrome screenshots checked: dark and light Discover as a signed-in super admin (with follows), page bottom, a 420px phone (overlap fixed), and the Studio dashboard in the new theme.
+  - Temporary accounts were deleted.
+
+### 2026-12-13 — Discover page and viewer sidebar redesign
+
+- **Type:** Frontend / UX
+- **Status:** Validated, awaiting owner review. Branch `feat/ui-foundation` (PR #10).
+- **Changes made in this task:**
+  - **Viewer sidebar** (`components/shell/ViewerShell.tsx`):
+    - Larger nav items (Discover, Following, Browse).
+    - A **Categories** section with a coloured icon per category (`lib/categories.tsx`) and a live count. It fills the sidebar even with no follows.
+    - **Followed channels** appear only once you follow someone (live first, up to 8).
+    - **Bottom of the sidebar:**
+      - A gradient-bordered **Creator Studio** card ("Go live, analytics, recordings").
+      - **Admin console** for staff, with a Super/Staff badge.
+      - A **profile row** (avatar, name, @username → your channel) with a **Settings gear**.
+      - Guests see a "Stream on StreamLine" card plus Log in / Sign up.
+    - **Header:** on desktop the avatar menu is hidden because the profile is in the sidebar. It stays on small screens.
+  - **Discover page** (rewritten on TanStack Query; the live list is shared with the sidebar through one query key):
+    - **Hero that never looks empty:** the most-watched **live** stream; otherwise the **latest replay** ("Nobody's live right now · catch up on the latest", with Watch replay / Go live yourself); otherwise a welcome hero.
+    - **Live channels** grid, only when more than one stream is live.
+    - **Browse by category**: a 4×2 tile grid with a tint per category and "N live now / Browse replays".
+    - **Recent replays**.
+    - A **creator call-to-action band** (Open Creator Studio / Start streaming).
+    - The filter chips were replaced by the category tiles and the sidebar categories.
+- **Validation:**
+  - Web typecheck and lint pass.
+  - Headless Chrome screenshots checked:
+    - Guest (replay hero, sign-up card).
+    - Signed-in super admin with 2 follows (followed channels, Creator Studio card, Admin console, profile + gear).
+    - Light theme, and a 420px phone width.
+    - A **real live RTMP stream** in Tech & Coding: live hero with the thumbnail, "Live now · Tech & Coding", the sidebar showing "Tech & Coding ● 1" and the tile "1 live now".
+  - Temporary test accounts were deleted.
+
 ### 2026-12-13 — UI refactor (5/6): super admin, staff by email, audit log, categories, Admin console pages
 
 - **Type:** Feature / Backend / Frontend / Data
