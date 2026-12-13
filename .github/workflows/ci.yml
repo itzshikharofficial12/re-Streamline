@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Build, lint, typecheck, test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: streamline
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d streamline"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/streamline?schema=public
+      REDIS_URL: redis://localhost:6379
+      JWT_SECRET: ci_only_secret_value_that_is_long_enough_for_hs256_tokens
+      MEDIA_AUTH_SECRET: ci_media_secret
+      API_PORT: '4000'
+      FRONTEND_URL: http://localhost:3000
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+      NEXT_PUBLIC_REALTIME_URL: http://localhost:4002
+      # MediaMTX, MinIO and the transcoder are not started in CI; the API tolerates their absence.
+      MEDIAMTX_API_URL: http://localhost:9997
+      TURBO_TELEMETRY_DISABLED: '1'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client and migrate
+        run: |
+          pnpm --filter @streamline/database exec prisma generate
+          pnpm --filter @streamline/database exec prisma migrate deploy
+
+      - name: Build
+        run: pnpm build
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Format
+        run: pnpm format:check
+
+      - name: Test (api, realtime, transcoder, auth, database)
+        # API and realtime tests create and migrate their own `<db>_test` database.
+        run: pnpm turbo run test --filter='!@streamline/web'
+
+      - name: Test (web, against a running API)
+        run: |
+          node apps/api/dist/index.js > /tmp/api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:4000/health > /dev/null && break; sleep 1; done
+          pnpm --filter @streamline/web test
+
+      - name: API log on failure
+        if: failure()
+        run: cat /tmp/api.log || true

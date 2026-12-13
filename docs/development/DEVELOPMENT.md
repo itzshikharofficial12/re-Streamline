@@ -162,6 +162,12 @@ pnpm --filter @streamline/web dev
 - **API and realtime tests** use their own database (`<database>_test`, created and migrated automatically by `apps/api/scripts/run-tests.mjs`; override with `TEST_DATABASE_URL`), so they never touch your dev data.
 - **Web tests** call the running dev API (`NEXT_PUBLIC_API_URL`), so start `pnpm dev` first. Because `pnpm test` rebuilds shared packages, the dev API may restart at the start of a run; if web tests fail with connection errors, run `pnpm --filter @streamline/web test` again once the API is back up.
 
+## Load tests and production
+
+- Load testing: `docs/development/LOAD_TESTING.md` (`tests/load`).
+- Production deployment and a local production smoke test: `docs/deployment/DEPLOYMENT.md`.
+- API reference: http://localhost:4000/docs (OpenAPI at `/openapi.json`).
+
 ## Building and Code Quality Checks
 
 Execute validation checks across the workspace using Turborepo:

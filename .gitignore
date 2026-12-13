@@ -43,3 +43,5 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
+.env.production
+!.env.production.example

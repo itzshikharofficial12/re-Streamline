@@ -44,6 +44,8 @@ export interface AppConfig {
   cookie: {
     secure: boolean;
     sameSite: 'lax' | 'strict' | 'none';
+    /** Path of the refresh cookie: `${API_PUBLIC_PATH}/auth` (the API may sit behind /api). */
+    refreshPath: string;
   };
 }
 
@@ -98,6 +100,7 @@ export const config: AppConfig = {
   },
   cookie: {
     secure: process.env.COOKIE_SECURE === 'true' || process.env.NODE_ENV === 'production',
-    sameSite: (process.env.COOKIE_SAME_SITE as 'lax' | 'strict' | 'none') || 'lax'
+    sameSite: (process.env.COOKIE_SAME_SITE as 'lax' | 'strict' | 'none') || 'lax',
+    refreshPath: `${(process.env.API_PUBLIC_PATH || '').replace(/\/+$/, '')}/auth`
   }
 };

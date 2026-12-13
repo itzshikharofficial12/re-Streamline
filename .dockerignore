@@ -1,0 +1,11 @@
+**/node_modules
+**/.next
+**/.next-dev
+**/dist
+**/*.tsbuildinfo
+.git
+.env
+.env.*
+!.env.example
+services/media/transcoder/poc/out
+*.log

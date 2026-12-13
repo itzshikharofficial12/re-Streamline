@@ -1,0 +1,44 @@
+# Edge proxy: one origin for the whole platform (so the session cookie works everywhere)
+# and automatic HTTPS. SITE_ADDRESS is a domain in production (e.g. stream.example.com)
+# or http://localhost:8088 for a local production smoke test.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	# REST API (the prefix is stripped; the API runs at /)
+	handle_path /api/* {
+		# Internal callbacks (MediaMTX, transcoder) must never be reachable from the internet.
+		# (Inside the block so it runs before reverse_proxy; the path is already stripped.)
+		@internal path /internal/*
+		respond @internal 404
+		reverse_proxy api:4000
+	}
+
+	# Live chat / notifications
+	handle /socket.io/* {
+		reverse_proxy realtime:4002
+	}
+
+	# Multi-quality live HLS and recording files. Only playlists/segments go to the origin:
+	# /vod/<id> without a file is the web app's replay page.
+	handle /hls/* {
+		reverse_proxy hls-origin:80
+	}
+	@vodMedia path_regexp ^/vod/[0-9a-f-]+/.+\.(m3u8|ts)$
+	handle @vodMedia {
+		reverse_proxy hls-origin:80
+	}
+
+	# Browser publishing (WHIP) and single-quality passthrough HLS from MediaMTX
+	@whip path_regexp ^/live/[a-z0-9_]+/whip
+	handle @whip {
+		reverse_proxy mediamtx:8889
+	}
+	handle /live/* {
+		reverse_proxy mediamtx:8888
+	}
+
+	# Web app
+	handle {
+		reverse_proxy web:3000
+	}
+}

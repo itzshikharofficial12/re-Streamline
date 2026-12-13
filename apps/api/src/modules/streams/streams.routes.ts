@@ -14,10 +14,12 @@ export function createStreamsRouter(): Router {
   router.get('/:id', optionalAuth, (req, res) => c.get(req, res));
   router.patch('/:id', requireAuth, (req, res) => c.update(req, res));
   router.delete('/:id', requireAuth, (req, res) => c.remove(req, res));
-  // Viewers ping every ~10s; generous enough for several tabs behind one IP.
+  // Viewers ping every ~10s (6/min). Many viewers can share one public IP (campus, office,
+  // mobile carrier NAT), so the per-IP limit must allow a sizeable audience: the default
+  // 600/min ≈ 100 viewers per IP per stream. Configurable via HEARTBEAT_RATE_LIMIT.
   const heartbeatLimiter = createRateLimiter({
     windowMs: 60 * 1000,
-    max: 120,
+    max: Number(process.env.HEARTBEAT_RATE_LIMIT || 600),
     message: 'Too many heartbeats.'
   });
   router.post('/:id/viewers/heartbeat', heartbeatLimiter, optionalAuth, (req, res) =>

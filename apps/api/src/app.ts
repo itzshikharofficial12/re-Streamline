@@ -16,6 +16,7 @@ import { createModerationRouter } from './modules/moderation/moderation.routes.j
 import { createRecordingsRouter } from './modules/recordings/recordings.routes.js';
 import { createAnalyticsRouter } from './modules/analytics/analytics.routes.js';
 import { createNotificationsRouter } from './modules/notifications/notifications.routes.js';
+import { docsHtml, openApiDocument } from './openapi.js';
 import { createWaitlistRouter } from './modules/waitlist/waitlist.routes.js';
 
 export function createApp(): express.Application {
@@ -44,6 +45,8 @@ export function createApp(): express.Application {
       status: 'operational',
       endpoints: {
         health: '/health',
+        docs: '/docs',
+        openapi: '/openapi.json',
         auth: '/auth',
         waitlist: '/waitlist',
         streams: '/streams',
@@ -67,6 +70,13 @@ export function createApp(): express.Application {
       version: '0.0.1',
       environment: process.env.NODE_ENV || 'development'
     });
+  });
+
+  app.get('/openapi.json', (_req: Request, res: Response) => {
+    res.json(openApiDocument);
+  });
+  app.get('/docs', (_req: Request, res: Response) => {
+    res.type('html').send(docsHtml);
   });
 
   // Mount Routers

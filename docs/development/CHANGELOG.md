@@ -14,6 +14,35 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — Phase 6: CI, OpenAPI docs, production deployment, load testing
+
+- **Type:** Infrastructure / DevOps / Documentation / Testing / Bug fixes
+- **Status:** Validated (CI reproduced in a clean container; production stack smoke-tested end to end; load test run). Branch `feat/hardening-delivery`. Not deployed to a public server.
+- **Reason:** Phase 6 of `docs/development/ROADMAP.md` and the PRD engineering deliverables.
+- **Changes made in this task:**
+  - **CI:** `.github/workflows/ci.yml` (Postgres + Redis services; install, migrate, build, typecheck, lint, format, tests incl. web tests against a started API).
+  - **Turbo:** `turbo.json` declares runtime env (`globalPassThroughEnv`) and `NEXT_PUBLIC_*` build inputs; tests are never cached.
+  - **OpenAPI:** `apps/api/src/openapi.ts` (all 47 operations, schemas, security), `GET /openapi.json`, `GET /docs` (Redoc); `apps/api/tests/openapi.test.ts` (route coverage both ways, schema refs, endpoints).
+  - **Production:** `infrastructure/docker/Dockerfile` (targets api/realtime/migrate/web), `.dockerignore`, `infrastructure/caddy/Caddyfile`, `docker-compose.prod.yml`, `.env.production.example`; Next.js standalone output (`apps/web/next.config.mjs`).
+  - **API:** refresh cookie path follows `API_PUBLIC_PATH`; heartbeat rate limit default 600/min and configurable (`HEARTBEAT_RATE_LIMIT`).
+  - **Load tests:** new workspace package `tests/load` (`seed.ts`, `publishers.ts`, `chat.ts`, k6 `viewers.js` + `viewers.sh`); `pnpm-workspace.yaml` includes it.
+  - **Docs:** `docs/deployment/DEPLOYMENT.md`, `docs/development/LOAD_TESTING.md`, `docs/decisions/0008-production-deployment-topology.md`, README (status, getting started), CONTRIBUTING (checks), DEVELOPMENT, ROADMAP.
+- **Bugs found and fixed during validation:**
+  - CI would have failed on GitHub: Turbo's strict env mode stripped `DATABASE_URL` etc. from test tasks (worked locally only because of `.env`).
+  - Refresh cookie (`path=/auth`) would never be sent behind the `/api` prefix, breaking session refresh in production.
+  - Edge: `/api/internal/*` was reachable (Caddy `respond` ordering); the web replay page `/vod/<id>` was routed to the media origin (404).
+  - Docker build: Prisma engine cache EIO across layers (install/generate/build merged into one layer).
+  - Heartbeat rate limit capped audiences behind one IP at ~20 viewers.
+- **Architectural decisions:** `docs/decisions/0008-production-deployment-topology.md`.
+- **Validation:**
+  - Clean-container CI reproduction (node:24, fresh Postgres/Redis): install, migrate, build, typecheck, lint, format, tests (api 92, realtime 14, transcoder 20, auth 13) and web 18 against a started API: all passing. The workflow itself has not run on GitHub yet (runs when the PR is opened).
+  - Local suites after all changes: api 92, realtime 14, transcoder 20, auth 13, web 18 passing; typecheck/lint/build/format passing (13 packages).
+  - OpenAPI: Redocly lint "valid" (7 warnings: no license, a few public endpoints without 4xx).
+  - Production stack (`docker-compose.prod.yml`, local smoke env on :8088): migrations ran; web, API, docs, Socket.IO through the edge; signup with refresh cookie at `/api/auth` and working refresh; internal routes 404 at the edge; RTMP stream LIVE with ladder via `/hls`; headless Chrome: login, browser WHIP publish through the edge to LIVE, viewer at 720p, chat delivered via Socket.IO, recording READY, replay at 720p via `/vod`.
+  - Load test (see LOAD_TESTING.md): 6 streams, 300 HLS viewers, 200 chat users on one laptop: 9.1 GB at 55 MB/s, 1.16% failed requests (passthrough playlists/heartbeats), segment p95 2.05 s, chat 898/898 delivered (p95 355 ms), transcoder ~0.9 core per ladder.
+- **Known limitations:** not deployed to a public host; multi-host load test not done; passthrough playlist failures under load not fully diagnosed; API/realtime images ~1.4 GB; changing `PUBLIC_URL` requires rebuilding the web image.
+- **Operational note:** the development Mac ran out of disk space during the first image build (Docker Desktop storage went read-only); the owner freed space and restarted Docker. Building the images needs ~6-8 GB free.
+
 ### 2026-12-13 — Phase 5: recordings/VOD, creator analytics, notifications
 
 - **Type:** Feature / Media / API / Database / Realtime / Frontend

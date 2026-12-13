@@ -1,0 +1,26 @@
+{
+  "name": "@streamline/load-tests",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Load-test tooling: seed broadcasters, RTMP publishers, HLS viewers (k6), chat clients",
+  "scripts": {
+    "seed": "tsx seed.ts",
+    "publishers": "tsx publishers.ts",
+    "chat": "tsx chat.ts",
+    "viewers": "sh viewers.sh",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@streamline/auth": "workspace:*",
+    "@streamline/database": "workspace:*",
+    "dotenv": "^16.4.7",
+    "socket.io-client": "^4.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.19",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3"
+  }
+}

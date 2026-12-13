@@ -24,7 +24,7 @@ function setAuthCookies(res: Response, accessToken: string, refreshToken: string
     httpOnly: true,
     secure: config.cookie.secure,
     sameSite: config.cookie.sameSite,
-    path: '/auth',
+    path: config.cookie.refreshPath,
     maxAge: refreshMaxAge
   });
 }
@@ -41,7 +41,7 @@ function clearAuthCookies(res: Response) {
     httpOnly: true,
     secure: config.cookie.secure,
     sameSite: config.cookie.sameSite,
-    path: '/auth'
+    path: config.cookie.refreshPath
   });
 }
 

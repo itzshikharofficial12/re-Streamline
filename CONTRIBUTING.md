@@ -22,6 +22,19 @@ StreamLine is being developed as a collaborative, contribution-friendly open-sou
 - Update documentation when behavior or architecture changes.
 - Do not modify unrelated code.
 
+## Checks before opening a PR
+
+CI (`.github/workflows/ci.yml`) runs on every pull request; run the same locally:
+
+```bash
+pnpm build && pnpm typecheck && pnpm lint && pnpm format:check
+pnpm test        # API/realtime tests use a separate <db>_test database; web tests need `pnpm dev` running
+```
+
+- New or changed REST routes must be added to `apps/api/src/openapi.ts` (a test enforces this).
+- Shared contracts (Prisma schema, `packages/types`, `packages/validation`, Socket.IO events, environment variables) must be called out in the PR description.
+- Update `docs/development/CHANGELOG.md` in the same PR (see `AGENTS.md`).
+
 ## Branches
 
 Use:
