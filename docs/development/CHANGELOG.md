@@ -14,6 +14,22 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — Collapsible Following list; subtle Admin console button
+
+- **Type:** Frontend / UX
+- **Status:** Validated, awaiting owner review. Branch `feat/ui-foundation` (PR #10).
+- **Changes made in this task:**
+  - **Following list in the viewer sidebar:**
+    - The "Following" header is now a toggle button with a count and a chevron (`aria-expanded`).
+    - The open/closed choice is remembered per device (`localStorage` key `sl-following-open`).
+    - When collapsed, it still shows how many followed channels are live.
+    - It shows up to 5 channels, with "Show N more / Show less".
+  - **Header Admin console:** restyled from amber to a quiet outline button (muted text, hairline border, hover background) that matches the other header controls.
+- **Validation:** web typecheck and lint pass. Headless Chrome with an account following 7 channels:
+  - 5 shown with "Show 2 more"; expanding shows 7; collapsing shows 0.
+  - After a reload it is still collapsed (`aria-expanded=false`).
+  - Screenshots checked. The temporary account was deleted.
+
 ### 2026-12-13 — Viewer sidebar and header: no duplicated account links
 
 - **Type:** Frontend / UX

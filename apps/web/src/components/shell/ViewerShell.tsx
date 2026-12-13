@@ -131,6 +131,16 @@ function CategoryMenu() {
 /** Followed channels, live ones first. Hidden until you follow someone. */
 function FollowedChannels() {
   const { user } = useSession();
+  // Collapsible; the choice is remembered on this device.
+  const [open, setOpen] = useState(true);
+  const [showAll, setShowAll] = useState(false);
+  useEffect(() => {
+    if (window.localStorage.getItem('sl-following-open') === '0') setOpen(false);
+  }, []);
+  const toggle = (next: boolean) => {
+    setOpen(next);
+    window.localStorage.setItem('sl-following-open', next ? '1' : '0');
+  };
   const { data } = useQuery({
     queryKey: ['following', user?.id],
     queryFn: api.users.following,
@@ -139,26 +149,48 @@ function FollowedChannels() {
   });
   if (!user || !data?.length) return null;
   const list = [...data].sort((a, b) => Number(!!b.liveStream) - Number(!!a.liveStream));
+  const liveCount = list.filter((c) => c.liveStream).length;
+  const shown = showAll ? list : list.slice(0, 5);
   return (
     <div className="sl-side-section">
-      <div className="sl-side-title">Following</div>
-      {list.slice(0, 6).map((c) => (
-        <Link
-          key={c.username}
-          href={c.liveStream ? `/watch/${c.liveStream.id}` : `/channel/${c.username}`}
-          className="sl-chan"
-          title={c.liveStream ? `${c.username} — ${c.liveStream.title}` : c.username}
-        >
-          <span className={`sl-chan-av ${c.liveStream ? 'live' : ''}`}>
-            <Avatar name={c.username} size={28} />
-          </span>
-          <span className="sl-chan-meta">
-            <b>{c.username}</b>
-            <small>{c.liveStream ? c.liveStream.title : 'Offline'}</small>
-          </span>
-          {c.liveStream && <span className="sl-live-dot" aria-label="Live" />}
-        </Link>
-      ))}
+      <button
+        type="button"
+        className="sl-side-toggle"
+        onClick={() => toggle(!open)}
+        aria-expanded={open}
+        aria-controls="sl-following-list"
+      >
+        <span>Following</span>
+        {!open && liveCount > 0 && <span className="sl-live-count">{liveCount}</span>}
+        <span className="sl-side-toggle-meta">{list.length}</span>
+        <ChevronDown size={16} className={`sl-chevron ${open ? 'open' : ''}`} />
+      </button>
+      {open && (
+        <div id="sl-following-list">
+          {shown.map((c) => (
+            <Link
+              key={c.username}
+              href={c.liveStream ? `/watch/${c.liveStream.id}` : `/channel/${c.username}`}
+              className="sl-chan"
+              title={c.liveStream ? `${c.username} — ${c.liveStream.title}` : c.username}
+            >
+              <span className={`sl-chan-av ${c.liveStream ? 'live' : ''}`}>
+                <Avatar name={c.username} size={28} />
+              </span>
+              <span className="sl-chan-meta">
+                <b>{c.username}</b>
+                <small>{c.liveStream ? c.liveStream.title : 'Offline'}</small>
+              </span>
+              {c.liveStream && <span className="sl-live-dot" aria-label="Live" />}
+            </Link>
+          ))}
+          {list.length > 5 && (
+            <button type="button" className="sl-side-more" onClick={() => setShowAll((v) => !v)}>
+              {showAll ? 'Show less' : `Show ${list.length - 5} more`}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
