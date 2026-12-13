@@ -74,6 +74,8 @@ The local infrastructure is managed via Docker Compose:
 
 After changing transcoder code run `docker compose up -d --build transcoder`.
 
+Recordings: the transcoder uploads each broadcast's ladder to MinIO (`recordings/<id>/`) and the HLS origin serves replays at `http://localhost:8080/vod/<id>/master.m3u8`. Disable with `RECORDING_ENABLED=false`. After editing `infrastructure/nginx/hls-origin.conf`, run `docker compose restart hls-origin`.
+
 ### Start Infrastructure
 
 Start the containers in detached mode:

@@ -38,7 +38,7 @@ Status: done (ADR-0006). `services/realtime` (Socket.IO + Redis adapter), batche
 
 ## Phase 5 — Recording, VOD, analytics
 
-Segment archive to MinIO, VOD manifest, analytics rollups, in-app notifications.
+Status: done (ADR-0007). Ladder segments archived to MinIO with VOD playlists and a Replay player; Recordings page (publish/hide/delete); creator analytics (per-minute buckets, unique viewers, chat, followers) with charts; in-app notifications (go-live, new follower, recording ready) pushed live with badge and toast.
 
 ## Phase 6 — Hardening and delivery
 
