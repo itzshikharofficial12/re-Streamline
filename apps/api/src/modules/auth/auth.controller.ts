@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { signupSchema, loginSchema } from '@streamline/validation';
 import { authService, AuthenticationError } from './auth.service.js';
 import { config } from '../../config/env.js';
+import { accountService } from '../account/account.service.js';
 
 const ACCESS_TOKEN_COOKIE = 'access_token';
 const REFRESH_TOKEN_COOKIE = 'refresh_token';
@@ -9,7 +10,7 @@ const REFRESH_TOKEN_COOKIE = 'refresh_token';
 // Access token lifetime: 10 minutes in ms
 const ACCESS_TOKEN_MAX_AGE = 10 * 60 * 1000;
 
-function setAuthCookies(res: Response, accessToken: string, refreshToken: string) {
+export function setAuthCookies(res: Response, accessToken: string, refreshToken: string) {
   const refreshMaxAge = config.refreshToken.expiresDays * 24 * 60 * 60 * 1000;
 
   res.cookie(ACCESS_TOKEN_COOKIE, accessToken, {
@@ -29,7 +30,7 @@ function setAuthCookies(res: Response, accessToken: string, refreshToken: string
   });
 }
 
-function clearAuthCookies(res: Response) {
+export function clearAuthCookies(res: Response) {
   res.clearCookie(ACCESS_TOKEN_COOKIE, {
     httpOnly: true,
     secure: config.cookie.secure,
@@ -63,6 +64,15 @@ export class AuthController {
 
       const result = await authService.signup(parsed.data);
       setAuthCookies(res, result.accessToken, result.refreshToken);
+      // Verification email is best effort: signup must not fail if mail is down.
+      void accountService
+        .sendVerification(result.user.id)
+        .catch((err) =>
+          console.error(
+            '[Auth] verification email failed:',
+            err instanceof Error ? err.message : err
+          )
+        );
 
       res.status(201).json({
         success: true,

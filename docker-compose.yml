@@ -144,6 +144,17 @@ services:
     networks:
       - streamline-network
 
+  # Local email inbox for password reset / verification mails: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: streamline-mailpit
+    restart: unless-stopped
+    ports:
+      - '${MAILPIT_SMTP_PORT:-1025}:1025'
+      - '${MAILPIT_UI_PORT:-8025}:8025'
+    networks:
+      - streamline-network
+
 volumes:
   postgres_data:
     name: streamline_postgres_data

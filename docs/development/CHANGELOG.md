@@ -14,6 +14,19 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-13 — Launch blockers (1/6): accounts — email, password reset, verification, sessions, profile
+
+- **Type:** Feature / Security / Database / Frontend
+- **Status:** Validated. Branch `feat/launch-blockers`.
+- **Changes made in this task:**
+  - **Database:** migration `20261213190000_launch_blockers` (all launch-blocker schema: `users.email_verified_at/display_name/bio/avatar_key/suspended_at`, `streams.thumbnail_at`, `auth_tokens`, `reports`).
+  - **Email:** `apps/api/src/lib/mailer.ts` (nodemailer over `SMTP_URL`; logs when unset; test outbox when `NODE_ENV=test`), branded HTML emails; **Mailpit** added to `docker-compose.yml` (inbox http://localhost:8025); `SMTP_URL`/`MAIL_FROM` in `.env.example`, `.env.production.example`, prod compose.
+  - **API:** `modules/account` — `POST /auth/forgot-password` (no account enumeration), `/auth/reset-password` (single-use 1 h token, revokes sessions), `/auth/verify-email` (48 h token), `/auth/resend-verification`, `/auth/change-password` (keeps this browser signed in, signs out others), `/auth/logout-all`, `PATCH /account/profile`, `PUT/DELETE /account/avatar` (PNG/JPEG/WebP by magic bytes, ≤2 MB, stored in MinIO), `DELETE /account`. Signup sends a verification email. Suspended accounts cannot sign in or use sessions. Shared `lib/user.ts` `toSafeUser` (SafeUser gains displayName, bio, avatarUrl, emailVerified, role). Channel profiles expose displayName/bio/avatarUrl. OpenAPI updated.
+  - **Storage/infra:** one public-read bucket policy for `recordings/*`, `avatars/*`, `thumbnails/*` applied by both API (startup) and transcoder; HLS origin serves `/img/(avatars|thumbnails)/…`; Caddy routes `/img/*`.
+  - **Web:** `/forgot-password`, `/reset-password`, `/verify-email` pages; unverified-email banner with resend; Settings rebuilt (avatar upload/remove, display name, bio, change password, sign out everywhere, delete account); real avatar images in `Avatar`; "Forgot password?" link on login.
+- **Validation:** `apps/api/tests/account.test.ts` (7 tests) and OpenAPI coverage pass; curl end to end with Mailpit; headless Chrome: signup → banner → emailed link verifies → avatar upload shown in settings and sidebar → profile save → change password → forgot/reset via emailed link → login with new password; no page errors.
+- **Known limitations:** deleting an account leaves its recording files and avatar in object storage (rows are removed); no email change flow yet.
+
 ### 2026-12-13 — Phase 6: CI, OpenAPI docs, production deployment, load testing
 
 - **Type:** Infrastructure / DevOps / Documentation / Testing / Bug fixes

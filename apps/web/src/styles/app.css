@@ -1446,3 +1446,22 @@
     opacity: 0;
   }
 }
+
+/* ---------- account ---------- */
+.sl-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--amber) 35%, transparent);
+  background: color-mix(in srgb, var(--amber) 10%, var(--card));
+  font-size: 13.5px;
+}
+.sl-banner svg {
+  color: var(--amber);
+}
+.sl-danger-zone {
+  border-color: color-mix(in srgb, var(--live) 30%, var(--border));
+}

@@ -47,7 +47,25 @@ export function thumbStyle(seed: string): React.CSSProperties {
   };
 }
 
-export function Avatar({ name, size = 38 }: { name: string; size?: number }) {
+export function Avatar({
+  name,
+  size = 38,
+  src
+}: {
+  name: string;
+  size?: number;
+  src?: string | null;
+}) {
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt=""
+        className="sl-avatar"
+        style={{ width: size, height: size, objectFit: 'cover' }}
+      />
+    );
+  }
   return (
     <span
       className="sl-avatar"

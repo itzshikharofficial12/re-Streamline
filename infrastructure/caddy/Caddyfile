@@ -23,6 +23,9 @@
 	handle /hls/* {
 		reverse_proxy hls-origin:80
 	}
+	handle /img/* {
+		reverse_proxy hls-origin:80
+	}
 	@vodMedia path_regexp ^/vod/[0-9a-f-]+/.+\.(m3u8|ts)$
 	handle @vodMedia {
 		reverse_proxy hls-origin:80

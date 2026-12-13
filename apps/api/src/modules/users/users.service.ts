@@ -1,6 +1,7 @@
 import { prisma } from '@streamline/database';
 import type { ChannelProfile, FollowingEntry, FollowResult } from '@streamline/types';
 import { streamsService, StreamError } from '../streams/streams.service.js';
+import { imageUrl } from '../../lib/user.js';
 import { onNewFollower } from '../notifications/notifications.service.js';
 
 const normalise = (username: string) => username.trim().toLowerCase();
@@ -9,7 +10,14 @@ export class UsersService {
   private async findByUsername(username: string) {
     const user = await prisma.user.findUnique({
       where: { username: normalise(username) },
-      select: { id: true, username: true, createdAt: true }
+      select: {
+        id: true,
+        username: true,
+        createdAt: true,
+        displayName: true,
+        bio: true,
+        avatarKey: true
+      }
     });
     if (!user) throw new StreamError(404, 'USER_NOT_FOUND', 'Channel not found');
     return user;
@@ -39,6 +47,9 @@ export class UsersService {
     return {
       id: user.id,
       username: user.username,
+      displayName: user.displayName,
+      bio: user.bio,
+      avatarUrl: imageUrl(user.avatarKey),
       createdAt: user.createdAt.toISOString(),
       followerCount,
       followingCount,

@@ -1,3 +1,4 @@
+import { toSafeUser, type UserRow } from '../../lib/user.js';
 import crypto from 'node:crypto';
 import {
   hashPassword,
@@ -38,25 +39,6 @@ export class TokenReuseError extends AuthenticationError {
 }
 
 export class AuthService {
-  /**
-   * Helper to format a safe user object (excluding password hash)
-   */
-  private toSafeUser(user: {
-    id: string;
-    email: string;
-    username: string;
-    createdAt: Date;
-    updatedAt: Date;
-  }): SafeUser {
-    return {
-      id: user.id,
-      email: user.email,
-      username: user.username,
-      createdAt: user.createdAt.toISOString(),
-      updatedAt: user.updatedAt.toISOString()
-    };
-  }
-
   /**
    * Register a new user and establish a session
    */
@@ -107,6 +89,9 @@ export class AuthService {
     const isValid = await verifyPassword(user.passwordHash, input.password);
     if (!isValid) {
       throw new AuthenticationError('INVALID_CREDENTIALS', 'Invalid email or password');
+    }
+    if (user.suspendedAt) {
+      throw new AuthenticationError('ACCOUNT_SUSPENDED', 'This account has been suspended');
     }
 
     return this.createSession(user);
@@ -183,7 +168,7 @@ export class AuthService {
         );
 
         return {
-          user: this.toSafeUser(session.user),
+          user: toSafeUser(session.user),
           accessToken,
           refreshToken: newRawRefreshToken
         };
@@ -219,13 +204,7 @@ export class AuthService {
   /**
    * Private helper to issue tokens and save a new refresh session
    */
-  private async createSession(user: {
-    id: string;
-    email: string;
-    username: string;
-    createdAt: Date;
-    updatedAt: Date;
-  }): Promise<AuthResult> {
+  async createSession(user: UserRow): Promise<AuthResult> {
     const rawRefreshToken = generateRefreshToken();
     const hashedToken = hashRefreshToken(rawRefreshToken);
     const familyId = crypto.randomUUID();
@@ -254,7 +233,7 @@ export class AuthService {
     );
 
     return {
-      user: this.toSafeUser(user),
+      user: toSafeUser(user),
       accessToken,
       refreshToken: rawRefreshToken
     };

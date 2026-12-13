@@ -123,6 +123,9 @@ const schemas: Record<string, Schema> = {
   Channel: obj({
     id: uuid,
     username: str(),
+    displayName: nullable(str()),
+    bio: nullable(str()),
+    avatarUrl: nullable(str({ format: 'uri' })),
     createdAt: dateTime,
     followerCount: int(),
     followingCount: int(),
@@ -250,6 +253,108 @@ const paths: Record<string, Record<string, Op>> = {
   '/auth/me': {
     get: op({
       summary: 'The signed-in user',
+      tags: ['Auth'],
+      security: auth,
+      responses: { '200': ok(obj({ user: ref('User') })), ...unauthorized }
+    })
+  },
+
+  '/auth/forgot-password': {
+    post: op({
+      summary: 'Email a password reset link (same answer for unknown emails)',
+      tags: ['Auth'],
+      requestBody: json(obj({ email: str({ format: 'email' }) })),
+      responses: { '200': ok(obj({ message: str() })), '429': err('Rate limited') }
+    })
+  },
+  '/auth/reset-password': {
+    post: op({
+      summary: 'Set a new password with an emailed token (signs out all sessions)',
+      tags: ['Auth'],
+      requestBody: json(obj({ token: str(), password: str({ minLength: 8 }) })),
+      responses: { '200': ok(obj({ message: str() })), '400': err('Invalid or expired token') }
+    })
+  },
+  '/auth/verify-email': {
+    post: op({
+      summary: 'Confirm an email address with an emailed token',
+      tags: ['Auth'],
+      requestBody: json(obj({ token: str() })),
+      responses: { '200': ok(obj({ message: str() })), '400': err('Invalid or expired token') }
+    })
+  },
+  '/auth/resend-verification': {
+    post: op({
+      summary: 'Send the verification email again',
+      tags: ['Auth'],
+      security: auth,
+      responses: { '200': ok(obj({ message: str() })), ...unauthorized }
+    })
+  },
+  '/auth/change-password': {
+    post: op({
+      summary: 'Change password (other devices are signed out)',
+      tags: ['Auth'],
+      security: auth,
+      requestBody: json(obj({ currentPassword: str(), newPassword: str({ minLength: 8 }) })),
+      responses: {
+        '200': ok(obj({ user: ref('User'), message: str() })),
+        '400': err('Wrong current password'),
+        ...unauthorized
+      }
+    })
+  },
+  '/auth/logout-all': {
+    post: op({
+      summary: 'Sign out of every device',
+      tags: ['Auth'],
+      security: auth,
+      responses: { '200': ok(obj({ revoked: int() })), ...unauthorized }
+    })
+  },
+  '/account': {
+    delete: op({
+      summary: 'Delete your account and its data',
+      tags: ['Auth'],
+      security: auth,
+      responses: { '200': ok(obj({ deleted: bool })), ...unauthorized }
+    })
+  },
+  '/account/profile': {
+    patch: op({
+      summary: 'Update display name and bio',
+      tags: ['Auth'],
+      security: auth,
+      requestBody: json(
+        obj(
+          { displayName: nullable(str({ maxLength: 50 })), bio: nullable(str({ maxLength: 300 })) },
+          []
+        )
+      ),
+      responses: { '200': ok(obj({ user: ref('User') })), '400': err('Invalid'), ...unauthorized }
+    })
+  },
+  '/account/avatar': {
+    put: op({
+      summary: 'Upload an avatar (raw PNG, JPEG or WebP body, up to 2 MB)',
+      tags: ['Auth'],
+      security: auth,
+      requestBody: {
+        required: true,
+        content: {
+          'image/png': { schema: { type: 'string', format: 'binary' } },
+          'image/jpeg': { schema: { type: 'string', format: 'binary' } },
+          'image/webp': { schema: { type: 'string', format: 'binary' } }
+        }
+      },
+      responses: {
+        '200': ok(obj({ user: ref('User') })),
+        '400': err('Not a supported image'),
+        ...unauthorized
+      }
+    }),
+    delete: op({
+      summary: 'Remove your avatar',
       tags: ['Auth'],
       security: auth,
       responses: { '200': ok(obj({ user: ref('User') })), ...unauthorized }

@@ -20,6 +20,11 @@ export interface AppConfig {
     expiresDays: number;
   };
   redisUrl: string;
+  mail: {
+    /** smtp://user:pass@host:port (Mailpit locally). Empty = log emails instead of sending. */
+    smtpUrl: string;
+    from: string;
+  };
   s3: {
     endpoint: string;
     region: string;
@@ -78,6 +83,10 @@ export const config: AppConfig = {
     expiresDays: Number(process.env.REFRESH_TOKEN_EXPIRES_DAYS || 30)
   },
   redisUrl: process.env.REDIS_URL || 'redis://localhost:6379',
+  mail: {
+    smtpUrl: process.env.SMTP_URL ?? '',
+    from: process.env.MAIL_FROM || 'StreamLine <no-reply@streamline.local>'
+  },
   s3: {
     endpoint: process.env.S3_ENDPOINT || 'http://localhost:9000',
     region: process.env.S3_REGION || 'us-east-1',

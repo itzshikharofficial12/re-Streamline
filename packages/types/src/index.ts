@@ -31,6 +31,11 @@ export interface SafeUser {
   id: string;
   email: string;
   username: string;
+  displayName: string | null;
+  bio: string | null;
+  avatarUrl: string | null;
+  emailVerified: boolean;
+  role: 'USER' | 'ADMIN';
   createdAt: string;
   updatedAt: string;
 }
@@ -137,6 +142,9 @@ export interface GoLiveResponse {
 export interface ChannelProfile {
   id: string;
   username: string;
+  displayName: string | null;
+  bio: string | null;
+  avatarUrl: string | null;
   createdAt: string;
   followerCount: number;
   followingCount: number;

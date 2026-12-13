@@ -47,6 +47,8 @@ services:
       <<: *node-env
       API_PORT: '4000'
       API_PUBLIC_PATH: /api
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-StreamLine <no-reply@example.com>}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       MEDIAMTX_API_URL: http://mediamtx:9997
       MEDIAMTX_HLS_URL: ${PUBLIC_URL}

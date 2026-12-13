@@ -197,3 +197,25 @@ export const recordingCompleteSchema = z.object({
   renditions: z.array(z.string().max(20)).max(10)
 });
 export type RecordingCompleteInput = z.infer<typeof recordingCompleteSchema>;
+
+/**
+ * Accounts (launch blockers)
+ */
+export const forgotPasswordSchema = z.object({ email: emailSchema });
+export const resetPasswordSchema = z.object({
+  token: z.string().min(20).max(200),
+  password: passwordSchema
+});
+export const verifyEmailSchema = z.object({ token: z.string().min(20).max(200) });
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Current password is required'),
+  newPassword: passwordSchema
+});
+export const updateProfileSchema = z
+  .object({
+    displayName: z.string().trim().max(50).nullable(),
+    bio: z.string().trim().max(300).nullable()
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' });
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;

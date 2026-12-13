@@ -39,7 +39,8 @@ export function createStorage(cfg: StorageConfig) {
     },
 
     /**
-     * Creates the bucket if needed and makes `recordings/*` anonymously readable so the HLS
+     * Creates the bucket if needed and makes `recordings/*`, `avatars/*` and `thumbnails/*`
+     * anonymously readable (same policy as apps/api) so the HLS
      * origin can serve recordings without signing each segment request.
      */
     async ensureBucket(): Promise<void> {
@@ -58,7 +59,7 @@ export function createStorage(cfg: StorageConfig) {
                 Effect: 'Allow',
                 Principal: { AWS: ['*'] },
                 Action: ['s3:GetObject'],
-                Resource: [`arn:aws:s3:::${cfg.bucket}/recordings/*`]
+                Resource: ['recordings', 'avatars', 'thumbnails'].map((p) => `arn:aws:s3:::${cfg.bucket}/${p}/*`)
               }
             ]
           })
