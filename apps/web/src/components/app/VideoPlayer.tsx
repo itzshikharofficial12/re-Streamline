@@ -13,6 +13,7 @@ import { useEffect, useRef, type CSSProperties, type MutableRefObject } from 're
 import { LiveVideoPlayer, NeutralLiveVideoSkin } from '@videojs/react/live-video';
 import { NeutralVideoSkin, VideoPlayer as OnDemandPlayer } from '@videojs/react/video';
 import { HlsJsVideo, type HlsJsAdapter } from '@videojs/react/media/hlsjs-video';
+import { LiveDvr } from './LiveDvr';
 
 type HlsLike = {
   latency?: number;
@@ -81,6 +82,11 @@ export function VideoPlayer({
   expiredCb.current = onAuthExpired;
 
   const video = () => wrap.current?.querySelector('video') ?? null;
+  const engineRef = useRef(
+    () =>
+      (mediaRef.current as unknown as { engine?: { liveSyncPosition?: number | null } } | null)
+        ?.engine ?? null
+  );
 
   if (controlsRef) {
     controlsRef.current = {
@@ -164,7 +170,17 @@ export function VideoPlayer({
       source={{
         src,
         type: 'application/vnd.apple.mpegurl',
-        engine: { hlsJs: live ? { lowLatencyMode: true } : {} }
+        // Live: start near the edge and never jump forward on its own, so viewers can stay
+        // behind after rewinding (the DVR window can be many minutes long).
+        engine: {
+          hlsJs: live
+            ? {
+                lowLatencyMode: true,
+                liveSyncDurationCount: 3,
+                liveMaxLatencyDurationCount: Infinity
+              }
+            : {}
+        }
       }}
       autoPlay
       muted={live}
@@ -177,7 +193,11 @@ export function VideoPlayer({
     <div className="sl-vplayer" ref={wrap}>
       {live ? (
         <LiveVideoPlayer>
-          <NeutralLiveVideoSkin style={SKIN_STYLE}>{media}</NeutralLiveVideoSkin>
+          {/* Inside the skin so moving over the rewind bar keeps the controls visible. */}
+          <NeutralLiveVideoSkin style={SKIN_STYLE}>
+            {media}
+            <LiveDvr wrap={wrap} engine={engineRef.current} />
+          </NeutralLiveVideoSkin>
         </LiveVideoPlayer>
       ) : (
         <OnDemandPlayer>

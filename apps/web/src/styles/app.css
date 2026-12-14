@@ -7413,3 +7413,107 @@ a.sl-vod-chip:hover {
     width: 120px;
   }
 }
+
+/* ---------- Live rewind (DVR) bar ---------- */
+.sl-vplayer .sl-dvr {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 54px;
+  z-index: 3;
+  height: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+.sl-vplayer .media-skin[data-controls-visible] .sl-dvr,
+.sl-vplayer .sl-dvr:hover,
+.sl-vplayer .sl-dvr.dragging {
+  opacity: 1;
+  pointer-events: auto;
+}
+.sl-dvr-label {
+  flex: none;
+  min-width: 48px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+}
+.sl-dvr-label.live {
+  background: var(--live);
+}
+.sl-dvr-track {
+  position: relative;
+  flex: 1;
+  height: 20px;
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+}
+.sl-dvr-rail,
+.sl-dvr-fill {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  height: 5px;
+  border-radius: 99px;
+  transform: translateY(-50%);
+  transition: height 0.12s ease;
+}
+.sl-dvr-rail {
+  right: 0;
+  background: rgba(255, 255, 255, 0.3);
+}
+.sl-dvr-fill {
+  background: var(--live);
+}
+.sl-dvr-track:hover .sl-dvr-rail,
+.sl-dvr-track:hover .sl-dvr-fill,
+.sl-dvr.dragging .sl-dvr-rail,
+.sl-dvr.dragging .sl-dvr-fill {
+  height: 8px;
+}
+.sl-dvr-thumb {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--live);
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.25);
+  transform: translate(-50%, -50%);
+}
+.sl-dvr-track:focus-visible .sl-dvr-thumb {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.sl-dvr-tip {
+  position: absolute;
+  bottom: 22px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.8);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.sl-vplayer.sl-dvr-on .media-live-button:before {
+  background-color: rgba(255, 255, 255, 0.45) !important;
+}
+.sl-vplayer.sl-dvr-on.sl-at-live .media-live-button:before {
+  background-color: var(--live) !important;
+}
+.sl-vplayer.sl-dvr-on:not(.sl-at-live) .media-live-button {
+  cursor: pointer;
+}

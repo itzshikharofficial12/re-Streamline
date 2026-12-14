@@ -10,7 +10,17 @@ export const config = {
   /** Upper bound on concurrent ladders; extra streams keep the single-quality passthrough. */
   maxJobs: num(process.env.LADDER_MAX_JOBS, 4),
   segmentSeconds: num(process.env.LADDER_SEGMENT_SECONDS, 2),
-  playlistSize: num(process.env.LADDER_PLAYLIST_SIZE, 6),
+  /**
+   * Live rewind (DVR) window: how many seconds of the broadcast stay in the live playlist so
+   * viewers can scrub back. Disk per stream is roughly window x total ladder bitrate
+   * (20 min ≈ 0.7 GB for 720p/480p/360p). LADDER_PLAYLIST_SIZE (segments) overrides it.
+   */
+  dvrSeconds: num(process.env.LIVE_DVR_SECONDS, 1200),
+  get playlistSize(): number {
+    const explicit = num(process.env.LADDER_PLAYLIST_SIZE, 0);
+    if (explicit > 0) return explicit;
+    return Math.max(6, Math.ceil(this.dvrSeconds / this.segmentSeconds));
+  },
   ffmpegPath: process.env.FFMPEG_PATH ?? 'ffmpeg',
   ffprobePath: process.env.FFPROBE_PATH ?? 'ffprobe',
   stateTtlSeconds: 10,

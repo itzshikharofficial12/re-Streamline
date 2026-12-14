@@ -36,6 +36,10 @@ server {
     types { application/vnd.apple.mpegurl m3u8; }
     add_header Cache-Control "no-cache, no-store" always;
     add_header Access-Control-Allow-Origin "*" always;
+    # Rewind (DVR) playlists list hundreds of segments; they compress about 10x.
+    gzip on;
+    gzip_types application/vnd.apple.mpegurl;
+    gzip_min_length 1024;
   }
 
   location ~ ^/_live/.*\.ts$ {
@@ -43,7 +47,8 @@ server {
     rewrite ^/_live/(.*)$ /hls/$1 break;
     root /srv;
     types { video/mp2t ts; }
-    add_header Cache-Control "public, max-age=30" always;
+    # Segments never change; viewers scrubbing back re-request older ones.
+    add_header Cache-Control "public, max-age=3600" always;
     add_header Access-Control-Allow-Origin "*" always;
   }
 

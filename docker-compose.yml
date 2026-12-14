@@ -104,6 +104,7 @@ services:
       REDIS_URL: redis://redis:6379
       HLS_DIR: /hls
       LADDER_MAX_JOBS: ${LADDER_MAX_JOBS:-4}
+      LIVE_DVR_SECONDS: ${LIVE_DVR_SECONDS:-1200}
       # Recording (ADR-0007): segments go to MinIO; the API is told when a recording starts/ends.
       RECORDING_ENABLED: ${RECORDING_ENABLED:-true}
       API_INTERNAL_URL: http://host.docker.internal:${API_PORT:-4000}

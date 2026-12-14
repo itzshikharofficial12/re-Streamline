@@ -210,7 +210,11 @@ export default function WatchPage() {
                 {formatViewers(viewers)} watching
               </span>
               {latency !== null && !stream.reconnecting && (
-                <span className="sl-badge sl-badge-dark">{latency.toFixed(1)}s behind</span>
+                <span className="sl-badge sl-badge-dark">
+                  {latency < 60
+                    ? `${latency.toFixed(1)}s behind`
+                    : `${Math.floor(latency / 60)}:${String(Math.round(latency % 60)).padStart(2, '0')} behind`}
+                </span>
               )}
             </div>
           )}

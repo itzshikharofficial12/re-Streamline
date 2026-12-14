@@ -197,7 +197,7 @@ const thumbTimer = setInterval(() => {
 thumbTimer.unref();
 
 log(
-  `[worker] transcoder started (max ${config.maxJobs} ladders, ${config.segmentSeconds}s segments, output ${config.hlsDir})`
+  `[worker] transcoder started (max ${config.maxJobs} ladders, ${config.segmentSeconds}s segments, ${config.playlistSize}-segment live window, output ${config.hlsDir})`
 );
 
 const shutdown = async (signal: string) => {

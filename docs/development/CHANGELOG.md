@@ -14,6 +14,36 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-16 — Live rewind (DVR) bar and a working "LIVE" jump
+
+- **Type:** Feature / Media / Frontend
+- **Status:** Validated locally, awaiting owner review. Branch `feat/vod-viewer`.
+- **Problem.** Live streams had no timeline. The Video.js live skin shows only a LIVE button, and the transcoder kept just 6 × 2 s = 12 s in each live playlist, so there was nothing to rewind. The skin's LIVE button also didn't recognise the HLS window as rewindable, so pressing it did nothing.
+- **Changes made in this task:**
+  - **Transcoder** (`services/media/transcoder/src/config.ts`): new `LIVE_DVR_SECONDS` (default 1200). The ladder playlist size is derived from it (600 segments at 2 s); `LADDER_PLAYLIST_SIZE` still overrides it. The start-up log shows the window. Added to `.env.example`, both compose files and `docs/deployment/DEPLOYMENT.md` (with disk sizing).
+  - **HLS origin** (nginx template): gzip for live playlists (hundreds of entries compress about 10×); live `.ts` cached 1 h (immutable).
+  - **Player:**
+    - New `components/app/LiveDvr.tsx`, rendered inside the live skin so it shows and hides with the controls.
+    - A seek bar over the DVR window: the video's seekable range plus hls.js `liveSyncPosition` as the live edge. Drag or click to seek; "−m:ss" label and hover tooltip; ←/→ seek 10 s, End jumps to live; releasing near the end snaps to live.
+    - It drives the skin's LIVE button: clicks jump to the edge, and the dot is red at the edge and grey when behind.
+    - Hidden when the window is under 30 s (the single-quality passthrough).
+    - hls.js live config: `liveSyncDurationCount: 3` and `liveMaxLatencyDurationCount: Infinity`, so it starts near the edge but doesn't snap forward after a rewind.
+  - **Watch page:** the "behind" badge shows m:ss beyond 60 s.
+  - **Docs:** Getting started gains "Rewind a live stream".
+- **Validation:**
+  - Web typecheck and lint pass. The transcoder container was rebuilt and logs a "600-segment live window".
+  - Real RTMP test (ffmpeg test pattern, about 90 s live), headless Chrome:
+    - The seekable window grew to 0–94 s.
+    - Dragging to 30% seeked to 27.6 s (label "−0:59", badge "1:05 behind").
+    - Controls stayed visible while on the bar.
+    - LIVE jumped back to 89.7 s ("6.3s behind").
+    - Screenshots checked. No page errors. Test user, stream and publisher removed.
+- **Known limitations:**
+  - Rewind needs the multi-quality ladder (not the passthrough fallback).
+  - Disk on the HLS volume grows with the window × concurrent streams.
+  - No preview thumbnails on the live bar.
+  - Live chat keeps showing current messages while you're behind (as on YouTube).
+
 ### 2026-12-16 — Replay (VOD) viewer page redesign: chat replay, resume, likes, views, up next
 
 - **Type:** Feature / Frontend / API

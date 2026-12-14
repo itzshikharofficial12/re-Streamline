@@ -59,6 +59,17 @@ export const gettingStartedSections = (l: Legal): DocSection[] => [
     )
   },
   {
+    id: 'rewind',
+    title: 'Rewind a live stream',
+    body: (
+      <p>
+        Missed something? Drag the bar above the player controls to go back up to 20 minutes. The
+        time behind live shows next to it. Press <b>LIVE</b> to jump back to the live moment: its
+        dot is red when you&apos;re live and grey when you&apos;re behind.
+      </p>
+    )
+  },
+  {
     id: 'replays',
     title: 'Watching replays',
     body: (
