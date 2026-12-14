@@ -14,6 +14,23 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-14 — Studio Recordings page redesign
+
+- **Type:** Frontend / UX
+- **Status:** Validated, awaiting owner review. Branch `feat/studio-recordings`.
+- **Changes made in this task** (`/studio/recordings`, on TanStack Query; no API changes):
+  - **Summary cards:** Replays (and how many are recording now), Total length, Storage used, Visibility (N / M public, hidden count).
+  - **Filter tabs with counts:** All / Public / Hidden / Processing / Failed. Plus **search** by title and **sort** (newest, oldest, longest, largest). A specific empty state per filter.
+  - **Rows:**
+    - Checkbox; thumbnail with a duration overlay; title, date and category; quality chips (720p/480p/360p).
+    - Status pill (Ready / Recording / Failed); an inline **Public/Hidden switch** (toast); length; size.
+    - **Watch** plus a ⋯ menu: Open replay page, Copy link, Stream analytics, Edit title & thumbnail (the stream's Edit details page) and Delete (with confirmation).
+  - **Bulk actions:** select rows, or all selectable rows in the view, then **Make public / Hide / Delete** with a single confirmation for delete. Partial failures are reported. In-progress recordings can't be selected.
+- **Validation:** web typecheck and lint pass. Headless Chrome with 5 seeded recordings (3 ready — 2 public and 1 hidden — plus 1 failed and 1 recording):
+  - Stats read "3 · 1.8 h · 351.0 MB · 2 / 3 public"; tabs "All 5 | Public 2 | Hidden 1 | Processing 1 | Failed 1".
+  - Selecting 2 and pressing Hide moved them (Public 0, Hidden 3). Searching "azure" leaves 1 row.
+  - Screenshot checked. The temporary account was deleted.
+
 ### 2026-12-14 — Fix: deleting a chat message during a buffer flush
 
 - **Type:** Bug fix / Realtime
