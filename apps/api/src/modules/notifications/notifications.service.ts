@@ -127,8 +127,10 @@ export async function onRecordingReady(recording: RecordingDTO): Promise<void> {
 /** Moderation notices (statement of reasons, unban requests and their outcome). Best effort. */
 export async function notifyModeration(input: {
   userId: string;
-  type: 'CHAT_RESTRICTION' | 'CHAT_WARNING' | 'UNBAN_REQUEST' | 'UNBAN_RESOLVED';
+  type:
+    'CHAT_RESTRICTION' | 'CHAT_WARNING' | 'UNBAN_REQUEST' | 'UNBAN_RESOLVED' | 'PLATFORM_ACTION';
   actorId?: string | null;
+  streamId?: string | null;
   title: string;
   body?: string | null;
 }): Promise<void> {
@@ -138,6 +140,7 @@ export async function notifyModeration(input: {
         userId: input.userId,
         type: input.type,
         actorId: input.actorId ?? null,
+        streamId: input.streamId ?? null,
         title: input.title,
         body: input.body ?? null
       },

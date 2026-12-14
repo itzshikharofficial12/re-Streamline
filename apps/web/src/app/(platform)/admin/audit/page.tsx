@@ -1,95 +1,145 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
-import type { AuditEntryDTO } from '@streamline/types';
+import { useState } from 'react';
+import Link from 'next/link';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { Download, Search } from 'lucide-react';
 import { api } from '@/lib/api';
-import { EmptyState } from '@/components/app/ui';
 import { Skeleton } from '@/components/app/primitives';
 import { StaffOnly } from '@/components/admin/guards';
-
-const ROLE: Record<string, string> = { USER: 'user', ADMIN: 'admin', SUPER_ADMIN: 'super admin' };
-
-/** Plain-language description of an audit entry. */
-function describe(e: AuditEntryDTO): string {
-  const t = e.targetLabel ?? e.targetId ?? '';
-  const d = e.details ?? {};
-  switch (e.action) {
-    case 'user.suspend':
-      return `suspended ${t}`;
-    case 'user.unsuspend':
-      return `unsuspended ${t}`;
-    case 'stream.end':
-      return `force-ended “${t}”${d.creator ? ` by ${String(d.creator)}` : ''}`;
-    case 'report.resolve':
-      return 'resolved a report';
-    case 'report.dismiss':
-      return 'dismissed a report';
-    case 'staff.invite':
-      return `invited ${t} as ${ROLE[String(d.role)] ?? String(d.role)}`;
-    case 'staff.invite.cancel':
-      return `cancelled the invite for ${t}`;
-    case 'staff.role':
-      return String(d.to) === 'USER'
-        ? `removed ${t} from staff`
-        : `changed ${t} from ${ROLE[String(d.from)]} to ${ROLE[String(d.to)]}`;
-    case 'category.create':
-      return `created category “${t}”`;
-    case 'category.update':
-      return `renamed category “${String(d.from ?? '')}” to “${t}”`;
-    case 'category.delete':
-      return `deleted category “${t}”`;
-    default:
-      return `${e.action} ${t}`;
-  }
-}
+import { ago, auditTone, describeAudit } from '@/components/admin/shared';
 
 function Audit() {
-  const { data, isLoading } = useQuery({ queryKey: ['admin', 'audit'], queryFn: api.admin.audit });
+  const [action, setAction] = useState('');
+  const [actor, setActor] = useState('');
+  const [target, setTarget] = useState('');
+  const [applied, setApplied] = useState({ actor: '', target: '' });
+  const filters = {
+    action: action || undefined,
+    actor: applied.actor || undefined,
+    target: applied.target || undefined
+  };
+  const query = useInfiniteQuery({
+    queryKey: ['admin', 'audit', filters],
+    queryFn: ({ pageParam }) => api.admin.audit({ ...filters, before: pageParam, limit: 50 }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor ?? undefined
+  });
+  const entries = query.data?.pages.flatMap((p) => p.entries) ?? [];
+  const actions = query.data?.pages[0]?.actions ?? [];
+
   return (
-    <>
-      <div className="sl-page-head">
+    <div className="sl-content sl-adm">
+      <header className="sl-dash-head">
         <div>
-          <h2>Audit log</h2>
-          <p>Every action taken in the admin console, newest first.</p>
+          <h1>Audit log</h1>
+          <p>
+            Every staff action, who took it and why. Append-only; export it for reviews or
+            regulators.
+          </p>
         </div>
-      </div>
-      <div className="sl-card">
-        {isLoading ? (
-          <div className="sl-card-body" style={{ display: 'grid', gap: 10 }}>
-            {[0, 1, 2, 3, 4].map((i) => (
-              <Skeleton key={i} height={36} radius={8} />
+        <a className="sl-btn" href={api.admin.auditExportUrl(filters)} download>
+          <Download size={15} /> Export CSV
+        </a>
+      </header>
+      <section className="sl-panel">
+        <form
+          className="sl-content-bar sl-mod-bar"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setApplied({ actor: actor.trim(), target: target.trim() });
+          }}
+        >
+          <select
+            className="sl-input sl-content-sort"
+            value={action}
+            onChange={(e) => setAction(e.target.value)}
+            aria-label="Action"
+          >
+            <option value="">All actions</option>
+            {actions.map((a) => (
+              <option key={a} value={a}>
+                {a}
+              </option>
             ))}
+          </select>
+          <div className="sl-content-tools">
+            <label className="sl-content-search" style={{ width: 200 }}>
+              <Search size={15} />
+              <input
+                value={actor}
+                onChange={(e) => setActor(e.target.value)}
+                placeholder="Staff member"
+                aria-label="Staff member"
+              />
+            </label>
+            <label className="sl-content-search" style={{ width: 220 }}>
+              <Search size={15} />
+              <input
+                value={target}
+                onChange={(e) => setTarget(e.target.value)}
+                placeholder="Target (name or id)"
+                aria-label="Target"
+              />
+            </label>
+            <button type="submit" className="sl-btn sl-btn-sm">
+              Apply
+            </button>
           </div>
-        ) : !data?.length ? (
-          <EmptyState title="Nothing yet">Admin actions will be listed here.</EmptyState>
+        </form>
+        {query.isLoading ? (
+          <Skeleton height={300} radius={16} />
+        ) : entries.length === 0 ? (
+          <div className="sl-mod-empty">
+            <b>No entries</b>
+            <span>Nothing matches these filters.</span>
+          </div>
         ) : (
-          <table className="sl-table">
-            <thead>
-              <tr>
-                <th>When</th>
-                <th>Who</th>
-                <th>What</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.map((e) => (
-                <tr key={e.id}>
-                  <td className="sl-muted" style={{ whiteSpace: 'nowrap' }}>
-                    {new Date(e.createdAt).toLocaleString()}
-                  </td>
-                  <td style={{ fontWeight: 500 }}>{e.actorName}</td>
-                  <td>{describe(e)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ul className="sl-log">
+            {entries.map((e) => {
+              const { text, detail } = describeAudit(e);
+              return (
+                <li key={e.id} className={`tone-${auditTone(e.action)}`}>
+                  <span className="sl-log-dot" aria-hidden="true" />
+                  <div>
+                    <p>
+                      <b>{e.actorName}</b> {text}
+                      {e.targetType === 'user' && e.targetId && (
+                        <Link href={`/admin/users/${e.targetId}`} className="sl-log-open">
+                          Open account
+                        </Link>
+                      )}
+                    </p>
+                    <small>
+                      <code>{e.action}</code>
+                      {detail ? ` · ${detail}` : ''}
+                    </small>
+                  </div>
+                  <time dateTime={e.createdAt} title={new Date(e.createdAt).toLocaleString()}>
+                    {ago(e.createdAt)}
+                  </time>
+                </li>
+              );
+            })}
+          </ul>
         )}
-      </div>
-    </>
+        {query.hasNextPage && (
+          <button
+            type="button"
+            className="sl-btn sl-btn-sm"
+            style={{ justifySelf: 'center' }}
+            disabled={query.isFetchingNextPage}
+            onClick={() => void query.fetchNextPage()}
+          >
+            {query.isFetchingNextPage ? 'Loading…' : 'Load older'}
+          </button>
+        )}
+      </section>
+    </div>
   );
 }
 
-export default function AuditPage() {
+export default function Page() {
   return (
     <StaffOnly superOnly>
       <Audit />

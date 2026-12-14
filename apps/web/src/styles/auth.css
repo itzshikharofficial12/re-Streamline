@@ -155,3 +155,106 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* suspended account + terms checkbox */
+.auth-viewport .auth-terms-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 4px 0 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--auth-muted, #9a9aa5);
+  cursor: pointer;
+}
+.auth-viewport .auth-terms-check input {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  flex: none;
+  accent-color: #5fe0bf;
+}
+.auth-viewport .auth-terms-check a,
+.auth-viewport .auth-suspended a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.auth-viewport .auth-suspended {
+  display: grid;
+  gap: 16px;
+}
+.auth-viewport .auth-suspended-facts {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid #f3c2c2;
+  background: #fff5f5;
+}
+.auth-viewport .auth-suspended-facts dt {
+  font-size: 12px;
+  color: #7a6a6a;
+  font-family: inherit;
+}
+.auth-viewport .auth-suspended-facts dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  font-size: 14px;
+  color: #1d1d20;
+  font-family: inherit;
+}
+.auth-viewport .auth-suspended-help {
+  margin: 0;
+  font-size: 13.5px;
+  color: #55555f;
+}
+.auth-viewport .auth-suspended-status {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #e4e4ea;
+  background: #f7f7f9;
+  font-size: 13.5px;
+  color: #1d1d20;
+}
+.auth-viewport .auth-suspended-form {
+  display: grid;
+  gap: 10px;
+}
+.auth-viewport .auth-suspended-form label {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.auth-viewport .auth-suspended-form textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid #dcdce3;
+  background: #fff;
+  color: #1d1d20;
+  font: inherit;
+  resize: vertical;
+}
+.auth-viewport .auth-suspended-form small {
+  font-size: 12px;
+  opacity: 0.6;
+}
+.auth-viewport .auth-suspended-error {
+  margin: 0;
+  color: #ff8a8a;
+  font-size: 13px;
+}
+.auth-viewport .auth-suspended-back {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  opacity: 0.75;
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+}

@@ -1,10 +1,21 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import {
+  adminUsersQuerySchema,
+  appealResolveSchema,
+  auditQuerySchema,
   categorySchema,
   createReportSchema,
+  endStreamSchema,
+  platformSettingsSchema,
+  reportBulkSchema,
+  reportCloseSchema,
+  reportListQuerySchema,
+  reportPrioritySchema,
   staffInviteSchema,
-  staffRoleSchema
+  staffRoleSchema,
+  suspendSchema
 } from '@streamline/validation';
+import { getPlatformSettings, toPlatformStatus } from '../../lib/platform.js';
 import { isStaff } from '@streamline/types';
 import { requireAuth } from '../../middleware/auth.js';
 import { createRateLimiter } from '../../middleware/rateLimit.js';
@@ -112,45 +123,131 @@ export function createAdminRouter(): Router {
     wrap(() => svc.overview())
   );
   router.get(
+    '/dashboard',
+    wrap(() => svc.dashboard())
+  );
+
+  // Reports queue
+  router.get(
     '/reports',
     wrap(async (req) => {
-      const status = String(req.query.status ?? 'OPEN').toUpperCase();
-      if (!['OPEN', 'RESOLVED', 'DISMISSED'].includes(status))
-        throw new StreamError(400, 'VALIDATION_ERROR', 'Invalid status');
-      return { reports: await svc.reports(status as 'OPEN' | 'RESOLVED' | 'DISMISSED') };
+      const q = validate(reportListQuerySchema, req.query);
+      return svc.reportPage(q, req.user!.id);
+    })
+  );
+  router.post(
+    '/reports/bulk',
+    wrap((req) => {
+      const input = validate(reportBulkSchema, req.body);
+      return svc.bulkClose(req.user!, input.ids, input.action, input.resolution);
     })
   );
   router.post(
     '/reports/:id/resolve',
-    wrap((req) => svc.closeReport(req.params.id, req.user!, 'RESOLVED'))
+    wrap((req) =>
+      svc.closeReport(
+        req.params.id,
+        req.user!,
+        'RESOLVED',
+        validate(reportCloseSchema, req.body ?? {}).resolution
+      )
+    )
   );
   router.post(
     '/reports/:id/dismiss',
-    wrap((req) => svc.closeReport(req.params.id, req.user!, 'DISMISSED'))
+    wrap((req) =>
+      svc.closeReport(
+        req.params.id,
+        req.user!,
+        'DISMISSED',
+        validate(reportCloseSchema, req.body ?? {}).resolution
+      )
+    )
   );
+  router.post(
+    '/reports/:id/claim',
+    wrap((req) => svc.assignReport(req.user!, req.params.id, true))
+  );
+  router.post(
+    '/reports/:id/unclaim',
+    wrap((req) => svc.assignReport(req.user!, req.params.id, false))
+  );
+  router.patch(
+    '/reports/:id',
+    wrap((req) =>
+      svc.setReportPriority(
+        req.user!,
+        req.params.id,
+        validate(reportPrioritySchema, req.body).priority
+      )
+    )
+  );
+  router.post(
+    '/messages/:id/delete',
+    wrap((req) => svc.deleteMessage(req.user!, req.params.id))
+  );
+
+  // Users
   router.get(
     '/users',
-    wrap(async (req) => ({
-      users: await svc.users(
-        typeof req.query.q === 'string' ? req.query.q.slice(0, 100) : undefined
-      )
-    }))
+    wrap((req) => svc.userPage(validate(adminUsersQuerySchema, req.query)))
+  );
+  router.get(
+    '/users/:id',
+    wrap((req) => svc.userDetail(req.params.id))
   );
   router.post(
     '/users/:id/suspend',
-    wrap((req) => svc.suspend(req.user!, req.params.id))
+    wrap((req) => svc.suspend(req.user!, req.params.id, validate(suspendSchema, req.body ?? {})))
   );
   router.post(
     '/users/:id/unsuspend',
     wrap((req) => svc.unsuspend(req.user!, req.params.id))
   );
+  router.post(
+    '/users/:id/revoke-sessions',
+    wrap((req) => svc.revokeSessions(req.user!, req.params.id))
+  );
+  router.post(
+    '/users/:id/verify-email',
+    wrap((req) => svc.verifyEmail(req.user!, req.params.id))
+  );
+
+  // Live streams
   router.get(
     '/streams',
     wrap(async () => ({ streams: await svc.liveStreams() }))
   );
   router.post(
     '/streams/:id/end',
-    wrap(async (req) => ({ stream: await svc.endStream(req.user!, req.params.id) }))
+    wrap(async (req) => ({
+      stream: await svc.endStream(
+        req.user!,
+        req.params.id,
+        validate(endStreamSchema, req.body ?? {})
+      )
+    }))
+  );
+
+  // Account appeals
+  router.get(
+    '/appeals',
+    wrap(async (req) => {
+      const s = String(req.query.status ?? '').toUpperCase();
+      const status = ['PENDING', 'APPROVED', 'DENIED'].includes(s)
+        ? (s as 'PENDING' | 'APPROVED' | 'DENIED')
+        : undefined;
+      return { appeals: await svc.appeals(status) };
+    })
+  );
+  router.post(
+    '/appeals/:id/resolve',
+    wrap(async (req) => {
+      const input = validate(appealResolveSchema, req.body);
+      return {
+        appeal: await svc.resolveAppeal(req.user!, req.params.id, input.approve, input.resolution)
+      };
+    })
   );
 
   // Categories (admins)
@@ -174,6 +271,17 @@ export function createAdminRouter(): Router {
   router.delete(
     '/categories/:id',
     wrap((req) => svc.deleteCategory(req.user!, req.params.id))
+  );
+
+  // Platform settings (read: admins; write: super admins)
+  router.get(
+    '/settings',
+    wrap(() => svc.getSettings())
+  );
+  router.patch(
+    '/settings',
+    requireSuperAdmin,
+    wrap((req) => svc.updateSettings(req.user!, validate(platformSettingsSchema, req.body)))
   );
 
   // Staff & audit log (super admins)
@@ -203,7 +311,54 @@ export function createAdminRouter(): Router {
   router.get(
     '/audit',
     requireSuperAdmin,
-    wrap(async (req) => ({ entries: await svc.auditLog(Number(req.query.limit) || 100) }))
+    wrap(async (req) => {
+      const q = validate(auditQuerySchema, req.query);
+      return svc.auditPage(q);
+    })
   );
+  router.get('/audit/export', requireSuperAdmin, async (req, res) => {
+    try {
+      const q = validate(auditQuerySchema, req.query);
+      const csv = await svc.auditCsv(q);
+      res
+        .status(200)
+        .type('text/csv')
+        .setHeader(
+          'Content-Disposition',
+          `attachment; filename="streamline-audit-${new Date().toISOString().slice(0, 10)}.csv"`
+        )
+        .send(csv);
+    } catch (err) {
+      if (err instanceof StreamError) {
+        res
+          .status(err.status)
+          .json({ success: false, error: { code: err.code, message: err.message } });
+        return;
+      }
+      reportError(err, '[Admin] audit export');
+      res.status(500).json({
+        success: false,
+        error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' }
+      });
+    }
+  });
+  return router;
+}
+
+/** GET /platform/status — public: announcement, maintenance, sign-ups, legal contacts. */
+export function createPlatformRouter(): Router {
+  const router = Router();
+  router.get('/status', async (_req, res) => {
+    try {
+      res.setHeader('Cache-Control', 'public, max-age=15');
+      res.json({ success: true, data: toPlatformStatus(await getPlatformSettings()) });
+    } catch (err) {
+      reportError(err, '[Platform] status');
+      res.status(500).json({
+        success: false,
+        error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' }
+      });
+    }
+  });
   return router;
 }

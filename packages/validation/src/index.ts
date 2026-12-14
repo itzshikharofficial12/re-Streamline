@@ -36,7 +36,9 @@ export const usernameSchema = z
 export const signupSchema = z.object({
   email: emailSchema,
   password: passwordSchema,
-  username: usernameSchema
+  username: usernameSchema,
+  /** The user confirmed the minimum age and agreed to the Terms (recorded with a timestamp). */
+  acceptTerms: z.boolean().optional()
 });
 
 export type SignupInput = z.infer<typeof signupSchema>;
@@ -348,3 +350,137 @@ export const categorySchema = z.object({
     .optional()
 });
 export type CategoryInput = z.infer<typeof categorySchema>;
+
+/**
+ * Admin console
+ */
+export const platformReasonSchema = z.enum([
+  'spam',
+  'harassment',
+  'hate',
+  'sexual',
+  'violence',
+  'self_harm',
+  'child_safety',
+  'illegal',
+  'copyright',
+  'impersonation',
+  'ban_evasion',
+  'underage',
+  'misinformation',
+  'other'
+]);
+
+export const suspendSchema = z.object({
+  category: platformReasonSchema,
+  reason: z.string().trim().max(500).optional(),
+  /** Omit for an indefinite suspension. Up to one year. */
+  durationHours: z
+    .number()
+    .int()
+    .min(1)
+    .max(24 * 365)
+    .optional(),
+  /** Also resolve these open reports. */
+  resolveReportIds: z.array(z.string().uuid()).max(100).optional()
+});
+export type SuspendInput = z.infer<typeof suspendSchema>;
+
+export const endStreamSchema = z.object({
+  category: platformReasonSchema,
+  reason: z.string().trim().max(500).optional()
+});
+export type EndStreamInput = z.infer<typeof endStreamSchema>;
+
+export const reportCloseSchema = z.object({
+  resolution: z.string().trim().max(500).optional()
+});
+
+export const reportBulkSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1).max(100),
+  action: z.enum(['resolve', 'dismiss']),
+  resolution: z.string().trim().max(500).optional()
+});
+
+export const reportPrioritySchema = z.object({
+  priority: z.enum(['LOW', 'NORMAL', 'HIGH', 'URGENT'])
+});
+
+export const reportListQuerySchema = z.object({
+  status: z.enum(['OPEN', 'RESOLVED', 'DISMISSED']).default('OPEN'),
+  type: z.enum(['STREAM', 'MESSAGE', 'USER']).optional(),
+  reason: z.string().max(40).optional(),
+  priority: z.enum(['LOW', 'NORMAL', 'HIGH', 'URGENT']).optional(),
+  assigned: z.enum(['me', 'unassigned']).optional(),
+  target: z.string().uuid().optional(),
+  sort: z.enum(['priority', 'oldest', 'newest']).default('priority'),
+  page: z.coerce.number().int().min(1).default(1)
+});
+
+export const adminUsersQuerySchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  status: z
+    .enum(['all', 'active', 'suspended', 'unverified', 'staff', 'reported', 'live'])
+    .default('all'),
+  sort: z.enum(['newest', 'oldest', 'reports', 'followers', 'streams']).default('newest'),
+  page: z.coerce.number().int().min(1).default(1)
+});
+
+export const appealResolveSchema = z.object({
+  approve: z.boolean(),
+  resolution: z.string().trim().max(500).optional()
+});
+
+export const suspensionLookupSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(1).max(200)
+});
+
+export const accountAppealSchema = suspensionLookupSchema.extend({
+  message: z.string().trim().min(20, 'Please explain in at least 20 characters').max(2000)
+});
+
+const optText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((v) => v || null)
+    .nullable();
+
+export const platformSettingsSchema = z
+  .object({
+    signupsEnabled: z.boolean(),
+    maintenanceMode: z.boolean(),
+    maintenanceMessage: optText(500),
+    announcement: optText(300),
+    announcementTone: z.enum(['info', 'warning', 'critical']),
+    announcementLink: z
+      .string()
+      .trim()
+      .max(300)
+      .refine(
+        (v) => v === '' || /^(https?:\/\/|\/)/.test(v),
+        'Use a full URL or a path starting with /'
+      )
+      .transform((v) => v || null)
+      .nullable(),
+    announcementUntil: z.string().datetime().nullable(),
+    operatorName: optText(120),
+    contactEmail: emailSchema.nullable().or(z.literal('').transform(() => null)),
+    legalEmail: emailSchema.nullable().or(z.literal('').transform(() => null)),
+    grievanceOfficer: optText(120),
+    grievanceEmail: emailSchema.nullable().or(z.literal('').transform(() => null)),
+    minimumAge: z.number().int().min(13).max(21)
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' });
+export type PlatformSettingsInput = z.infer<typeof platformSettingsSchema>;
+
+export const auditQuerySchema = z.object({
+  action: z.string().max(60).optional(),
+  actor: z.string().max(60).optional(),
+  target: z.string().max(100).optional(),
+  before: z.string().uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(500).default(50)
+});

@@ -16,20 +16,25 @@ enum UserRole {
 }
 
 model User {
-  id              String    @id @default(uuid())
-  email           String    @unique
-  username        String    @unique
-  passwordHash    String    @map("password_hash")
-  emailVerifiedAt DateTime? @map("email_verified_at")
-  displayName     String?   @map("display_name")
-  bio             String?
+  id                 String    @id @default(uuid())
+  email              String    @unique
+  username           String    @unique
+  passwordHash       String    @map("password_hash")
+  emailVerifiedAt    DateTime? @map("email_verified_at")
+  displayName        String?   @map("display_name")
+  bio                String?
   /// Object-storage key of the current avatar image (avatars/...).
-  avatarKey       String?   @map("avatar_key")
+  avatarKey          String?   @map("avatar_key")
   /// Set by a platform admin: the account cannot sign in or broadcast.
-  suspendedAt     DateTime? @map("suspended_at")
-  role            UserRole  @default(USER)
-  createdAt       DateTime  @default(now()) @map("created_at")
-  updatedAt       DateTime  @updatedAt @map("updated_at")
+  suspendedAt        DateTime? @map("suspended_at")
+  suspendedUntil     DateTime? @map("suspended_until")
+  suspensionCategory String?   @map("suspension_category")
+  suspensionReason   String?   @map("suspension_reason")
+  suspendedById      String?   @map("suspended_by_id")
+  termsAcceptedAt    DateTime? @map("terms_accepted_at")
+  role               UserRole  @default(USER)
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
 
   refreshSessions    RefreshSession[]
   streams            Stream[]
@@ -59,6 +64,8 @@ model User {
   notesAbout         ChannelUserNote[]     @relation("NoteSubject")
   notesInChannel     ChannelUserNote[]     @relation("NoteChannel")
   modActions         ChannelModAction[]    @relation("ModActionChannel")
+  accountAppeals     AccountAppeal[]       @relation("AccountAppealUser")
+  reportsAssigned    Report[]              @relation("ReportAssignee")
 
   @@map("users")
 }
@@ -416,6 +423,7 @@ enum NotificationType {
   CHAT_WARNING
   UNBAN_REQUEST
   UNBAN_RESOLVED
+  PLATFORM_ACTION
 
   @@map("notification_type")
 }
@@ -470,6 +478,15 @@ enum ReportTarget {
   @@map("report_target")
 }
 
+enum ReportPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+
+  @@map("report_priority")
+}
+
 enum ReportStatus {
   OPEN
   RESOLVED
@@ -479,24 +496,29 @@ enum ReportStatus {
 }
 
 model Report {
-  id           String       @id @default(uuid())
-  reporterId   String       @map("reporter_id")
-  reporter     User         @relation("Reporter", fields: [reporterId], references: [id], onDelete: Cascade)
-  targetType   ReportTarget @map("target_type")
-  targetUserId String       @map("target_user_id")
-  targetUser   User         @relation("ReportedUser", fields: [targetUserId], references: [id], onDelete: Cascade)
-  streamId     String?      @map("stream_id")
-  messageId    String?      @map("message_id")
+  id           String         @id @default(uuid())
+  reporterId   String         @map("reporter_id")
+  reporter     User           @relation("Reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  targetType   ReportTarget   @map("target_type")
+  targetUserId String         @map("target_user_id")
+  targetUser   User           @relation("ReportedUser", fields: [targetUserId], references: [id], onDelete: Cascade)
+  streamId     String?        @map("stream_id")
+  messageId    String?        @map("message_id")
   /// Snapshot of the reported content (e.g. the chat message text) at report time.
   excerpt      String?
   reason       String
   details      String?
-  status       ReportStatus @default(OPEN)
-  resolvedById String?      @map("resolved_by_id")
-  resolvedAt   DateTime?    @map("resolved_at")
-  createdAt    DateTime     @default(now()) @map("created_at")
+  status       ReportStatus   @default(OPEN)
+  priority     ReportPriority @default(NORMAL)
+  assignedToId String?        @map("assigned_to_id")
+  assignedTo   User?          @relation("ReportAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  resolution   String?
+  resolvedById String?        @map("resolved_by_id")
+  resolvedAt   DateTime?      @map("resolved_at")
+  createdAt    DateTime       @default(now()) @map("created_at")
 
   @@index([status, createdAt])
+  @@index([targetUserId, status])
   @@map("reports")
 }
 
@@ -528,4 +550,52 @@ model AuditLog {
 
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+enum AccountAppealStatus {
+  PENDING
+  APPROVED
+  DENIED
+
+  @@map("account_appeal_status")
+}
+
+/// A suspended user's request for review of a platform suspension.
+model AccountAppeal {
+  id           String              @id @default(uuid())
+  userId       String              @map("user_id")
+  user         User                @relation("AccountAppealUser", fields: [userId], references: [id], onDelete: Cascade)
+  message      String
+  status       AccountAppealStatus @default(PENDING)
+  resolvedById String?             @map("resolved_by_id")
+  resolution   String?
+  createdAt    DateTime            @default(now()) @map("created_at")
+  resolvedAt   DateTime?           @map("resolved_at")
+
+  @@index([status, createdAt])
+  @@index([userId])
+  @@map("account_appeals")
+}
+
+/// Platform-wide switches and operator details (a single row, id = "global").
+model PlatformSettings {
+  id                 String    @id @default("global")
+  signupsEnabled     Boolean   @default(true) @map("signups_enabled")
+  maintenanceMode    Boolean   @default(false) @map("maintenance_mode")
+  maintenanceMessage String?   @map("maintenance_message")
+  announcement       String?
+  /// info | warning | critical
+  announcementTone   String    @default("info") @map("announcement_tone")
+  announcementLink   String?   @map("announcement_link")
+  announcementUntil  DateTime? @map("announcement_until")
+  operatorName       String?   @map("operator_name")
+  contactEmail       String?   @map("contact_email")
+  legalEmail         String?   @map("legal_email")
+  grievanceOfficer   String?   @map("grievance_officer")
+  grievanceEmail     String?   @map("grievance_email")
+  minimumAge         Int       @default(13) @map("minimum_age")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+  updatedById        String?   @map("updated_by_id")
+
+  @@map("platform_settings")
 }

@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from 'express';
+import { isSuspended } from '../lib/platform.js';
 import { verifyAccessToken } from '@streamline/auth';
 import { prisma } from '@streamline/database';
 import type { SafeUser } from '@streamline/types';
@@ -46,7 +47,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       where: { id: payload.sub }
     });
 
-    if (!user || user.suspendedAt) {
+    if (!user || isSuspended(user)) {
       res.status(401).json({
         success: false,
         error: {
@@ -94,7 +95,7 @@ export async function optionalAuth(
         audience: config.jwt.audience
       });
       const user = await prisma.user.findUnique({ where: { id: payload.sub } });
-      if (user && !user.suspendedAt) req.user = toSafeUser(user);
+      if (user && !isSuspended(user)) req.user = toSafeUser(user);
     }
   } catch {
     // Invalid/expired token on a public endpoint: continue as anonymous.

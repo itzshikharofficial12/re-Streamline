@@ -1409,13 +1409,198 @@ const paths: Record<string, Record<string, Op>> = {
   },
   '/admin/audit': {
     get: op({
-      summary: 'Admin audit log (newest first)',
+      summary: 'Admin audit log (newest first, filterable, paged)',
       tags: ['Admin'],
       security: auth,
-      parameters: [query('limit', int())],
+      parameters: [
+        query('action', str(), 'Action prefix, e.g. user.'),
+        query('actor', str(), 'Actor username'),
+        query('target', str(), 'Target label or id'),
+        query('before', uuid, 'Cursor'),
+        query('limit', int({ minimum: 1, maximum: 500 }))
+      ],
       responses: {
-        '200': ok(obj({ entries: arr(ref('AuditEntry')) })),
+        '200': ok(
+          obj({ entries: arr(ref('AuditEntry')), nextCursor: nullable(uuid), actions: arr(str()) })
+        ),
         '403': err('Super admins only')
+      }
+    })
+  },
+  '/admin/audit/export': {
+    get: op({
+      summary: 'Download the audit log as CSV (same filters, up to 10,000 rows)',
+      tags: ['Admin'],
+      security: auth,
+      parameters: [query('action', str()), query('actor', str()), query('target', str())],
+      responses: { '200': { description: 'text/csv' }, '403': err('Super admins only') }
+    })
+  },
+  '/admin/dashboard': {
+    get: op({
+      summary: 'Operations dashboard: totals, live, queue health, 30-day trends, system health',
+      tags: ['Admin'],
+      security: auth,
+      responses: { '200': ok({ type: 'object' }), '403': err('Admins only') }
+    })
+  },
+  '/admin/reports/bulk': {
+    post: op({
+      summary: 'Resolve or dismiss many open reports',
+      tags: ['Admin'],
+      security: auth,
+      requestBody: json(
+        obj(
+          {
+            ids: arr(uuid),
+            action: { type: 'string', enum: ['resolve', 'dismiss'] },
+            resolution: str({ maxLength: 500 })
+          },
+          ['ids', 'action']
+        )
+      ),
+      responses: { '200': ok(obj({ updated: int() })), '400': err('Invalid') }
+    })
+  },
+  '/admin/reports/{id}': {
+    patch: op({
+      summary: 'Change a report priority',
+      tags: ['Admin'],
+      security: auth,
+      parameters: [id],
+      requestBody: json(
+        obj({ priority: { type: 'string', enum: ['LOW', 'NORMAL', 'HIGH', 'URGENT'] } })
+      ),
+      responses: { '200': ok({ type: 'object' }), '404': err('Not found') }
+    })
+  },
+  '/admin/reports/{id}/claim': {
+    post: op({
+      summary: 'Assign an open report to yourself',
+      tags: ['Admin'],
+      security: auth,
+      parameters: [id],
+      responses: { '200': ok({ type: 'object' }), '404': err('Not found') }
+    })
+  },
+  '/admin/reports/{id}/unclaim': {
+    post: op({
+      summary: 'Unassign an open report',
+      tags: ['Admin'],
+      security: auth,
+      parameters: [id],
+      responses: { '200': ok({ type: 'object' }), '404': err('Not found') }
+    })
+  },
+  '/admin/messages/{id}/delete': {
+    post: op({
+      summary: 'Remove a chat message platform-wide (open chats update)',
+      tags: ['Admin'],
+      security: auth,
+      parameters: [id],
+      responses: { '200': ok({ type: 'object' }), '404': err('Not found') }
+    })
+  },
+  '/admin/users/{id}': {
+    get: op({
+      summary: 'Full account view: stats, suspension, reports, appeals, history',
+      tags: ['Admin'],
+      security: auth,
+      parameters: [id],
+      responses: { '200': ok({ type: 'object' }), '404': err('Not found') }
+    })
+  },
+  '/admin/users/{id}/revoke-sessions': {
+    post: op({
+      summary: 'Sign the account out everywhere',
+      tags: ['Admin'],
+      security: auth,
+      parameters: [id],
+      responses: { '200': ok(obj({ revoked: int() })), '404': err('Not found') }
+    })
+  },
+  '/admin/users/{id}/verify-email': {
+    post: op({
+      summary: "Mark the account's email as verified",
+      tags: ['Admin'],
+      security: auth,
+      parameters: [id],
+      responses: { '200': ok({ type: 'object' }), '404': err('Not found') }
+    })
+  },
+  '/admin/appeals': {
+    get: op({
+      summary: 'Appeals against platform suspensions',
+      tags: ['Admin'],
+      security: auth,
+      parameters: [query('status', { type: 'string', enum: ['PENDING', 'APPROVED', 'DENIED'] })],
+      responses: { '200': ok(obj({ appeals: arr({ type: 'object' }) })) }
+    })
+  },
+  '/admin/appeals/{id}/resolve': {
+    post: op({
+      summary: 'Approve (unsuspend) or deny an appeal; the user is emailed',
+      tags: ['Admin'],
+      security: auth,
+      parameters: [id],
+      requestBody: json(obj({ approve: bool, resolution: str({ maxLength: 500 }) }, ['approve'])),
+      responses: {
+        '200': ok({ type: 'object' }),
+        '404': err('Not found'),
+        '409': err('Already resolved')
+      }
+    })
+  },
+  '/admin/settings': {
+    get: op({
+      summary: 'Platform settings',
+      tags: ['Admin'],
+      security: auth,
+      responses: { '200': ok({ type: 'object' }) }
+    }),
+    patch: op({
+      summary: 'Update platform settings (super admins)',
+      tags: ['Admin'],
+      security: auth,
+      requestBody: json({ type: 'object' }),
+      responses: {
+        '200': ok({ type: 'object' }),
+        '400': err('Invalid'),
+        '403': err('Super admins only')
+      }
+    })
+  },
+  '/platform/status': {
+    get: op({
+      summary: 'Public platform status: announcement, maintenance, sign-ups, legal contacts',
+      tags: ['Platform'],
+      responses: { '200': ok({ type: 'object' }) }
+    })
+  },
+  '/auth/suspension': {
+    post: op({
+      summary: 'A suspended user sees the reason (credentials required)',
+      tags: ['Auth'],
+      requestBody: json(credentials),
+      responses: {
+        '200': ok({ type: 'object' }),
+        '400': err('Not suspended'),
+        '401': err('Invalid credentials')
+      }
+    })
+  },
+  '/auth/suspension/appeal': {
+    post: op({
+      summary: 'A suspended user requests a review',
+      tags: ['Auth'],
+      requestBody: json(
+        obj({ email: str(), password: str(), message: str({ minLength: 20, maxLength: 2000 }) })
+      ),
+      responses: {
+        '200': ok({ type: 'object' }),
+        '400': err('Invalid / not suspended'),
+        '401': err('Invalid credentials'),
+        '409': err('Appeal pending or already reviewed')
       }
     })
   },
@@ -1472,6 +1657,7 @@ const TAGS: Record<string, string> = {
   Notifications: 'In-app notifications',
   Waitlist: 'Pre-launch waitlist',
   Admin: 'Reports and platform administration',
+  Platform: 'Public platform status',
   Internal: 'Called by MediaMTX and the transcoder (shared secret), not by browsers'
 };
 

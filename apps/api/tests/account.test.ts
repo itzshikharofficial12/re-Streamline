@@ -162,7 +162,8 @@ describe('Accounts: verification, password reset, password change, sessions, pro
       email,
       password: 'AnotherOne789!'
     });
-    assert.equal(res.status, 401);
+    assert.equal(res.status, 403);
     assert.equal(res.body.error.code, 'ACCOUNT_SUSPENDED');
+    assert.ok('details' in res.body.error, 'statement of reasons after a correct password');
   });
 });

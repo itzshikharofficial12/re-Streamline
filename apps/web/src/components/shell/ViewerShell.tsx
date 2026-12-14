@@ -270,6 +270,12 @@ function SidebarReplays() {
           </div>
         </div>
       )}
+      <nav className="sl-side-legal" aria-label="Legal">
+        <Link href="/terms">Terms</Link>
+        <Link href="/privacy">Privacy</Link>
+        <Link href="/guidelines">Guidelines</Link>
+        <Link href="/legal">Legal</Link>
+      </nav>
     </div>
   );
 }
