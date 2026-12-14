@@ -66,7 +66,14 @@ export function SuspendedNotice({
       </dl>
       <p className="auth-suspended-help">
         While suspended you can&apos;t sign in, stream or chat. Read our{' '}
-        <Link href="/guidelines">Community Guidelines</Link> and <Link href="/terms">Terms</Link>.
+        <Link href="/docs/guidelines" target="_blank">
+          Community Guidelines
+        </Link>{' '}
+        and{' '}
+        <Link href="/docs/terms" target="_blank">
+          Terms
+        </Link>
+        .
       </p>
 
       {appeal?.status === 'PENDING' ? (
@@ -83,7 +90,10 @@ export function SuspendedNotice({
           {appeal.resolution && <span>“{appeal.resolution}”</span>}
           <span>
             If you still disagree, contact us using the details on the{' '}
-            <Link href="/legal">legal page</Link>.
+            <Link href="/docs/legal" target="_blank">
+              legal page
+            </Link>
+            .
           </span>
         </div>
       ) : (

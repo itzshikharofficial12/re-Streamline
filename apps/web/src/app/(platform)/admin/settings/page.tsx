@@ -274,7 +274,7 @@ function Settings() {
                 maxLength={300}
                 disabled={!canEdit}
                 onChange={(e) => setAnn({ ...ann, link: e.target.value })}
-                placeholder="/guidelines or https://status.example.com"
+                placeholder="/docs/guidelines or https://status.example.com"
               />
             </label>
           </div>
@@ -331,10 +331,10 @@ function Settings() {
             <h2>Legal & contact</h2>
             <span className="sl-row" style={{ gap: 12 }}>
               {[
-                ['/terms', 'Terms'],
-                ['/guidelines', 'Guidelines'],
-                ['/privacy', 'Privacy'],
-                ['/legal', 'Legal & contact']
+                ['/docs/terms', 'Terms'],
+                ['/docs/guidelines', 'Guidelines'],
+                ['/docs/privacy', 'Privacy'],
+                ['/docs/legal', 'Legal & contact']
               ].map(([href, label]) => (
                 <Link key={href} href={href} className="sl-panel-link" target="_blank">
                   {label} <ExternalLink size={12} />

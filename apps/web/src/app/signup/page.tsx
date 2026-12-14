@@ -414,15 +414,15 @@ export default function SignupPage() {
               />
               <span>
                 I am {minimumAge} or older and agree to the{' '}
-                <Link href="/terms" target="_blank">
+                <Link href="/docs/terms" target="_blank">
                   Terms of Service
                 </Link>{' '}
                 and{' '}
-                <Link href="/guidelines" target="_blank">
+                <Link href="/docs/guidelines" target="_blank">
                   Community Guidelines
                 </Link>
                 , and I have read the{' '}
-                <Link href="/privacy" target="_blank">
+                <Link href="/docs/privacy" target="_blank">
                   Privacy Policy
                 </Link>
                 .

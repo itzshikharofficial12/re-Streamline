@@ -370,8 +370,12 @@ appeals; a top-bar user quick search (username, email or id). See
 **Across the app:**
 
 - The announcement and maintenance banner shows on every page.
-- Legal links at the bottom of the sidebar.
-- `/terms`, `/guidelines`, `/privacy` and `/legal` pages.
+- Help & legal links at the bottom of the sidebar open the **docs site** in a new tab.
+- **Docs site (`/docs`)**, a standalone layout:
+  - Back to StreamLine, search (⌘K), grouped navigation, "On this page", previous/next, print for legal pages.
+  - Guides: Getting started, Going live, Moderating your chat, Reports & appeals.
+  - Legal: Community Guidelines, Terms, Privacy, Legal & contact.
+  - The old `/terms`-style URLs redirect.
 - Sign-up requires the age and terms checkbox, and shows a notice when sign-ups are paused.
 - Suspended users see the reason and end date at sign-in and can request a review.
 

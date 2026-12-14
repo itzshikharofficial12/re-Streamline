@@ -52,7 +52,7 @@ was also no way to pause sign-ups, run in maintenance or announce something to e
   - Operator and legal contacts, and the minimum age.
   - Exposed publicly at `GET /platform/status`. Admins can read it; only super admins can
     change it. Changes are audited.
-- **Legal pages:** `/terms`, `/guidelines`, `/privacy` and `/legal`, written for StreamLine's
+- **Legal pages:** a standalone docs site, `/docs/terms`, `/docs/guidelines`, `/docs/privacy` and `/docs/legal` (the old paths redirect), plus help guides, written for StreamLine's
   real features and filled from those settings.
   - They show a staff-only note that a lawyer must review them.
   - Sign-up requires ticking a box for the minimum age and the terms; the time is recorded in

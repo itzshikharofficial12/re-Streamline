@@ -14,6 +14,33 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-15 — Standalone docs site (/docs) + compact admin badge
+
+- **Type:** Frontend / Docs / UX
+- **Status:** Validated locally, awaiting owner review. Branch `feat/admin-console`.
+- **Changes made in this task:**
+  - **Docs site** at `/docs`, with its own layout and no app sidebar or header (`app/docs/layout.tsx`, `components/docs/*`):
+    - **Top bar:** "Back to StreamLine", logo + "Docs", search over every page and section heading (⌘K or /, arrow keys + Enter), theme toggle.
+    - **Left nav** grouped Get started / Safety / Legal; mobile drawer.
+    - **Each page:** breadcrumb, title, last-updated date, a print button on legal pages, anchor links on headings, a sticky "On this page" list that tracks scrolling, previous/next, footer.
+    - **Home** with doc cards.
+  - **Pages:**
+    - New guides: Getting started, Going live, Moderating your chat, Reports & appeals. Written from the real features (checked against the analytics fields).
+    - The legal pages moved to `/docs/terms`, `/docs/guidelines`, `/docs/privacy` and `/docs/legal`; the content is now data in `components/docs/content/*`.
+    - The old `/terms`, `/guidelines`, `/privacy` and `/legal` routes permanently redirect.
+    - Unknown slugs return 404.
+  - **App links:** links from the app (sidebar "Help & docs" / Terms / Privacy / Guidelines, sign-up, the suspended notice, Admin → Settings) open the docs in a new tab. The announcement link placeholder now suggests `/docs/guidelines`.
+  - **Removed** the old legal pages inside the viewer shell and `components/legal/LegalDoc.tsx`.
+  - **Admin badge:** the brand badge reads "Admin" with a crown and a "Super admin" tooltip for super admins, instead of the "Super admin" text that was cut off. `ShellFrame`'s `badge` prop accepts a React node.
+- **Validation:**
+  - Web typecheck and lint pass.
+  - Headless Chrome:
+    - `/terms` redirects to `/docs/terms`; no `.sl-side` app sidebar.
+    - Searching "shield" finds "Shield Mode for raids", and Enter jumps to `/docs/moderating-chat#shield`.
+    - `/docs/nope` returns 404. Mobile layout checked.
+    - The badge's right edge (269 px) is inside the sidebar (288 px).
+    - Screenshots checked. No page errors.
+
 ### 2026-12-15 — Admin console v2 (triage, platform reasons & appeals, settings, legal pages)
 
 - **Type:** Feature / Admin / Trust & safety / Legal / API / Frontend / Docs

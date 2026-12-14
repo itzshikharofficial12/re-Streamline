@@ -270,11 +270,19 @@ function SidebarReplays() {
           </div>
         </div>
       )}
-      <nav className="sl-side-legal" aria-label="Legal">
-        <Link href="/terms">Terms</Link>
-        <Link href="/privacy">Privacy</Link>
-        <Link href="/guidelines">Guidelines</Link>
-        <Link href="/legal">Legal</Link>
+      <nav className="sl-side-legal" aria-label="Help and legal">
+        <a href="/docs" target="_blank" rel="noopener">
+          Help & docs
+        </a>
+        <a href="/docs/terms" target="_blank" rel="noopener">
+          Terms
+        </a>
+        <a href="/docs/privacy" target="_blank" rel="noopener">
+          Privacy
+        </a>
+        <a href="/docs/guidelines" target="_blank" rel="noopener">
+          Guidelines
+        </a>
       </nav>
     </div>
   );

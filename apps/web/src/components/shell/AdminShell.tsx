@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
   Clapperboard,
+  Crown,
   Flag,
   Gavel,
   LayoutDashboard,
@@ -168,7 +169,15 @@ export function AdminShell({ children }: { children: ReactNode }) {
   return (
     <ShellFrame
       home="/admin"
-      badge={superAdmin ? 'Super admin' : 'Admin'}
+      badge={
+        superAdmin ? (
+          <span className="sl-area-badge-in" title="Super admin">
+            <Crown size={11} /> Admin
+          </span>
+        ) : (
+          'Admin'
+        )
+      }
       groups={groups}
       sidebarFooter={
         <div className="sl-side-account">

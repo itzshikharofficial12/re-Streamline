@@ -147,7 +147,7 @@ export function ShellFrame({
   children
 }: {
   home: string;
-  badge?: string;
+  badge?: ReactNode;
   groups: NavGroup[];
   sidebarExtra?: ReactNode;
   sidebarFooter?: ReactNode;
