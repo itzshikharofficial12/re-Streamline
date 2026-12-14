@@ -95,6 +95,14 @@ export default function NotificationsPage() {
               )}
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: n.read ? 450 : 600 }}>{notificationText(n)}</div>
+                {n.body && (
+                  <div
+                    className="sl-muted"
+                    style={{ fontSize: 13, marginTop: 3, lineHeight: 1.45 }}
+                  >
+                    {n.body}
+                  </div>
+                )}
                 <div className="sl-subtle" style={{ fontSize: 12, marginTop: 3 }}>
                   {ago(n.createdAt)}
                 </div>

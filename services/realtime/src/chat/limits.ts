@@ -57,6 +57,40 @@ export class ChatLimits {
   }
 }
 
+/** Unique chat: remembers each user's last message for this long. */
+const UNIQUE_WINDOW_MS = 30_000;
+
+export const normalizeForUnique = (body: string) =>
+  body
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/(.)\1{2,}/gu, '$1$1')
+    .trim();
+
+export class UniqueChat {
+  private local = new Map<string, { body: string; until: number }>();
+  constructor(private readonly redis: Redis | null) {}
+
+  /** True if `body` repeats the user's previous message within the window (and records it). */
+  async isRepeat(channelId: string, userId: string, body: string): Promise<boolean> {
+    const key = `chat:last:${channelId}:${userId}`;
+    const norm = normalizeForUnique(body);
+    if (this.redis?.status === 'ready') {
+      const prev = await this.redis.getset(key, norm);
+      await this.redis.pexpire(key, UNIQUE_WINDOW_MS);
+      return prev === norm;
+    }
+    const now = Date.now();
+    const prev = this.local.get(key);
+    this.local.set(key, { body: norm, until: now + UNIQUE_WINDOW_MS });
+    if (this.local.size > 10_000) {
+      for (const [k, v] of this.local) if (v.until < now) this.local.delete(k);
+    }
+    return !!prev && prev.until > now && prev.body === norm;
+  }
+}
+
 const LINK =
   /(https?:\/\/|www\.)\S+|\b[a-z0-9-]+\.(com|net|org|io|gg|tv|dev|app|xyz|co|ly|me|ru|info|link|site)\b/i;
 export const containsLink = (text: string) => LINK.test(text);

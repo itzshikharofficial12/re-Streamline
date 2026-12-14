@@ -34,22 +34,31 @@ model User {
   refreshSessions    RefreshSession[]
   streams            Stream[]
   streamKey          StreamKey?
-  following          Follow[]             @relation("Follower")
-  chatMessages       ChatMessage[]        @relation("ChatAuthor")
-  moderatorOf        ChannelModerator[]   @relation("ModeratorUser")
-  moderators         ChannelModerator[]   @relation("ModeratedChannel")
-  bansReceived       ChannelBan[]         @relation("BannedUser")
-  bansIssued         ChannelBan[]         @relation("BannedInChannel")
+  following          Follow[]              @relation("Follower")
+  chatMessages       ChatMessage[]         @relation("ChatAuthor")
+  moderatorOf        ChannelModerator[]    @relation("ModeratorUser")
+  moderators         ChannelModerator[]    @relation("ModeratedChannel")
+  bansReceived       ChannelBan[]          @relation("BannedUser")
+  bansIssued         ChannelBan[]          @relation("BannedInChannel")
   chatSettings       ChannelChatSettings?
   authTokens         AuthToken[]
-  reportsFiled       Report[]             @relation("Reporter")
-  reportsAgainst     Report[]             @relation("ReportedUser")
-  staffInvitesSent   StaffInvite[]        @relation("StaffInviter")
-  auditEntries       AuditLog[]           @relation("AuditActor")
+  reportsFiled       Report[]              @relation("Reporter")
+  reportsAgainst     Report[]              @relation("ReportedUser")
+  staffInvitesSent   StaffInvite[]         @relation("StaffInviter")
+  auditEntries       AuditLog[]            @relation("AuditActor")
   recordings         Recording[]
-  notifications      Notification[]       @relation("NotificationRecipient")
-  notificationsActed Notification[]       @relation("NotificationActor")
-  followers          Follow[]             @relation("Following")
+  notifications      Notification[]        @relation("NotificationRecipient")
+  notificationsActed Notification[]        @relation("NotificationActor")
+  followers          Follow[]              @relation("Following")
+  vipOf              ChannelVip[]          @relation("VipUser")
+  vips               ChannelVip[]          @relation("VipChannel")
+  warningsReceived   ChannelWarning[]      @relation("WarnedUser")
+  warningsIssued     ChannelWarning[]      @relation("WarningChannel")
+  unbanRequestsMade  ChannelUnbanRequest[] @relation("UnbanRequester")
+  unbanRequestsGot   ChannelUnbanRequest[] @relation("UnbanChannel")
+  notesAbout         ChannelUserNote[]     @relation("NoteSubject")
+  notesInChannel     ChannelUserNote[]     @relation("NoteChannel")
+  modActions         ChannelModAction[]    @relation("ModActionChannel")
 
   @@map("users")
 }
@@ -183,17 +192,23 @@ model Follow {
 
 /// A chat message sent in a stream's live chat. Soft-deleted by moderators.
 model ChatMessage {
-  id          String    @id
-  streamId    String    @map("stream_id")
-  stream      Stream    @relation(fields: [streamId], references: [id], onDelete: Cascade)
-  userId      String    @map("user_id")
-  user        User      @relation("ChatAuthor", fields: [userId], references: [id], onDelete: Cascade)
-  body        String
-  createdAt   DateTime  @default(now()) @map("created_at")
-  deletedAt   DateTime? @map("deleted_at")
-  deletedById String?   @map("deleted_by_id")
+  id           String    @id
+  streamId     String    @map("stream_id")
+  stream       Stream    @relation(fields: [streamId], references: [id], onDelete: Cascade)
+  userId       String    @map("user_id")
+  user         User      @relation("ChatAuthor", fields: [userId], references: [id], onDelete: Cascade)
+  body         String
+  createdAt    DateTime  @default(now()) @map("created_at")
+  deletedAt    DateTime? @map("deleted_at")
+  deletedById  String?   @map("deleted_by_id")
+  /// Held for review by AutoMod (not shown in chat until a moderator approves it).
+  held         Boolean   @default(false)
+  heldReason   String?   @map("held_reason")
+  reviewedById String?   @map("reviewed_by_id")
+  reviewedAt   DateTime? @map("reviewed_at")
 
   @@index([streamId, createdAt])
+  @@index([held, createdAt])
   @@index([userId])
   @@map("chat_messages")
 }
@@ -219,6 +234,8 @@ model ChannelBan {
   user        User      @relation("BannedUser", fields: [userId], references: [id], onDelete: Cascade)
   expiresAt   DateTime? @map("expires_at")
   reason      String?
+  /// Rule category (spam, harassment, ...) shown to the user as the ground for the restriction.
+  category    String?
   createdById String    @map("created_by_id")
   createdAt   DateTime  @default(now()) @map("created_at")
 
@@ -228,14 +245,120 @@ model ChannelBan {
 
 /// Per-channel chat rules.
 model ChannelChatSettings {
-  channelId       String   @id @map("channel_id")
-  channel         User     @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  slowModeSeconds Int      @default(0) @map("slow_mode_seconds")
-  followersOnly   Boolean  @default(false) @map("followers_only")
-  blockLinks      Boolean  @default(false) @map("block_links")
-  updatedAt       DateTime @updatedAt @map("updated_at")
+  channelId            String   @id @map("channel_id")
+  channel              User     @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  slowModeSeconds      Int      @default(0) @map("slow_mode_seconds")
+  followersOnly        Boolean  @default(false) @map("followers_only")
+  blockLinks           Boolean  @default(false) @map("block_links")
+  chatEnabled          Boolean  @default(true) @map("chat_enabled")
+  /// With followersOnly: how long someone must have followed before they can chat.
+  followersOnlyMinutes Int      @default(0) @map("followers_only_minutes")
+  minAccountAgeMinutes Int      @default(0) @map("min_account_age_minutes")
+  requireVerifiedEmail Boolean  @default(false) @map("require_verified_email")
+  /// Reject a message identical to the sender's previous one within 30 seconds.
+  uniqueChat           Boolean  @default(false) @map("unique_chat")
+  /// Delay before viewers' messages are shown, so moderators can remove them first.
+  chatDelaySeconds     Int      @default(0) @map("chat_delay_seconds")
+  /// 0 off, 1 low, 2 medium, 3 high: hold matching messages for review.
+  autoModLevel         Int      @default(0) @map("automod_level")
+  blockedTerms         String[] @default([]) @map("blocked_terms")
+  allowedTerms         String[] @default([]) @map("allowed_terms")
+  /// Shown to viewers before their first message; they must agree.
+  rules                String?
+  shieldMode           Boolean  @default(false) @map("shield_mode")
+  /// Settings to restore when Shield Mode is turned off.
+  shieldSnapshot       Json?    @map("shield_snapshot")
+  updatedAt            DateTime @updatedAt @map("updated_at")
 
   @@map("channel_chat_settings")
+}
+
+/// Trusted chatter (VIP): bypasses chat filters and restrictions, cannot moderate.
+model ChannelVip {
+  channelId String   @map("channel_id")
+  channel   User     @relation("VipChannel", fields: [channelId], references: [id], onDelete: Cascade)
+  userId    String   @map("user_id")
+  user      User     @relation("VipUser", fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@id([channelId, userId])
+  @@index([userId])
+  @@map("channel_vips")
+}
+
+/// A warning the user must acknowledge before they can chat again in the channel.
+model ChannelWarning {
+  id             String    @id @default(uuid())
+  channelId      String    @map("channel_id")
+  channel        User      @relation("WarningChannel", fields: [channelId], references: [id], onDelete: Cascade)
+  userId         String    @map("user_id")
+  user           User      @relation("WarnedUser", fields: [userId], references: [id], onDelete: Cascade)
+  category       String
+  reason         String?
+  createdById    String    @map("created_by_id")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  acknowledgedAt DateTime? @map("acknowledged_at")
+
+  @@index([channelId, userId])
+  @@map("channel_warnings")
+}
+
+enum UnbanRequestStatus {
+  PENDING
+  APPROVED
+  DENIED
+
+  @@map("unban_request_status")
+}
+
+/// A banned user's appeal to the channel's moderators.
+model ChannelUnbanRequest {
+  id           String             @id @default(uuid())
+  channelId    String             @map("channel_id")
+  channel      User               @relation("UnbanChannel", fields: [channelId], references: [id], onDelete: Cascade)
+  userId       String             @map("user_id")
+  user         User               @relation("UnbanRequester", fields: [userId], references: [id], onDelete: Cascade)
+  message      String
+  status       UnbanRequestStatus @default(PENDING)
+  resolvedById String?            @map("resolved_by_id")
+  resolution   String?
+  createdAt    DateTime           @default(now()) @map("created_at")
+  resolvedAt   DateTime?          @map("resolved_at")
+
+  @@index([channelId, status, createdAt])
+  @@index([userId, channelId])
+  @@map("channel_unban_requests")
+}
+
+/// Private note moderators keep about a viewer.
+model ChannelUserNote {
+  id        String   @id @default(uuid())
+  channelId String   @map("channel_id")
+  channel   User     @relation("NoteChannel", fields: [channelId], references: [id], onDelete: Cascade)
+  userId    String   @map("user_id")
+  user      User     @relation("NoteSubject", fields: [userId], references: [id], onDelete: Cascade)
+  authorId  String   @map("author_id")
+  body      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([channelId, userId])
+  @@map("channel_user_notes")
+}
+
+/// Append-only log of moderation actions in a channel (who did what, to whom, why).
+model ChannelModAction {
+  id           String   @id @default(uuid())
+  channelId    String   @map("channel_id")
+  channel      User     @relation("ModActionChannel", fields: [channelId], references: [id], onDelete: Cascade)
+  actorId      String?  @map("actor_id")
+  action       String
+  targetUserId String?  @map("target_user_id")
+  details      Json?
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@index([channelId, createdAt])
+  @@index([channelId, targetUserId])
+  @@map("channel_mod_actions")
 }
 
 enum RecordingStatus {
@@ -289,6 +412,10 @@ enum NotificationType {
   LIVE
   NEW_FOLLOWER
   RECORDING_READY
+  CHAT_RESTRICTION
+  CHAT_WARNING
+  UNBAN_REQUEST
+  UNBAN_RESOLVED
 
   @@map("notification_type")
 }
@@ -303,6 +430,8 @@ model Notification {
   streamId    String?          @map("stream_id")
   recordingId String?          @map("recording_id")
   title       String?
+  /// Longer text, e.g. the reason for a moderation action.
+  body        String?
   createdAt   DateTime         @default(now()) @map("created_at")
   readAt      DateTime?        @map("read_at")
 

@@ -12,8 +12,15 @@ import type {
   FollowResult,
   FollowingEntry,
   ViewerHeartbeatResponse,
-  ChatSettings,
   ModeratorEntry,
+  ModerableChannel,
+  ModOverview,
+  ChannelModSettings,
+  HeldMessageDTO,
+  UnbanRequestDTO,
+  ModLogPage,
+  ModUserCard,
+  ModReasonCategory,
   BanEntry,
   RecordingDTO,
   RecordingListResponse,
@@ -146,6 +153,9 @@ async function request<T>(
 
   return data;
 }
+
+/** `?channel=` for moderating a channel you don't own. */
+const chq = (channel?: string) => (channel ? `?channel=${encodeURIComponent(channel)}` : '');
 
 export const api = {
   get: <T>(endpoint: string, options?: RequestInit) =>
@@ -337,14 +347,35 @@ export const api = {
 
   /** Moderation of the signed-in creator's own channel. */
   moderation: {
-    settings: async (): Promise<ChatSettings> =>
-      (await api.get<{ success: true; data: ChatSettings }>('/moderation/settings')).data,
-    updateSettings: async (patch: Partial<ChatSettings>): Promise<ChatSettings> =>
-      (await api.patch<{ success: true; data: ChatSettings }>('/moderation/settings', patch)).data,
-    moderators: async (): Promise<ModeratorEntry[]> =>
+    channels: async (): Promise<ModerableChannel[]> =>
+      (
+        await api.get<{ success: true; data: { channels: ModerableChannel[] } }>(
+          '/moderation/channels'
+        )
+      ).data.channels,
+    overview: async (channel?: string): Promise<ModOverview> =>
+      (await api.get<{ success: true; data: ModOverview }>(`/moderation/overview${chq(channel)}`))
+        .data,
+    settings: async (channel?: string): Promise<ChannelModSettings> =>
+      (
+        await api.get<{ success: true; data: ChannelModSettings }>(
+          `/moderation/settings${chq(channel)}`
+        )
+      ).data,
+    updateSettings: async (patch: Partial<ChannelModSettings>): Promise<ChannelModSettings> =>
+      (await api.patch<{ success: true; data: ChannelModSettings }>('/moderation/settings', patch))
+        .data,
+    setShield: async (enabled: boolean, channel?: string): Promise<ChannelModSettings> =>
+      (
+        await api.post<{ success: true; data: ChannelModSettings }>(
+          `/moderation/shield${chq(channel)}`,
+          { enabled }
+        )
+      ).data,
+    moderators: async (channel?: string): Promise<ModeratorEntry[]> =>
       (
         await api.get<{ success: true; data: { moderators: ModeratorEntry[] } }>(
-          '/moderation/moderators'
+          `/moderation/moderators${chq(channel)}`
         )
       ).data.moderators,
     addModerator: async (username: string): Promise<ModeratorEntry[]> =>
@@ -360,21 +391,120 @@ export const api = {
           `/moderation/moderators/${encodeURIComponent(username)}`
         )
       ).data.moderators,
-    bans: async (): Promise<BanEntry[]> =>
-      (await api.get<{ success: true; data: { bans: BanEntry[] } }>('/moderation/bans')).data.bans,
-    ban: async (input: {
-      username: string;
-      durationSeconds?: number;
-      reason?: string;
-    }): Promise<BanEntry[]> =>
-      (await api.post<{ success: true; data: { bans: BanEntry[] } }>('/moderation/bans', input))
-        .data.bans,
-    unban: async (username: string): Promise<BanEntry[]> =>
+    vips: async (channel?: string): Promise<ModeratorEntry[]> =>
+      (
+        await api.get<{ success: true; data: { vips: ModeratorEntry[] } }>(
+          `/moderation/vips${chq(channel)}`
+        )
+      ).data.vips,
+    addVip: async (username: string): Promise<ModeratorEntry[]> =>
+      (
+        await request<{ success: true; data: { vips: ModeratorEntry[] } }>(
+          `/moderation/vips/${encodeURIComponent(username)}`,
+          { method: 'PUT' }
+        )
+      ).data.vips,
+    removeVip: async (username: string): Promise<ModeratorEntry[]> =>
+      (
+        await api.delete<{ success: true; data: { vips: ModeratorEntry[] } }>(
+          `/moderation/vips/${encodeURIComponent(username)}`
+        )
+      ).data.vips,
+    bans: async (channel?: string): Promise<BanEntry[]> =>
+      (
+        await api.get<{ success: true; data: { bans: BanEntry[] } }>(
+          `/moderation/bans${chq(channel)}`
+        )
+      ).data.bans,
+    ban: async (
+      input: {
+        username: string;
+        durationSeconds?: number;
+        category?: ModReasonCategory;
+        reason?: string;
+      },
+      channel?: string
+    ): Promise<BanEntry[]> =>
+      (
+        await api.post<{ success: true; data: { bans: BanEntry[] } }>(
+          `/moderation/bans${chq(channel)}`,
+          input
+        )
+      ).data.bans,
+    unban: async (username: string, channel?: string): Promise<BanEntry[]> =>
       (
         await api.delete<{ success: true; data: { bans: BanEntry[] } }>(
-          `/moderation/bans/${encodeURIComponent(username)}`
+          `/moderation/bans/${encodeURIComponent(username)}${chq(channel)}`
         )
-      ).data.bans
+      ).data.bans,
+    warn: async (
+      input: { username: string; category: ModReasonCategory; reason?: string },
+      channel?: string
+    ) => api.post(`/moderation/warnings${chq(channel)}`, input),
+    held: async (channel?: string): Promise<HeldMessageDTO[]> =>
+      (
+        await api.get<{ success: true; data: { messages: HeldMessageDTO[] } }>(
+          `/moderation/held${chq(channel)}`
+        )
+      ).data.messages,
+    review: async (id: string, approve: boolean, channel?: string) =>
+      api.post(`/moderation/held/${id}/${approve ? 'approve' : 'deny'}${chq(channel)}`),
+    unbanRequests: async (
+      status: 'PENDING' | 'APPROVED' | 'DENIED' | undefined,
+      channel?: string
+    ): Promise<UnbanRequestDTO[]> => {
+      const qs = new URLSearchParams();
+      if (channel) qs.set('channel', channel);
+      if (status) qs.set('status', status);
+      const q = qs.toString();
+      return (
+        await api.get<{ success: true; data: { requests: UnbanRequestDTO[] } }>(
+          `/moderation/unban-requests${q ? `?${q}` : ''}`
+        )
+      ).data.requests;
+    },
+    resolveUnbanRequest: async (
+      id: string,
+      input: { approve: boolean; resolution?: string },
+      channel?: string
+    ): Promise<UnbanRequestDTO> =>
+      (
+        await api.post<{ success: true; data: { request: UnbanRequestDTO } }>(
+          `/moderation/unban-requests/${id}/resolve${chq(channel)}`,
+          input
+        )
+      ).data.request,
+    appeal: async (channelUsername: string, message: string) =>
+      api.post(`/moderation/appeals/${encodeURIComponent(channelUsername)}`, { message }),
+    log: async (
+      q: { action?: string; target?: string; before?: string; limit?: number },
+      channel?: string
+    ): Promise<ModLogPage> => {
+      const qs = new URLSearchParams();
+      if (channel) qs.set('channel', channel);
+      for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== '') qs.set(k, String(v));
+      const query = qs.toString();
+      return (
+        await api.get<{ success: true; data: ModLogPage }>(
+          `/moderation/log${query ? `?${query}` : ''}`
+        )
+      ).data;
+    },
+    user: async (username: string, channel?: string): Promise<ModUserCard> =>
+      (
+        await api.get<{ success: true; data: ModUserCard }>(
+          `/moderation/users/${encodeURIComponent(username)}${chq(channel)}`
+        )
+      ).data,
+    addNote: async (username: string, body: string, channel?: string): Promise<ModUserCard> =>
+      (
+        await api.post<{ success: true; data: ModUserCard }>(
+          `/moderation/users/${encodeURIComponent(username)}/notes${chq(channel)}`,
+          { body }
+        )
+      ).data,
+    deleteNote: async (id: string, channel?: string) =>
+      api.delete(`/moderation/notes/${id}${chq(channel)}`)
   },
 
   recordings: {

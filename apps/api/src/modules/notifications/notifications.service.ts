@@ -18,6 +18,7 @@ const toDTO = (n: Row): NotificationDTO => ({
   streamId: n.streamId,
   recordingId: n.recordingId,
   title: n.title,
+  body: n.body,
   createdAt: n.createdAt.toISOString(),
   read: n.readAt !== null
 });
@@ -29,6 +30,7 @@ const pushPayload = (n: NotificationDTO): NotificationPushEvent['notification'] 
   streamId: n.streamId,
   recordingId: n.recordingId,
   title: n.title,
+  body: n.body,
   createdAt: n.createdAt
 });
 
@@ -88,6 +90,7 @@ export async function onStreamLive(streamId: string): Promise<number> {
       streamId: stream.id,
       recordingId: null,
       title: stream.title,
+      body: null,
       createdAt: createdAt.toISOString()
     }
   );
@@ -119,6 +122,31 @@ export async function onRecordingReady(recording: RecordingDTO): Promise<void> {
     include
   });
   await push([recording.creator.id], pushPayload(toDTO(n)));
+}
+
+/** Moderation notices (statement of reasons, unban requests and their outcome). Best effort. */
+export async function notifyModeration(input: {
+  userId: string;
+  type: 'CHAT_RESTRICTION' | 'CHAT_WARNING' | 'UNBAN_REQUEST' | 'UNBAN_RESOLVED';
+  actorId?: string | null;
+  title: string;
+  body?: string | null;
+}): Promise<void> {
+  try {
+    const n = await prisma.notification.create({
+      data: {
+        userId: input.userId,
+        type: input.type,
+        actorId: input.actorId ?? null,
+        title: input.title,
+        body: input.body ?? null
+      },
+      include
+    });
+    await push([input.userId], pushPayload(toDTO(n)));
+  } catch {
+    // a missing notice must never fail the moderation action itself
+  }
 }
 
 export class NotificationsService {

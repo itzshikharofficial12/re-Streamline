@@ -4,16 +4,18 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Redis } from 'ioredis';
 import { io as connect, type Socket } from 'socket.io-client';
-import { prisma } from '@streamline/database';
+import { prisma, type Prisma } from '@streamline/database';
 import { signAccessToken } from '@streamline/auth';
-import type { ChatAck, ChatJoinResult, ChatMessageDTO } from '@streamline/types';
+import type { ChatAck, ChatJoinResult, ChatMessageDTO, HeldMessageDTO } from '@streamline/types';
 import { config } from '../src/config.js';
 import { createRealtimeServer } from '../src/server.js';
 import { CHAT_EVENTS_CHANNEL } from '../src/bus.js';
 import { NOTIFICATIONS_CHANNEL } from '@streamline/types';
 
 const sfx = Date.now().toString().slice(-8);
-const names = ['owner', 'mod', 'viewer', 'other', 'fan'].map((n) => `rt_${n}_${sfx}`);
+const names = ['owner', 'mod', 'viewer', 'other', 'fan', 'vip', 'newbie', 'warned', 'held'].map(
+  (n) => `rt_${n}_${sfx}`
+);
 type U = { id: string; username: string; token: string };
 
 describe('Realtime chat and moderation', () => {
@@ -57,15 +59,13 @@ describe('Realtime chat and moderation', () => {
     });
   const join = (s: Socket, id = streamId) => emit<ChatJoinResult>(s, 'chat:join', { streamId: id });
   const publish = (e: object) => redis.pub.publish(CHAT_EVENTS_CHANNEL, JSON.stringify(e));
-  const setSettings = async (data: {
-    slowModeSeconds?: number;
-    followersOnly?: boolean;
-    blockLinks?: boolean;
-  }) => {
+  const setSettings = async (
+    data: Prisma.ChannelChatSettingsUpdateInput & Record<string, unknown>
+  ) => {
     const owner = users.owner.id;
     await prisma.channelChatSettings.upsert({
       where: { channelId: owner },
-      create: { channelId: owner, ...data },
+      create: { channelId: owner, ...(data as Prisma.ChannelChatSettingsUncheckedCreateInput) },
       update: data
     });
     await publish({ type: 'settings', channelId: owner });
@@ -122,11 +122,11 @@ describe('Realtime chat and moderation', () => {
     const res = await join(anon);
     assert.equal(res.ok, true);
     assert.equal(res.data!.me.signedIn, false);
-    assert.deepEqual(res.data!.settings, {
-      slowModeSeconds: 0,
-      followersOnly: false,
-      blockLinks: false
-    });
+    assert.equal(res.data!.settings.slowModeSeconds, 0);
+    assert.equal(res.data!.settings.followersOnly, false);
+    assert.equal(res.data!.settings.blockLinks, false);
+    assert.equal(res.data!.settings.chatEnabled, true);
+    assert.equal('blockedTerms' in res.data!.settings, false, 'term lists stay private');
     const send = await emit(anon, 'chat:send', { streamId, body: 'hi' });
     assert.equal(send.error?.code, 'UNAUTHENTICATED');
   });
@@ -349,5 +349,204 @@ describe('Realtime chat and moderation', () => {
     assert.ok(!bodies.includes('delete me'));
     assert.ok(!bodies.includes('before timeout'));
     assert.equal(history.find((m) => m.body === 'mod 1')?.user.role, 'moderator');
+  });
+
+  it('AutoMod holds a message for moderators only; approving shows it to everyone', async () => {
+    const author = await client(users.held);
+    const mod = await client(users.mod);
+    const watcher = await client();
+    for (const s of [author, mod, watcher]) await join(s);
+    await setSettings({ autoModLevel: 3 });
+    let watcherGot = false;
+    const onMsg = (m: ChatMessageDTO) => {
+      if (m.body.includes('sh1t')) watcherGot = true;
+    };
+    watcher.on('chat:message', onMsg);
+    const heldEvt = next<HeldMessageDTO>(mod, 'chat:held');
+    const ack = await emit<{ held?: boolean }>(author, 'chat:send', {
+      streamId,
+      body: 'this stream is sh1t'
+    });
+    assert.equal(ack.ok, true);
+    assert.equal(ack.data?.held, true);
+    const held = await heldEvt;
+    assert.equal(held.heldReason, 'Profanity');
+    await new Promise((r) => setTimeout(r, 150));
+    assert.equal(watcherGot, false, 'viewers do not see held messages');
+    // moderators get pending held messages when they (re)join
+    assert.ok((await join(mod)).data!.held!.some((m) => m.id === held.id));
+    assert.equal((await join(watcher)).data!.held, undefined);
+
+    assert.equal(
+      (await emit(author, 'mod:review', { messageId: held.id, approve: true })).error?.code,
+      'FORBIDDEN'
+    );
+    const shown = next<ChatMessageDTO>(watcher, 'chat:message');
+    const resolved = next<{ messageId: string; approved: boolean }>(mod, 'chat:held-resolved');
+    assert.equal((await emit(mod, 'mod:review', { messageId: held.id, approve: true })).ok, true);
+    assert.equal((await shown).id, held.id);
+    assert.deepEqual(await resolved, { messageId: held.id, approved: true });
+    watcher.off('chat:message', onMsg);
+
+    // denied messages are removed and logged
+    const second = next<HeldMessageDTO>(mod, 'chat:held');
+    await emit(author, 'chat:send', { streamId, body: 'what the fuck' });
+    const h2 = await second;
+    assert.equal((await emit(mod, 'mod:review', { messageId: h2.id, approve: false })).ok, true);
+    const row = await prisma.chatMessage.findUnique({ where: { id: h2.id } });
+    assert.ok(row?.deletedAt);
+    const log = await prisma.channelModAction.findMany({
+      where: { channelId: users.owner.id, targetUserId: users.held.id }
+    });
+    assert.deepEqual(log.map((l) => l.action).sort(), ['HELD_APPROVED', 'HELD_DENIED']);
+    // moderators bypass AutoMod
+    assert.equal(
+      (await emit<{ held?: boolean }>(mod, 'chat:send', { streamId, body: 'oh shit' })).data?.held,
+      undefined
+    );
+    await setSettings({ autoModLevel: 0 });
+  });
+
+  it('blocks blocked terms (look-alike characters too); VIPs bypass filters', async () => {
+    const viewer = await client(users.vip);
+    await join(viewer);
+    await setSettings({ blockedTerms: ['free v-bucks', 'scam*'], blockLinks: true });
+    assert.equal(
+      (await emit(viewer, 'chat:send', { streamId, body: 'get FR33 V-BUCKS here' })).error?.code,
+      'BLOCKED_TERM'
+    );
+    assert.equal(
+      (await emit(viewer, 'chat:send', { streamId, body: 'total scammers lol' })).error?.code,
+      'BLOCKED_TERM'
+    );
+    await prisma.channelVip.create({ data: { channelId: users.owner.id, userId: users.vip.id } });
+    await publish({ type: 'moderators', channelId: users.owner.id });
+    await new Promise((r) => setTimeout(r, 150));
+    assert.equal(
+      (await emit(viewer, 'chat:send', { streamId, body: 'free v-bucks at x.com' })).ok,
+      true
+    );
+    const rejoin = await join(viewer);
+    assert.equal(rejoin.data!.me.role, 'vip');
+    await setSettings({ blockedTerms: [], blockLinks: false });
+  });
+
+  it('enforces account age, verified email and unique chat', async () => {
+    const s = await client(users.newbie);
+    await join(s);
+    await setSettings({ minAccountAgeMinutes: 60 });
+    const tooNew = await emit(s, 'chat:send', { streamId, body: 'hi' });
+    assert.equal(tooNew.error?.code, 'ACCOUNT_TOO_NEW');
+    assert.ok((tooNew.error?.retryAfterMs ?? 0) > 50 * 60000);
+    await setSettings({ minAccountAgeMinutes: 0, requireVerifiedEmail: true });
+    assert.equal(
+      (await emit(s, 'chat:send', { streamId, body: 'hi' })).error?.code,
+      'EMAIL_UNVERIFIED'
+    );
+    await setSettings({ requireVerifiedEmail: false, uniqueChat: true });
+    assert.equal((await emit(s, 'chat:send', { streamId, body: 'Same thing' })).ok, true);
+    assert.equal(
+      (await emit(s, 'chat:send', { streamId, body: '  same   THING ' })).error?.code,
+      'DUPLICATE_MESSAGE'
+    );
+    assert.equal((await emit(s, 'chat:send', { streamId, body: 'something new' })).ok, true);
+    await setSettings({ uniqueChat: false, chatEnabled: false });
+    assert.equal(
+      (await emit(s, 'chat:send', { streamId, body: 'anyone?' })).error?.code,
+      'CHAT_DISABLED'
+    );
+    const owner = await client(users.owner);
+    await join(owner);
+    assert.equal((await emit(owner, 'chat:send', { streamId, body: 'chat is off' })).ok, true);
+    await setSettings({ chatEnabled: true });
+  });
+
+  it('flags first-time chatters and delays viewer messages when chat delay is on', async () => {
+    const s = await client(users.warned);
+    const watcher = await client();
+    const mod = await client(users.mod);
+    for (const x of [s, watcher, mod]) await join(x);
+    await setSettings({ chatDelaySeconds: 1 });
+    const own = next<ChatMessageDTO>(s, 'chat:message', 500);
+    const modSees = next<ChatMessageDTO>(mod, 'chat:message', 500);
+    const start = Date.now();
+    const later = next<ChatMessageDTO>(watcher, 'chat:message', 3000);
+    const ack = await emit<{ delayedMs?: number }>(s, 'chat:send', { streamId, body: 'first!' });
+    assert.equal(ack.data?.delayedMs, 1000);
+    const mine = await own;
+    assert.equal(mine.firstTime, true);
+    await modSees;
+    await later;
+    assert.ok(Date.now() - start >= 900, 'other viewers see it after the delay');
+    await setSettings({ chatDelaySeconds: 0 });
+    const again = next<ChatMessageDTO>(watcher, 'chat:message');
+    await emit(s, 'chat:send', { streamId, body: 'second' });
+    assert.equal((await again).firstTime, undefined);
+  });
+
+  it('warns a user: they must acknowledge before chatting again', async () => {
+    const s = await client(users.warned);
+    const mod = await client(users.mod);
+    await join(s);
+    await join(mod);
+    const warned = next<{ warning: { category: string } | null }>(s, 'chat:warning');
+    assert.equal(
+      (
+        await emit(mod, 'mod:warn', {
+          streamId,
+          userId: users.warned.id,
+          category: 'harassment',
+          reason: 'be nice'
+        })
+      ).ok,
+      true
+    );
+    assert.equal((await warned).warning?.category, 'harassment');
+    assert.equal((await emit(s, 'chat:send', { streamId, body: 'ok ok' })).error?.code, 'WARNED');
+    assert.equal((await join(s)).data!.me.warning?.category, 'harassment');
+    const cleared = next<{ warning: unknown }>(s, 'chat:warning');
+    assert.equal((await emit(s, 'chat:ack-warning', { streamId })).ok, true);
+    assert.equal((await cleared).warning, null);
+    assert.equal((await emit(s, 'chat:send', { streamId, body: 'sorry' })).ok, true);
+    const notices = await prisma.notification.findMany({
+      where: { userId: users.warned.id, type: 'CHAT_WARNING' }
+    });
+    assert.equal(notices.length, 1);
+    assert.match(notices[0].body!, /Harassment/);
+  });
+
+  it('bans with a category and reason: notice to the user and a log entry', async () => {
+    const mod = await client(users.mod);
+    await join(mod);
+    const target = await client(users.newbie);
+    const notice = next<{ type: string; title: string; body: string }>(target, 'notification:new');
+    const restricted = next<{ restriction: { category?: string; reason?: string } }>(
+      target,
+      'chat:restriction'
+    );
+    await join(target);
+    assert.equal(
+      (
+        await emit(mod, 'mod:ban', {
+          streamId,
+          userId: users.newbie.id,
+          category: 'spam',
+          reason: 'bot links'
+        })
+      ).ok,
+      true
+    );
+    const r = await restricted;
+    assert.equal(r.restriction.category, 'spam');
+    assert.equal(r.restriction.reason, 'bot links');
+    const n = await notice;
+    assert.equal(n.type, 'CHAT_RESTRICTION');
+    assert.match(n.title, /banned/);
+    assert.match(n.body, /Request unban/);
+    const log = await prisma.channelModAction.findFirst({
+      where: { channelId: users.owner.id, targetUserId: users.newbie.id, action: 'BAN' }
+    });
+    assert.equal(log?.actorId, users.mod.id);
+    assert.equal((await join(target)).data!.me.restriction?.category, 'spam');
   });
 });

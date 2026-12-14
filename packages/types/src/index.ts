@@ -191,7 +191,7 @@ export interface ViewerHeartbeatResponse {
 /**
  * Chat & moderation (Phase 4)
  */
-export type ChatRole = 'owner' | 'moderator' | 'admin' | 'viewer';
+export type ChatRole = 'owner' | 'moderator' | 'admin' | 'vip' | 'viewer';
 
 export interface ChatUser {
   id: string;
@@ -205,12 +205,130 @@ export interface ChatMessageDTO {
   user: ChatUser;
   body: string;
   createdAt: string;
+  /** The author's first message in this channel (highlighted for moderators). */
+  firstTime?: boolean;
 }
 
+/** 0 off, 1 low, 2 medium, 3 high. */
+export type AutoModLevel = 0 | 1 | 2 | 3;
+
+/** Rule categories used as the stated ground for restrictions and warnings. */
+export const MOD_REASON_CATEGORIES = [
+  'spam',
+  'harassment',
+  'hate',
+  'sexual',
+  'violence',
+  'self_harm',
+  'misinformation',
+  'impersonation',
+  'personal_info',
+  'off_topic',
+  'other'
+] as const;
+export type ModReasonCategory = (typeof MOD_REASON_CATEGORIES)[number];
+
+export const MOD_REASON_LABELS: Record<ModReasonCategory, string> = {
+  spam: 'Spam or scams',
+  harassment: 'Harassment or bullying',
+  hate: 'Hate speech',
+  sexual: 'Sexual content',
+  violence: 'Violence or threats',
+  self_harm: 'Self-harm or suicide',
+  misinformation: 'Harmful misinformation',
+  impersonation: 'Impersonation',
+  personal_info: 'Sharing personal information',
+  off_topic: 'Disruptive or off-topic',
+  other: 'Breaking the channel rules'
+};
+
+/** Human duration for restriction notices: "10 minutes", "1 day". */
+export function formatModDuration(seconds: number): string {
+  const units: [number, string][] = [
+    [86400, 'day'],
+    [3600, 'hour'],
+    [60, 'minute'],
+    [1, 'second']
+  ];
+  for (const [size, name] of units) {
+    if (seconds >= size && seconds % size === 0) {
+      const n = seconds / size;
+      return `${n} ${name}${n === 1 ? '' : 's'}`;
+    }
+  }
+  const m = Math.round(seconds / 60);
+  return `${m} minute${m === 1 ? '' : 's'}`;
+}
+
+/**
+ * Statement of reasons sent to a restricted user: what happened, the ground, how long,
+ * and how to contest it.
+ */
+export function restrictionNotice(input: {
+  channel: string;
+  kind: 'timeout' | 'ban' | 'warning';
+  seconds?: number | null;
+  category?: ModReasonCategory | null;
+  reason?: string | null;
+}): { title: string; body: string } {
+  const ground = MOD_REASON_LABELS[input.category ?? 'other'];
+  const note = input.reason ? ` Moderator note: “${input.reason}”.` : '';
+  if (input.kind === 'warning') {
+    return {
+      title: `You received a warning in @${input.channel}'s chat`,
+      body: `Reason: ${ground}.${note} Acknowledge it in the chat to keep chatting.`
+    };
+  }
+  if (input.kind === 'timeout') {
+    return {
+      title: `You were timed out for ${formatModDuration(input.seconds ?? 0)} in @${input.channel}'s chat`,
+      body: `Reason: ${ground}.${note} You can chat again when the timeout ends.`
+    };
+  }
+  return {
+    title: `You were banned from @${input.channel}'s chat`,
+    body: `Reason: ${ground}.${note} You can still watch. To appeal, open the channel's chat and choose “Request unban”.`
+  };
+}
+
+/** Chat rules visible to everyone in the chat (blocked/allowed terms are not included). */
 export interface ChatSettings {
+  chatEnabled: boolean;
   slowModeSeconds: number;
   followersOnly: boolean;
+  /** With followersOnly: minimum follow age in minutes (0 = any follower). */
+  followersOnlyMinutes: number;
+  /** Minimum account age in minutes (0 = none). */
+  minAccountAgeMinutes: number;
+  requireVerifiedEmail: boolean;
+  uniqueChat: boolean;
+  /** Seconds viewers' messages are held before they appear (0 = none). */
+  chatDelaySeconds: number;
   blockLinks: boolean;
+  autoModLevel: AutoModLevel;
+  /** Shown before a viewer's first message; they must agree. */
+  rules: string | null;
+  shieldMode: boolean;
+}
+
+/** Full settings for the channel's moderators (includes term lists). */
+export interface ChannelModSettings extends ChatSettings {
+  blockedTerms: string[];
+  allowedTerms: string[];
+}
+
+export interface ChatWarning {
+  id: string;
+  category: ModReasonCategory;
+  reason: string | null;
+  createdAt: string;
+}
+
+/** A message AutoMod held for review (moderators only). */
+export interface HeldMessageDTO extends ChatMessageDTO {
+  heldReason: string;
+  /** Included in Studio's review queue. */
+  streamTitle?: string;
 }
 
 /** What the signed-in (or anonymous) participant may do in a stream's chat. */
@@ -219,15 +337,28 @@ export interface ChatPermissions {
   role: ChatRole | null;
   canModerate: boolean;
   /** Present when the user is banned or timed out; null `until` = permanent. */
-  restriction: { until: string | null } | null;
+  restriction: ChatRestriction | null;
+  /** A warning the user must acknowledge before chatting. */
+  warning: ChatWarning | null;
+  /** Their latest unban request in this channel, if any. */
+  unbanRequest: { status: UnbanRequestStatus; createdAt: string; resolution: string | null } | null;
+}
+
+export interface ChatRestriction {
+  until: string | null;
+  category?: ModReasonCategory | null;
+  reason?: string | null;
 }
 
 export interface ChatJoinResult {
   streamId: string;
   channelId: string;
+  channelUsername: string;
   history: ChatMessageDTO[];
   settings: ChatSettings;
   me: ChatPermissions;
+  /** Messages awaiting review (only for moderators). */
+  held?: HeldMessageDTO[];
 }
 
 export type ChatErrorCode =
@@ -239,6 +370,12 @@ export type ChatErrorCode =
   | 'SLOW_MODE'
   | 'FOLLOWERS_ONLY'
   | 'LINKS_BLOCKED'
+  | 'CHAT_DISABLED'
+  | 'ACCOUNT_TOO_NEW'
+  | 'EMAIL_UNVERIFIED'
+  | 'DUPLICATE_MESSAGE'
+  | 'BLOCKED_TERM'
+  | 'WARNED'
   | 'BANNED'
   | 'TIMED_OUT'
   | 'FORBIDDEN'
@@ -254,13 +391,24 @@ export interface ChatAck<T = undefined> {
 export interface ChatClientEvents {
   'chat:join': (p: { streamId: string }, ack: (r: ChatAck<ChatJoinResult>) => void) => void;
   'chat:leave': (p: { streamId: string }) => void;
-  'chat:send': (p: { streamId: string; body: string }, ack: (r: ChatAck) => void) => void;
-  'mod:delete': (p: { messageId: string }, ack: (r: ChatAck) => void) => void;
-  'mod:timeout': (
-    p: { streamId: string; userId: string; seconds: number },
-    ack: (r: ChatAck) => void
+  /** `held: true` when AutoMod held the message for review. */
+  'chat:send': (
+    p: { streamId: string; body: string },
+    ack: (r: ChatAck<{ held?: boolean; delayedMs?: number }>) => void
   ) => void;
-  'mod:ban': (p: { streamId: string; userId: string }, ack: (r: ChatAck) => void) => void;
+  'chat:ack-warning': (p: { streamId: string }, ack: (r: ChatAck) => void) => void;
+  'mod:delete': (p: { messageId: string }, ack: (r: ChatAck) => void) => void;
+  'mod:timeout': (p: ModActionPayload & { seconds: number }, ack: (r: ChatAck) => void) => void;
+  'mod:ban': (p: ModActionPayload, ack: (r: ChatAck) => void) => void;
+  'mod:warn': (p: ModActionPayload, ack: (r: ChatAck) => void) => void;
+  'mod:review': (p: { messageId: string; approve: boolean }, ack: (r: ChatAck) => void) => void;
+}
+
+export interface ModActionPayload {
+  streamId: string;
+  userId: string;
+  category?: ModReasonCategory;
+  reason?: string;
 }
 
 /** Socket.IO events: server -> client */
@@ -273,10 +421,12 @@ export interface ChatServerEvents {
   /** A new notification for the signed-in user (see NotificationDTO). */
   'notification:new': (n: NotificationPushEvent['notification']) => void;
   /** Sent only to the affected user: banned/timed out (`restriction`) or lifted (null). */
-  'chat:restriction': (p: {
-    channelId: string;
-    restriction: { until: string | null } | null;
-  }) => void;
+  'chat:restriction': (p: { channelId: string; restriction: ChatRestriction | null }) => void;
+  /** Sent only to the warned user. */
+  'chat:warning': (p: { channelId: string; warning: ChatWarning | null }) => void;
+  /** Moderators only: a message was held for review / a held message was resolved. */
+  'chat:held': (m: HeldMessageDTO) => void;
+  'chat:held-resolved': (p: { messageId: string; approved: boolean }) => void;
 }
 
 export interface ModeratorEntry {
@@ -288,7 +438,120 @@ export interface BanEntry {
   username: string;
   expiresAt: string | null;
   reason: string | null;
+  category: ModReasonCategory | null;
   createdAt: string;
+  createdBy: string | null;
+}
+
+export type UnbanRequestStatus = 'PENDING' | 'APPROVED' | 'DENIED';
+
+export interface UnbanRequestDTO {
+  id: string;
+  username: string;
+  message: string;
+  status: UnbanRequestStatus;
+  createdAt: string;
+  resolvedAt: string | null;
+  resolvedBy: string | null;
+  resolution: string | null;
+  /** The ban being appealed (null if it was lifted or expired meanwhile). */
+  ban: { category: ModReasonCategory | null; reason: string | null; createdAt: string } | null;
+}
+
+export type ModActionType =
+  | 'MESSAGE_DELETED'
+  | 'TIMEOUT'
+  | 'BAN'
+  | 'UNBAN'
+  | 'WARN'
+  | 'WARNING_ACKNOWLEDGED'
+  | 'HELD_APPROVED'
+  | 'HELD_DENIED'
+  | 'SETTINGS_UPDATED'
+  | 'SHIELD_ON'
+  | 'SHIELD_OFF'
+  | 'MOD_ADDED'
+  | 'MOD_REMOVED'
+  | 'VIP_ADDED'
+  | 'VIP_REMOVED'
+  | 'UNBAN_REQUEST_APPROVED'
+  | 'UNBAN_REQUEST_DENIED'
+  | 'NOTE_ADDED';
+
+export interface ModActionDTO {
+  id: string;
+  action: ModActionType;
+  actor: string | null;
+  target: string | null;
+  details: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export interface ModLogPage {
+  actions: ModActionDTO[];
+  /** Pass as `before` to load older entries; null when there are none. */
+  nextCursor: string | null;
+}
+
+/** A channel the signed-in user can moderate. */
+export interface ModerableChannel {
+  id: string;
+  username: string;
+  displayName: string | null;
+  role: 'owner' | 'moderator';
+}
+
+export interface ModOverview {
+  /** Last 7 days. */
+  week: {
+    messages: number;
+    removed: number;
+    held: number;
+    approved: number;
+    timeouts: number;
+    bans: number;
+    warnings: number;
+  };
+  activeBans: number;
+  activeTimeouts: number;
+  pendingHeld: number;
+  pendingUnbanRequests: number;
+  moderators: number;
+  vips: number;
+  live: { id: string; title: string } | null;
+}
+
+export interface ModUserNote {
+  id: string;
+  author: string | null;
+  body: string;
+  createdAt: string;
+}
+
+/** Everything moderators see about one viewer in their channel (the "user card"). */
+export interface ModUserCard {
+  id: string;
+  username: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+  accountCreatedAt: string;
+  emailVerified: boolean;
+  role: ChatRole;
+  followedAt: string | null;
+  messageCount: number;
+  firstMessageAt: string | null;
+  recentMessages: {
+    id: string;
+    body: string;
+    createdAt: string;
+    deleted: boolean;
+    held: boolean;
+    streamTitle: string;
+  }[];
+  restriction: (ChatRestriction & { createdAt: string; createdBy: string | null }) | null;
+  counts: { timeouts: number; bans: number; warnings: number; deleted: number };
+  history: ModActionDTO[];
+  notes: ModUserNote[];
 }
 
 /** Redis pub/sub channel for chat moderation events (apps/api -> services/realtime). */
@@ -297,6 +560,8 @@ export const CHAT_EVENTS_CHANNEL = 'streamline:chat-events';
 export type ChatBusEvent =
   | { type: 'settings'; channelId: string }
   | { type: 'moderators'; channelId: string }
+  | { type: 'warning'; channelId: string; userId: string }
+  | { type: 'held-resolved'; streamId: string; messageId: string; approved: boolean }
   | {
       type: 'restriction';
       channelId: string;
@@ -305,6 +570,8 @@ export type ChatBusEvent =
       until?: string | null;
       /** Remove the user's messages from open chats. */
       clear?: boolean;
+      category?: ModReasonCategory | null;
+      reason?: string | null;
     };
 
 /**
@@ -403,7 +670,14 @@ export interface StreamAnalytics {
 /**
  * Notifications (Phase 5)
  */
-export type NotificationType = 'LIVE' | 'NEW_FOLLOWER' | 'RECORDING_READY';
+export type NotificationType =
+  | 'LIVE'
+  | 'NEW_FOLLOWER'
+  | 'RECORDING_READY'
+  | 'CHAT_RESTRICTION'
+  | 'CHAT_WARNING'
+  | 'UNBAN_REQUEST'
+  | 'UNBAN_RESOLVED';
 
 export interface NotificationDTO {
   id: string;
@@ -412,6 +686,7 @@ export interface NotificationDTO {
   streamId: string | null;
   recordingId: string | null;
   title: string | null;
+  body: string | null;
   createdAt: string;
   read: boolean;
 }

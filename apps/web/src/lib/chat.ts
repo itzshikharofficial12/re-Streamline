@@ -8,8 +8,12 @@ import type {
   ChatJoinResult,
   ChatMessageDTO,
   ChatPermissions,
+  ChatRestriction,
   ChatServerEvents,
-  ChatSettings
+  ChatSettings,
+  ChatWarning,
+  HeldMessageDTO,
+  ModReasonCategory
 } from '@streamline/types';
 import { api } from './api';
 
@@ -79,10 +83,13 @@ export function ensureSocketIdentity(sessionUserId: string | null | undefined): 
 export function useChat(streamId: string, sessionUserId?: string | null) {
   const [status, setStatus] = useState<ChatStatus>('connecting');
   const [messages, setMessages] = useState<ChatMessageDTO[]>([]);
+  const [held, setHeld] = useState<HeldMessageDTO[]>([]);
   const [settings, setSettings] = useState<ChatSettings | null>(null);
   const [me, setMe] = useState<ChatPermissions | null>(null);
   const [channelId, setChannelId] = useState<string | null>(null);
+  const [channelUsername, setChannelUsername] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [cooldownUntil, setCooldownUntil] = useState<number>(0);
   const channelRef = useRef<string | null>(null);
 
@@ -99,7 +106,9 @@ export function useChat(streamId: string, sessionUserId?: string | null) {
         }
         channelRef.current = res.data.channelId;
         setChannelId(res.data.channelId);
+        setChannelUsername(res.data.channelUsername);
         setMessages(res.data.history);
+        setHeld(res.data.held ?? []);
         setSettings(res.data.settings);
         setMe(res.data.me);
         setError(null);
@@ -110,23 +119,35 @@ export function useChat(streamId: string, sessionUserId?: string | null) {
     const onDisconnect = () => setStatus('disconnected');
     const onMessage = (m: ChatMessageDTO) => {
       if (m.streamId !== streamId) return;
-      setMessages((list) => [...list, m].slice(-MAX_MESSAGES));
+      // With chat delay the sender and moderators get a message twice (now and after the delay).
+      setMessages((list) =>
+        list.some((x) => x.id === m.id) ? list : [...list, m].slice(-MAX_MESSAGES)
+      );
     };
     const onDeleted = ({ messageId }: { messageId: string }) =>
       setMessages((list) => list.filter((m) => m.id !== messageId));
-    const onCleared = ({ userId }: { userId: string }) =>
+    const onCleared = ({ userId }: { userId: string }) => {
       setMessages((list) => list.filter((m) => m.user.id !== userId));
+      setHeld((list) => list.filter((m) => m.user.id !== userId));
+    };
     const onSettings = (p: { channelId: string; settings: ChatSettings }) => {
       if (p.channelId === channelRef.current) setSettings(p.settings);
     };
-    const onRestriction = (p: {
-      channelId: string;
-      restriction: { until: string | null } | null;
-    }) => {
+    const onRestriction = (p: { channelId: string; restriction: ChatRestriction | null }) => {
       if (p.channelId === channelRef.current) {
         setMe((cur) => (cur ? { ...cur, restriction: p.restriction } : cur));
       }
     };
+    const onWarning = (p: { channelId: string; warning: ChatWarning | null }) => {
+      if (p.channelId === channelRef.current) {
+        setMe((cur) => (cur ? { ...cur, warning: p.warning } : cur));
+      }
+    };
+    const onHeld = (m: HeldMessageDTO) => {
+      if (m.streamId === streamId) setHeld((list) => [...list.filter((x) => x.id !== m.id), m]);
+    };
+    const onHeldResolved = ({ messageId }: { messageId: string }) =>
+      setHeld((list) => list.filter((m) => m.id !== messageId));
 
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
@@ -135,6 +156,9 @@ export function useChat(streamId: string, sessionUserId?: string | null) {
     socket.on('chat:user-cleared', onCleared);
     socket.on('chat:settings', onSettings);
     socket.on('chat:restriction', onRestriction);
+    socket.on('chat:warning', onWarning);
+    socket.on('chat:held', onHeld);
+    socket.on('chat:held-resolved', onHeldResolved);
     if (socket.connected) join();
     else setStatus('connecting');
 
@@ -148,6 +172,9 @@ export function useChat(streamId: string, sessionUserId?: string | null) {
       socket.off('chat:user-cleared', onCleared);
       socket.off('chat:settings', onSettings);
       socket.off('chat:restriction', onRestriction);
+      socket.off('chat:warning', onWarning);
+      socket.off('chat:held', onHeld);
+      socket.off('chat:held-resolved', onHeldResolved);
     };
   }, [streamId]);
 
@@ -155,21 +182,17 @@ export function useChat(streamId: string, sessionUserId?: string | null) {
   useEffect(() => ensureSocketIdentity(sessionUserId), [sessionUserId, status]);
 
   const call = useCallback(
-    <E extends 'chat:send' | 'mod:delete' | 'mod:timeout' | 'mod:ban'>(
-      event: E,
-      payload: Parameters<ChatClientEvents[E]>[0]
-    ) =>
-      new Promise<boolean>((resolve) => {
+    <T = undefined>(event: keyof ChatClientEvents, payload: unknown) =>
+      new Promise<ChatAck<T>>((resolve) => {
         const socket = getSocket();
         let retried = false;
         const emit = () =>
-          // The payload/ack types are checked by the generic signature above.
-          (socket.emit as (e: string, p: unknown, ack: (r: ChatAck) => void) => void)(
+          (socket.emit as (e: string, p: unknown, ack: (r: ChatAck<T>) => void) => void)(
             event,
             payload,
             done
           );
-        const done = (res: ChatAck) => {
+        const done = (res: ChatAck<T>) => {
           // Signed in, but the socket is still anonymous (e.g. connected before login):
           // reconnect with the current cookie and try once more.
           if (!res.ok && res.error?.code === 'UNAUTHENTICATED' && sessionUserId && !retried) {
@@ -177,39 +200,81 @@ export function useChat(streamId: string, sessionUserId?: string | null) {
             void reconnect().then(() => setTimeout(emit, 300));
             return;
           }
-          if (res.ok) {
-            setError(null);
-            resolve(true);
-            return;
+          if (res.ok) setError(null);
+          else {
+            setError(res.error?.message ?? 'Something went wrong');
+            if (res.error?.retryAfterMs) setCooldownUntil(Date.now() + res.error.retryAfterMs);
           }
-          setError(res.error?.message ?? 'Something went wrong');
-          if (res.error?.retryAfterMs) setCooldownUntil(Date.now() + res.error.retryAfterMs);
-          resolve(false);
+          resolve(res);
         };
         emit();
       }),
     [sessionUserId]
   );
 
+  const trusted =
+    !!me?.canModerate || me?.role === 'vip' || me?.role === 'owner' || me?.role === 'admin';
+
   return {
     status,
     messages,
+    held,
     settings,
     me,
     channelId,
+    channelUsername,
     error,
+    notice,
     cooldownUntil,
     clearError: () => setError(null),
+    clearNotice: () => setNotice(null),
     send: async (body: string) => {
-      const ok = await call('chat:send', { streamId, body });
-      if (ok && settings?.slowModeSeconds && !me?.canModerate) {
+      const res = await call<{ held?: boolean; delayedMs?: number }>('chat:send', {
+        streamId,
+        body
+      });
+      if (!res.ok) return false;
+      if (res.data?.held) {
+        setNotice('Your message is being reviewed by the moderators before it appears.');
+      }
+      if (settings?.slowModeSeconds && !trusted) {
         setCooldownUntil(Date.now() + settings.slowModeSeconds * 1000);
       }
+      return true;
+    },
+    deleteMessage: async (messageId: string) => (await call('mod:delete', { messageId })).ok,
+    timeout: async (
+      userId: string,
+      seconds: number,
+      reason?: { category?: ModReasonCategory; reason?: string }
+    ) => (await call('mod:timeout', { streamId, userId, seconds, ...reason })).ok,
+    ban: async (userId: string, reason?: { category?: ModReasonCategory; reason?: string }) =>
+      (await call('mod:ban', { streamId, userId, ...reason })).ok,
+    warn: async (userId: string, reason: { category: ModReasonCategory; reason?: string }) =>
+      (await call('mod:warn', { streamId, userId, ...reason })).ok,
+    review: async (messageId: string, approve: boolean) => {
+      const ok = (await call('mod:review', { messageId, approve })).ok;
+      if (ok) setHeld((list) => list.filter((m) => m.id !== messageId));
       return ok;
     },
-    deleteMessage: (messageId: string) => call('mod:delete', { messageId }),
-    timeout: (userId: string, seconds: number) =>
-      call('mod:timeout', { streamId, userId, seconds }),
-    ban: (userId: string) => call('mod:ban', { streamId, userId })
+    acknowledgeWarning: async () => {
+      const ok = (await call('chat:ack-warning', { streamId })).ok;
+      if (ok) setMe((cur) => (cur ? { ...cur, warning: null } : cur));
+      return ok;
+    },
+    /** After an unban request is sent from the chat panel. */
+    markUnbanRequested: () =>
+      setMe((cur) =>
+        cur
+          ? {
+              ...cur,
+              unbanRequest: {
+                status: 'PENDING',
+                createdAt: new Date().toISOString(),
+                resolution: null
+              }
+            }
+          : cur
+      )
   };
 }

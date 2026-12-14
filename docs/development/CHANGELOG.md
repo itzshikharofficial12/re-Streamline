@@ -14,6 +14,75 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-14 — Channel moderation suite (Studio Moderation redesign)
+
+- **Type:** Feature / Moderation / Realtime / API / Frontend / Docs
+- **Status:** Validated locally, awaiting owner review. Branch `feat/studio-recordings`, stacked on the Recordings commit.
+- **Research:** [`docs/product/MODERATION.md`](../product/MODERATION.md) compares YouTube Live, Twitch and Kick, and maps the EU DSA, UK OSA, US (Section 230, DMCA, 18 U.S.C. §2258A, TAKE IT DOWN, COPPA), India IT Rules 2021, Australia OSA and GDPR to what StreamLine has. It is engineering research, not legal advice.
+- **Decision:** [ADR-0012](../decisions/0012-channel-moderation-suite.md).
+- **Changes made in this task:**
+  - **Database** (migration `20261214120000_channel_moderation`):
+    - New columns on `channel_chat_settings`: chat on/off, follow age, account age, verified email, unique chat, chat delay, AutoMod level, blocked/allowed terms, rules, Shield Mode plus snapshot.
+    - `chat_messages`: `held`, `held_reason`, `reviewed_by_id`, `reviewed_at`. `channel_bans.category`. `notifications.body`.
+    - New tables: `channel_vips`, `channel_warnings`, `channel_unban_requests`, `channel_user_notes`, `channel_mod_actions`.
+    - Four new notification types.
+  - **Realtime** (`services/realtime`):
+    - AutoMod (`chat/automod.ts`, new dependency `obscenity`). Blocked terms with wildcards and look-alike folding.
+    - VIPs. Account-age, verified-email, follow-age and unique-chat checks. Chat off. Chat delay.
+    - Held messages go to the `mods:<streamId>` room; new events `mod:review`, `mod:warn` and `chat:ack-warning`.
+    - Reasons on bans and timeouts. Moderation log rows and notification notices (`chat/audit.ts`).
+    - First-time chatter flag; `channelUsername` in the join result.
+  - **API** (`/moderation`):
+    - `?channel=` context lets moderators act on channels they moderate.
+    - New routes: `/channels`, `/overview`, `/shield`, `/vips`, `/warnings`, `/held` (approve/deny), `/unban-requests` (resolve), `/appeals/:username`, `/log`, `/users/:username` (card, notes), `/notes/:id`.
+    - Bans now take a category and notify the user. All routes documented in OpenAPI.
+  - **Shared code:**
+    - `@streamline/types`: reason categories, `restrictionNotice()` and `formatModDuration()`, plus the new DTOs.
+    - `@streamline/validation`: the new schemas.
+  - **Web:**
+    - Studio Moderation rebuilt with 7 tabs (`components/studio/moderation/*`) and a channel switcher for moderators.
+    - `ModActionDialog`.
+    - `ChatPanel`: held queue, warn/time out/ban with reasons, a rules agreement, a rules info dialog, VIP and first-message badges, restriction reasons, Request unban, warning acknowledgement, held notice.
+    - `useChat`: new events and de-duplication.
+    - Notifications show the notice body.
+- **Files:** `packages/database/prisma/schema.prisma` and the migration; `packages/types/src/index.ts`; `packages/validation/src/index.ts`; `services/realtime/src/{server.ts,chat/service.ts,chat/permissions.ts,chat/limits.ts,chat/automod.ts,chat/audit.ts}`; `services/realtime/package.json`; `services/realtime/tests/chat.test.ts`; `apps/api/src/modules/moderation/*`, `apps/api/src/modules/notifications/notifications.service.ts`, `apps/api/src/openapi.ts`; `apps/api/tests/{moderation,channel-moderation}.test.ts`; `apps/web/src/app/(platform)/studio/moderation/page.tsx`; `apps/web/src/components/studio/moderation/*`; `apps/web/src/components/app/{ChatPanel,ModActionDialog}.tsx`; `apps/web/src/lib/{api,chat,notifications}.ts`; `apps/web/src/app/(platform)/(viewer)/notifications/page.tsx`; `apps/web/src/components/shell/PlatformRoot.tsx`; `apps/web/src/styles/app.css`; `docs/product/{MODERATION,FEATURES}.md`; `docs/decisions/0012-channel-moderation-suite.md`; `pnpm-lock.yaml`.
+- **Validation:**
+  - `turbo lint typecheck`: 20/20 tasks pass. Web typecheck and lint are clean. The production web build compiles (`/studio/moderation` 17 kB). Transcoder: 21 tests pass. Web: 18 tests pass.
+  - API tests: 131 passed, 0 failed (twice in a row). The new `channel-moderation.test.ts` adds 10 tests.
+    - One earlier run had 4 failures in the old `moderation.test.ts`: its Redis subscriber dropped ("ERR Can't execute 'info'"). It did not reproduce; treat it as a possible flake.
+  - Realtime tests: 20 passed, 6 of them new: AutoMod hold and review, blocked terms and VIP bypass, account age / verified email / unique chat / chat off, delay and first-time flag, warning and acknowledgement, ban reason with notice and log.
+  - Headless Chrome, with creator, moderator and viewer accounts:
+    - Rules prompt, then the AutoMod hold notice, then the creator approves inline and the viewer sees the message. Blocked term rejected.
+    - Ban from Studio with a reason: the viewer sees the reason and gets the notice; the appeal shows as pending.
+    - The Unban requests, People (user card), Activity log and Review queue tabs render.
+    - The moderator view shows the channel switcher and read-only settings.
+    - Shield Mode on and off restores the previous settings.
+    - Screenshots checked. No page errors. Temporary accounts deleted.
+- **Known limitations:**
+  - Platform-level legal duties are not built: legal pages, statements of reasons and appeals for admin suspensions, illegal-content and CSAM/NCII intake, DMCA, transparency reports, retention jobs. See MODERATION.md §4.
+  - Blocked terms match whole words, so "v-buckswhat" slips past "free v-bucks"; creators can add `*`.
+  - No ban-evasion detection, ML classifier, pinned messages or clear-chat.
+  - Shield Mode overwrites edits made to its fields while it is on.
+  - Moderators stay in the `mods:` room until they rejoin after being removed.
+  - The light theme was not screenshot in this pass.
+
+### 2026-12-14 — Studio Recordings page redesign
+
+- **Type:** Frontend / UX
+- **Status:** Validated, awaiting owner review. Branch `feat/studio-recordings`.
+- **Changes made in this task** (`/studio/recordings`, on TanStack Query; no API changes):
+  - **Summary cards:** Replays (and how many are recording now), Total length, Storage used, Visibility (N / M public, hidden count).
+  - **Filter tabs with counts:** All / Public / Hidden / Processing / Failed. Plus **search** by title and **sort** (newest, oldest, longest, largest). A specific empty state per filter.
+  - **Rows:**
+    - Checkbox; thumbnail with a duration overlay; title, date and category; quality chips (720p/480p/360p).
+    - Status pill (Ready / Recording / Failed); an inline **Public/Hidden switch** (toast); length; size.
+    - **Watch** plus a ⋯ menu: Open replay page, Copy link, Stream analytics, Edit title & thumbnail (the stream's Edit details page) and Delete (with confirmation).
+  - **Bulk actions:** select rows, or all selectable rows in the view, then **Make public / Hide / Delete** with a single confirmation for delete. Partial failures are reported. In-progress recordings can't be selected.
+- **Validation:** web typecheck and lint pass. Headless Chrome with 5 seeded recordings (3 ready — 2 public and 1 hidden — plus 1 failed and 1 recording):
+  - Stats read "3 · 1.8 h · 351.0 MB · 2 / 3 public"; tabs "All 5 | Public 2 | Hidden 1 | Processing 1 | Failed 1".
+  - Selecting 2 and pressing Hide moved them (Public 0, Hidden 3). Searching "azure" leaves 1 row.
+  - Screenshot checked. The temporary account was deleted.
+
 ### 2026-12-14 — Fix: deleting a chat message during a buffer flush
 
 - **Type:** Bug fix / Realtime
