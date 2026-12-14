@@ -601,6 +601,37 @@ export interface RecordingDTO {
   isMature: boolean;
   /** Contains paid promotion — from the stream's settings. */
   paidPromotion: boolean;
+  description: string | null;
+  tags: string[];
+  language: string | null;
+  viewCount: number;
+  likeCount: number;
+  /** Highest concurrent live viewers during the broadcast. */
+  peakViewers: number;
+}
+
+/** The signed-in viewer's relationship with a replay. */
+export interface RecordingViewerState {
+  liked: boolean;
+  /** Where they stopped last time (seconds), or null. */
+  resumeAt: number | null;
+}
+
+/** A chat message replayed alongside a recording. */
+export interface ChatReplayMessage {
+  id: string;
+  /** Seconds from the start of the recording. */
+  offsetSeconds: number;
+  user: { id: string; username: string; role: ChatRole };
+  body: string;
+}
+
+export interface ChatReplayPage {
+  messages: ChatReplayMessage[];
+  /** Pass as `from` to load the next messages; null when there are no more. */
+  nextFrom: number | null;
+  /** Messages in the whole replay. */
+  total: number;
 }
 
 export interface RecordingListResponse {

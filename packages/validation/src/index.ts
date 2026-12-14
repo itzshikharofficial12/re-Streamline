@@ -277,6 +277,10 @@ export type UpdateRecordingInput = z.infer<typeof updateRecordingSchema>;
 export const listRecordingsQuerySchema = z.object({
   creator: usernameSchema.optional(),
   streamId: z.string().uuid().optional(),
+  /** Category slug. */
+  category: z.string().trim().max(60).optional(),
+  /** Leave this recording out (e.g. the one being watched). */
+  exclude: z.string().uuid().optional(),
   limit: z.coerce.number().int().min(1).max(50).default(24)
 });
 export type ListRecordingsQuery = z.infer<typeof listRecordingsQuerySchema>;

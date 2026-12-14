@@ -45,8 +45,12 @@ describe('Accounts: verification, password reset, password change, sessions, pro
   });
 
   it('signup sends a verification email; the link verifies once', async () => {
-    await new Promise((r) => setTimeout(r, 100));
-    const token = lastToken(email);
+    // The verification email is sent in the background: wait for it (up to 3 s).
+    let token = lastToken(email);
+    for (let i = 0; i < 60 && !token; i++) {
+      await new Promise((r) => setTimeout(r, 50));
+      token = lastToken(email);
+    }
     assert.ok(token, 'verification mail sent');
     assert.equal((await send(request(app), 'post', '/auth/verify-email', { token })).status, 200);
     const reuse = await send(request(app), 'post', '/auth/verify-email', { token });
@@ -56,12 +60,17 @@ describe('Accounts: verification, password reset, password change, sessions, pro
   });
 
   it('forgot-password answers the same for unknown emails', async () => {
-    const before = testOutbox.length;
     const res = await send(request(app), 'post', '/auth/forgot-password', {
       email: 'nobody_here@streamline.live'
     });
     assert.equal(res.status, 200);
-    assert.equal(testOutbox.length, before, 'no mail for unknown accounts');
+    await new Promise((r) => setTimeout(r, 100));
+    // Other mail may arrive meanwhile (background sends); only this address matters.
+    assert.equal(
+      testOutbox.filter((m) => m.to === 'nobody_here@streamline.live').length,
+      0,
+      'no mail for unknown accounts'
+    );
   });
 
   it('resets the password with the emailed link and revokes existing sessions', async () => {
