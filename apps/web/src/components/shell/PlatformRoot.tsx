@@ -24,6 +24,7 @@ function Root({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!incoming) return;
     toast(notificationText(incoming), {
+      description: incoming.body ?? undefined,
       action: { label: 'Open', onClick: () => router.push(notificationHref(incoming)) }
     });
     dismissToast();

@@ -53,6 +53,7 @@ const unauthorized = { '401': err('Not signed in') };
 
 interface Op {
   summary: string;
+  description?: string;
   tags: string[];
   security?: unknown[];
   parameters?: unknown[];
@@ -148,15 +149,78 @@ const schemas: Record<string, Schema> = {
   }),
   FollowResult: obj({ following: bool, followerCount: int() }),
   ChatSettings: obj({
+    chatEnabled: bool,
     slowModeSeconds: int({ minimum: 0, maximum: 300 }),
     followersOnly: bool,
-    blockLinks: bool
+    followersOnlyMinutes: int({ minimum: 0, maximum: 129600 }),
+    minAccountAgeMinutes: int({ minimum: 0, maximum: 129600 }),
+    requireVerifiedEmail: bool,
+    uniqueChat: bool,
+    chatDelaySeconds: int({ minimum: 0, maximum: 10 }),
+    blockLinks: bool,
+    autoModLevel: int({ minimum: 0, maximum: 3 }),
+    blockedTerms: arr(str({ maxLength: 60 })),
+    allowedTerms: arr(str({ maxLength: 60 })),
+    rules: nullable(str({ maxLength: 1000 })),
+    shieldMode: bool
   }),
+  ModReasonCategory: {
+    type: 'string',
+    enum: [
+      'spam',
+      'harassment',
+      'hate',
+      'sexual',
+      'violence',
+      'self_harm',
+      'misinformation',
+      'impersonation',
+      'personal_info',
+      'off_topic',
+      'other'
+    ]
+  },
   Moderator: obj({ username: str(), addedAt: dateTime }),
   Ban: obj({
     username: str(),
     expiresAt: nullable(dateTime),
     reason: nullable(str()),
+    category: nullable(ref('ModReasonCategory')),
+    createdAt: dateTime,
+    createdBy: nullable(str())
+  }),
+  HeldMessage: obj({
+    id: uuid,
+    streamId: uuid,
+    streamTitle: str(),
+    user: obj({ id: uuid, username: str(), role: str() }),
+    body: str(),
+    createdAt: dateTime,
+    heldReason: str()
+  }),
+  UnbanRequest: obj({
+    id: uuid,
+    username: str(),
+    message: str(),
+    status: { type: 'string', enum: ['PENDING', 'APPROVED', 'DENIED'] },
+    createdAt: dateTime,
+    resolvedAt: nullable(dateTime),
+    resolvedBy: nullable(str()),
+    resolution: nullable(str()),
+    ban: nullable(
+      obj({
+        category: nullable(ref('ModReasonCategory')),
+        reason: nullable(str()),
+        createdAt: dateTime
+      })
+    )
+  }),
+  ModAction: obj({
+    id: uuid,
+    action: str(),
+    actor: nullable(str()),
+    target: nullable(str()),
+    details: nullable({ type: 'object' }),
     createdAt: dateTime
   }),
   Recording: obj({
@@ -253,6 +317,8 @@ const schemas: Record<string, Schema> = {
 
 const id = pathParam('id', uuid);
 const username = pathParam('username', str({ pattern: '^[a-zA-Z0-9_]{3,30}$' }));
+const channelQ = query('channel', str(), 'A channel you moderate (default: your own)');
+const forbidden = { '403': err('Not allowed for your role') };
 const credentials = obj({ email: str({ format: 'email' }), password: str() });
 
 const paths: Record<string, Record<string, Op>> = {
@@ -636,47 +702,131 @@ const paths: Record<string, Record<string, Op>> = {
     })
   },
 
-  '/moderation/settings': {
+  '/moderation/channels': {
     get: op({
-      summary: 'Your chat rules',
+      summary: 'Your channel and the channels you moderate',
       tags: ['Moderation'],
       security: auth,
-      responses: { '200': ok(ref('ChatSettings')), ...unauthorized }
+      responses: {
+        '200': ok(
+          obj({
+            channels: arr(
+              obj({
+                id: uuid,
+                username: str(),
+                displayName: nullable(str()),
+                role: { type: 'string', enum: ['owner', 'moderator'] }
+              })
+            )
+          })
+        ),
+        ...unauthorized
+      }
+    })
+  },
+  '/moderation/overview': {
+    get: op({
+      summary: 'Moderation summary: last 7 days, pending work, team',
+      description:
+        'All /moderation routes accept `?channel=<username>` to act on a channel you moderate.',
+      tags: ['Moderation'],
+      security: auth,
+      parameters: [channelQ],
+      responses: { '200': ok({ type: 'object' }), ...unauthorized, ...forbidden }
+    })
+  },
+  '/moderation/settings': {
+    get: op({
+      summary: 'Chat rules, filters and term lists',
+      tags: ['Moderation'],
+      security: auth,
+      parameters: [channelQ],
+      responses: { '200': ok(ref('ChatSettings')), ...unauthorized, ...forbidden }
     }),
     patch: op({
-      summary: 'Update chat rules',
+      summary: 'Update chat rules (owner only)',
       tags: ['Moderation'],
       security: auth,
       requestBody: json(ref('ChatSettings')),
-      responses: { '200': ok(ref('ChatSettings')), '400': err('Invalid'), ...unauthorized }
+      responses: {
+        '200': ok(ref('ChatSettings')),
+        '400': err('Invalid'),
+        ...unauthorized,
+        ...forbidden
+      }
+    })
+  },
+  '/moderation/shield': {
+    post: op({
+      summary: 'Turn Shield Mode on or off',
+      description:
+        'On: slow mode 30 s, followers (10 min+) only, accounts 7 days+, verified email, unique chat, no links, AutoMod high. Off: restores the previous values.',
+      tags: ['Moderation'],
+      security: auth,
+      parameters: [channelQ],
+      requestBody: json(obj({ enabled: bool })),
+      responses: { '200': ok(ref('ChatSettings')), ...unauthorized, ...forbidden }
     })
   },
   '/moderation/moderators': {
     get: op({
-      summary: 'Your moderators',
+      summary: 'Moderators',
       tags: ['Moderation'],
       security: auth,
+      parameters: [channelQ],
       responses: { '200': ok(obj({ moderators: arr(ref('Moderator')) })), ...unauthorized }
     })
   },
   '/moderation/moderators/{username}': {
     put: op({
-      summary: 'Add a moderator',
+      summary: 'Add a moderator (owner only)',
       tags: ['Moderation'],
       security: auth,
       parameters: [username],
       responses: {
         '200': ok(obj({ moderators: arr(ref('Moderator')) })),
         '404': err('User not found'),
-        ...unauthorized
+        ...unauthorized,
+        ...forbidden
       }
     }),
     delete: op({
-      summary: 'Remove a moderator',
+      summary: 'Remove a moderator (owner only)',
       tags: ['Moderation'],
       security: auth,
       parameters: [username],
       responses: { '200': ok(obj({ moderators: arr(ref('Moderator')) })), ...unauthorized }
+    })
+  },
+  '/moderation/vips': {
+    get: op({
+      summary: 'VIPs (trusted chatters who bypass chat filters)',
+      tags: ['Moderation'],
+      security: auth,
+      parameters: [channelQ],
+      responses: { '200': ok(obj({ vips: arr(ref('Moderator')) })), ...unauthorized }
+    })
+  },
+  '/moderation/vips/{username}': {
+    put: op({
+      summary: 'Add a VIP (owner only)',
+      tags: ['Moderation'],
+      security: auth,
+      parameters: [username],
+      responses: {
+        '200': ok(obj({ vips: arr(ref('Moderator')) })),
+        '400': err('Already a moderator'),
+        '404': err('User not found'),
+        ...unauthorized,
+        ...forbidden
+      }
+    }),
+    delete: op({
+      summary: 'Remove a VIP (owner only)',
+      tags: ['Moderation'],
+      security: auth,
+      parameters: [username],
+      responses: { '200': ok(obj({ vips: arr(ref('Moderator')) })), ...unauthorized }
     })
   },
   '/moderation/bans': {
@@ -684,18 +834,21 @@ const paths: Record<string, Record<string, Op>> = {
       summary: 'Active bans and timeouts',
       tags: ['Moderation'],
       security: auth,
+      parameters: [channelQ],
       responses: { '200': ok(obj({ bans: arr(ref('Ban')) })), ...unauthorized }
     }),
     post: op({
-      summary: 'Ban or time out a user',
+      summary: 'Ban or time out a user (they are notified with the reason)',
       tags: ['Moderation'],
       security: auth,
+      parameters: [channelQ],
       requestBody: json(
         obj(
           {
             username: str(),
-            durationSeconds: int({ minimum: 10, maximum: 604800 }),
-            reason: str({ maxLength: 200 })
+            durationSeconds: int({ minimum: 10, maximum: 1209600 }),
+            category: ref('ModReasonCategory'),
+            reason: str({ maxLength: 300 })
           },
           ['username']
         )
@@ -703,7 +856,8 @@ const paths: Record<string, Record<string, Op>> = {
       responses: {
         '200': ok(obj({ bans: arr(ref('Ban')) })),
         '400': err('Invalid'),
-        ...unauthorized
+        ...unauthorized,
+        ...forbidden
       }
     })
   },
@@ -712,8 +866,144 @@ const paths: Record<string, Record<string, Op>> = {
       summary: 'Lift a ban or timeout',
       tags: ['Moderation'],
       security: auth,
-      parameters: [username],
+      parameters: [username, channelQ],
       responses: { '200': ok(obj({ bans: arr(ref('Ban')) })), ...unauthorized }
+    })
+  },
+  '/moderation/warnings': {
+    post: op({
+      summary: 'Warn a user (they must acknowledge it before chatting again)',
+      tags: ['Moderation'],
+      security: auth,
+      parameters: [channelQ],
+      requestBody: json(
+        obj(
+          { username: str(), category: ref('ModReasonCategory'), reason: str({ maxLength: 300 }) },
+          ['username', 'category']
+        )
+      ),
+      responses: {
+        '200': ok(obj({ warned: bool })),
+        '400': err('Invalid'),
+        ...unauthorized,
+        ...forbidden
+      }
+    })
+  },
+  '/moderation/held': {
+    get: op({
+      summary: 'Messages AutoMod is holding for review',
+      tags: ['Moderation'],
+      security: auth,
+      parameters: [channelQ],
+      responses: { '200': ok(obj({ messages: arr(ref('HeldMessage')) })), ...unauthorized }
+    })
+  },
+  '/moderation/held/{id}/approve': {
+    post: op({
+      summary: 'Approve a held message (it appears in chat)',
+      tags: ['Moderation'],
+      security: auth,
+      parameters: [id, channelQ],
+      responses: { '200': ok(obj({ approved: bool })), '404': err('Not found'), ...unauthorized }
+    })
+  },
+  '/moderation/held/{id}/deny': {
+    post: op({
+      summary: 'Deny a held message (it is removed)',
+      tags: ['Moderation'],
+      security: auth,
+      parameters: [id, channelQ],
+      responses: { '200': ok(obj({ approved: bool })), '404': err('Not found'), ...unauthorized }
+    })
+  },
+  '/moderation/unban-requests': {
+    get: op({
+      summary: 'Unban requests (appeals)',
+      tags: ['Moderation'],
+      security: auth,
+      parameters: [
+        channelQ,
+        query('status', { type: 'string', enum: ['PENDING', 'APPROVED', 'DENIED'] })
+      ],
+      responses: { '200': ok(obj({ requests: arr(ref('UnbanRequest')) })), ...unauthorized }
+    })
+  },
+  '/moderation/unban-requests/{id}/resolve': {
+    post: op({
+      summary: 'Approve (unban) or deny an unban request; the user is notified',
+      tags: ['Moderation'],
+      security: auth,
+      parameters: [id, channelQ],
+      requestBody: json(obj({ approve: bool, resolution: str({ maxLength: 500 }) }, ['approve'])),
+      responses: {
+        '200': ok(obj({ request: ref('UnbanRequest') })),
+        '404': err('Not found'),
+        '409': err('Already resolved'),
+        ...unauthorized
+      }
+    })
+  },
+  '/moderation/appeals/{username}': {
+    post: op({
+      summary: "Ask to be unbanned from a channel's chat",
+      tags: ['Moderation'],
+      security: auth,
+      parameters: [username],
+      requestBody: json(obj({ message: str({ minLength: 10, maxLength: 1000 }) })),
+      responses: {
+        '200': ok(obj({ requested: bool })),
+        '400': err('Not banned / invalid'),
+        '409': err('A request is already pending'),
+        '429': err('Denied less than 7 days ago'),
+        ...unauthorized
+      }
+    })
+  },
+  '/moderation/log': {
+    get: op({
+      summary: 'Moderation log (newest first)',
+      tags: ['Moderation'],
+      security: auth,
+      parameters: [
+        channelQ,
+        query('action', str()),
+        query('target', str(), 'Username'),
+        query('before', uuid, 'Cursor from nextCursor'),
+        query('limit', int({ minimum: 1, maximum: 100 }))
+      ],
+      responses: {
+        '200': ok(obj({ actions: arr(ref('ModAction')), nextCursor: nullable(uuid) })),
+        ...unauthorized
+      }
+    })
+  },
+  '/moderation/users/{username}': {
+    get: op({
+      summary: "A viewer's card: account, follow, messages, history, notes",
+      tags: ['Moderation'],
+      security: auth,
+      parameters: [username, channelQ],
+      responses: { '200': ok({ type: 'object' }), '404': err('User not found'), ...unauthorized }
+    })
+  },
+  '/moderation/users/{username}/notes': {
+    post: op({
+      summary: 'Add a private moderator note about a viewer',
+      tags: ['Moderation'],
+      security: auth,
+      parameters: [username, channelQ],
+      requestBody: json(obj({ body: str({ maxLength: 1000 }) })),
+      responses: { '200': ok({ type: 'object' }), ...unauthorized }
+    })
+  },
+  '/moderation/notes/{id}': {
+    delete: op({
+      summary: 'Delete a note (your own; owners any)',
+      tags: ['Moderation'],
+      security: auth,
+      parameters: [id, channelQ],
+      responses: { '200': ok(obj({ deleted: bool })), ...unauthorized, ...forbidden }
     })
   },
 

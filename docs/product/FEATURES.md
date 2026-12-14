@@ -150,14 +150,19 @@ live, reconnecting, offline, ended) matter most on the Watch and Studio screens.
 
 - Real-time messages. "Chat opens when the stream is live" is shown beforehand.
 - **Sending** requires login; guests can read.
-- **Chat rule notices:** slow mode (wait timer), **followers-only chat**, **links blocked**.
+- **Chat rules:** badges for Shield Mode, slow mode and followers-only, plus an ⓘ list of
+  every active rule and the creator's rules text. Viewers must **agree to the rules** before
+  their first message.
 - **Message menu (⋯)**
   - Everyone: **Report message**.
-  - Creator and moderators: **Delete message**, **Timeout 1 min / 10 min**,
-    **Ban from chat**.
-- **Role badges:** host and moderator.
-- Note for moderators: "You can moderate this chat."
-- **Timed-out or banned notice** for the affected viewer.
+  - Creator and moderators: **Delete message**, **Warn…**, **Time out…**, **Ban…** (each
+    with a required reason and an optional note), and **View user in Studio**.
+- **Held for review** (moderators only): AutoMod-held messages with ✓ Allow / ✗ Deny. The
+  sender sees "Your message is being reviewed".
+- **First message** highlight for moderators.
+- **Role badges:** Creator, Mod, Admin, VIP.
+- **Restricted viewers** see the reason. Banned viewers can **Request unban** and see whether
+  it is pending or was denied. Warned viewers must click **I understand** to keep chatting.
 
 ### 12. Channel page (`/channel/[username]`)
 
@@ -290,15 +295,33 @@ live, reconnecting, offline, ended) matter most on the Watch and Studio screens.
 
 ### 23. Moderation (`/studio/moderation`)
 
-- **Chat rules**
-  - **Slow mode**, with a choice of interval: "Viewers wait between messages; you and
-    moderators are exempt."
-  - **Followers-only chat:** "Only people who follow you can send messages."
-  - **Block links:** "Hide messages that contain URLs."
-- **Moderators:** add by username, list current moderators, remove.
-- **Banned and timed-out users:** list with the duration (10 minutes, 1 hour, 24 hours,
-  7 days, Permanent) and **unban**.
-- **Empty state:** "Nobody is banned or timed out."
+Full research and legal map: [`MODERATION.md`](MODERATION.md). Tabs:
+
+- **Overview:**
+  - Shield Mode switch.
+  - Needs-attention cards: live stream, held messages, unban requests.
+  - 7-day stats: messages, removed, held/allowed, warnings, timeouts, bans.
+  - Active protections; right-now counts (banned, timed out, moderators, VIPs).
+  - "Fair moderation" explainer.
+- **Review queue:** AutoMod-held messages with Allow / Deny, plus bulk Allow all / Deny all.
+- **Chat settings:**
+  - **General:** chat on/off, chat rules.
+  - **Who can chat:** followers-only and minimum follow time, minimum account age, verified
+    email.
+  - **Pace:** slow mode, unique chat, chat delay.
+  - **Filters:** AutoMod level, block links, blocked terms, allowed terms.
+- **People:**
+  - Look up a user: the **user card** shows account age, follow date, email verified,
+    message count, recent messages, history and counts, plus warn / time out / ban /
+    unban, make VIP or moderator, and private notes.
+  - **Moderators** and **VIPs** lists.
+- **Bans & timeouts:** filter and search the restricted users, and restrict a user by name
+  with a reason.
+- **Unban requests:** Pending and Resolved, each with an Unban/Deny decision and a note to the
+  user.
+- **Activity log:** every action, filterable by action and user, with paging.
+- **Moderators** of other channels get a **Channel** switcher. Settings are read-only for
+  them.
 
 ---
 

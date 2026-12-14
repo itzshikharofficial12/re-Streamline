@@ -58,6 +58,13 @@ export function notificationText(n: {
   if (n.type === 'LIVE')
     return `${n.actor?.username ?? 'Someone you follow'} is live: ${n.title ?? ''}`;
   if (n.type === 'NEW_FOLLOWER') return `${n.actor?.username ?? 'Someone'} started following you`;
+  if (
+    n.type === 'CHAT_RESTRICTION' ||
+    n.type === 'CHAT_WARNING' ||
+    n.type === 'UNBAN_REQUEST' ||
+    n.type === 'UNBAN_RESOLVED'
+  )
+    return n.title ?? 'Moderation update';
   return `Your recording “${n.title ?? 'broadcast'}” is ready`;
 }
 
@@ -70,5 +77,9 @@ export function notificationHref(n: {
   if (n.type === 'LIVE' && n.streamId) return `/watch/${n.streamId}`;
   if (n.type === 'NEW_FOLLOWER' && n.actor) return `/channel/${n.actor.username}`;
   if (n.type === 'RECORDING_READY' && n.recordingId) return `/vod/${n.recordingId}`;
+  if (n.type === 'UNBAN_REQUEST') return '/studio/moderation?tab=appeals';
+  if ((n.type === 'CHAT_RESTRICTION' || n.type === 'CHAT_WARNING') && n.streamId)
+    return `/watch/${n.streamId}`;
+  if (n.actor) return `/channel/${n.actor.username}`;
   return '/notifications';
 }

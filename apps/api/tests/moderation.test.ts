@@ -65,21 +65,19 @@ describe('Moderation API', () => {
 
   it('reads defaults and updates settings, publishing an event', async () => {
     const res = await owner.agent.get('/moderation/settings');
-    assert.deepEqual(res.body.data, {
-      slowModeSeconds: 0,
-      followersOnly: false,
-      blockLinks: false
-    });
+    assert.equal(res.body.data.slowModeSeconds, 0);
+    assert.equal(res.body.data.followersOnly, false);
+    assert.equal(res.body.data.blockLinks, false);
+    assert.equal(res.body.data.chatEnabled, true);
+    assert.deepEqual(res.body.data.blockedTerms, []);
     const upd = await send(owner.agent, 'patch', '/moderation/settings', {
       slowModeSeconds: 10,
       blockLinks: true
     });
     assert.equal(upd.status, 200);
-    assert.deepEqual(upd.body.data, {
-      slowModeSeconds: 10,
-      followersOnly: false,
-      blockLinks: true
-    });
+    assert.equal(upd.body.data.slowModeSeconds, 10);
+    assert.equal(upd.body.data.followersOnly, false);
+    assert.equal(upd.body.data.blockLinks, true);
     assert.deepEqual(await lastEvent(), { type: 'settings', channelId: owner.id });
   });
 

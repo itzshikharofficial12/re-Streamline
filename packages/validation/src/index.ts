@@ -164,32 +164,107 @@ export const chatMessageBodySchema = z
       .max(CHAT_MESSAGE_MAX_LENGTH, `Messages can be at most ${CHAT_MESSAGE_MAX_LENGTH} characters`)
   );
 
+/** Keep in sync with MOD_REASON_CATEGORIES in @streamline/types. */
+export const modReasonCategorySchema = z.enum([
+  'spam',
+  'harassment',
+  'hate',
+  'sexual',
+  'violence',
+  'self_harm',
+  'misinformation',
+  'impersonation',
+  'personal_info',
+  'off_topic',
+  'other'
+]);
+
+export const MOD_TERMS_MAX = 500;
+
+/** One blocked/allowed term: 1-60 characters, `*` is a wildcard. Stored lowercase. */
+const termSchema = z
+  .string()
+  .transform((v) => v.trim().toLowerCase().replace(/\s+/g, ' '))
+  .pipe(z.string().min(1).max(60));
+
+const termListSchema = z
+  .array(termSchema)
+  .max(MOD_TERMS_MAX, `At most ${MOD_TERMS_MAX} terms`)
+  .transform((list) => [...new Set(list)].filter((t) => t.replace(/\*/g, '').length > 0));
+
 export const chatSettingsSchema = z
   .object({
+    chatEnabled: z.boolean(),
     slowModeSeconds: z.number().int().min(0).max(300),
     followersOnly: z.boolean(),
-    blockLinks: z.boolean()
+    /** Up to 90 days. */
+    followersOnlyMinutes: z.number().int().min(0).max(129600),
+    /** Up to 90 days. */
+    minAccountAgeMinutes: z.number().int().min(0).max(129600),
+    requireVerifiedEmail: z.boolean(),
+    uniqueChat: z.boolean(),
+    chatDelaySeconds: z.number().int().min(0).max(10),
+    blockLinks: z.boolean(),
+    autoModLevel: z.number().int().min(0).max(3),
+    blockedTerms: termListSchema,
+    allowedTerms: termListSchema,
+    rules: z
+      .string()
+      .trim()
+      .max(1000)
+      .transform((v) => v || null)
+      .nullable()
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, { message: 'At least one setting must be provided' });
 
 export type ChatSettingsInput = z.infer<typeof chatSettingsSchema>;
 
-/** Timeout durations offered in the UI, in seconds (max 7 days). */
+export const shieldModeSchema = z.object({ enabled: z.boolean() });
+
+/** Timeout durations offered in the UI, in seconds (max 14 days). */
 export const timeoutSecondsSchema = z
   .number()
   .int()
   .min(10)
-  .max(7 * 24 * 3600);
+  .max(14 * 24 * 3600);
+
+const modReasonSchema = z.string().trim().max(300).optional();
 
 export const banRequestSchema = z.object({
   username: usernameSchema,
   /** Omit for a permanent ban. */
   durationSeconds: timeoutSecondsSchema.optional(),
-  reason: z.string().trim().max(200).optional()
+  category: modReasonCategorySchema.default('other'),
+  reason: modReasonSchema
 });
 
 export type BanRequestInput = z.infer<typeof banRequestSchema>;
+
+export const warnRequestSchema = z.object({
+  username: usernameSchema,
+  category: modReasonCategorySchema,
+  reason: modReasonSchema
+});
+export type WarnRequestInput = z.infer<typeof warnRequestSchema>;
+
+export const unbanRequestSchema = z.object({
+  message: z.string().trim().min(10, 'Tell the moderators a bit more (10+ characters)').max(1000)
+});
+
+export const resolveUnbanRequestSchema = z.object({
+  approve: z.boolean(),
+  resolution: z.string().trim().max(500).optional()
+});
+
+export const modNoteSchema = z.object({ body: z.string().trim().min(1).max(1000) });
+
+export const modLogQuerySchema = z.object({
+  action: z.string().max(40).optional(),
+  target: usernameSchema.optional(),
+  before: z.string().uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50)
+});
 
 /**
  * Recordings, analytics, notifications (Phase 5)
