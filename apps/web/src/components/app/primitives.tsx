@@ -66,7 +66,8 @@ export function MenuItem({
   onSelect,
   danger,
   icon,
-  href
+  href,
+  external
 }: {
   children: ReactNode;
   onSelect?: () => void;
@@ -74,6 +75,8 @@ export function MenuItem({
   icon?: ReactNode;
   /** Render as a link (keeps native navigation, middle-click, etc.). */
   href?: string;
+  /** Open the link in a new tab. */
+  external?: boolean;
 }) {
   const inner = (
     <>
@@ -87,7 +90,13 @@ export function MenuItem({
       onSelect={onSelect}
       asChild={!!href}
     >
-      {href ? <a href={href}>{inner}</a> : inner}
+      {href ? (
+        <a href={href} {...(external ? { target: '_blank', rel: 'noopener' } : {})}>
+          {inner}
+        </a>
+      ) : (
+        inner
+      )}
     </DropdownMenu.Item>
   );
 }

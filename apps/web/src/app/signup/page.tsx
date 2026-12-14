@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
 import { Logo } from '@/components/Logo';
 import { AuthBrandingPanel } from '@/components/AuthBrandingPanel';
@@ -48,6 +49,15 @@ export default function SignupPage() {
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [agree, setAgree] = useState(false);
+  const [agreeError, setAgreeError] = useState<string | null>(null);
+  const { data: platform } = useQuery({
+    queryKey: ['platform', 'status'],
+    queryFn: api.platform.status,
+    staleTime: 30_000
+  });
+  const minimumAge = platform?.legal.minimumAge ?? 13;
+  const closed = platform ? !platform.signupsEnabled : false;
 
   const handleNameChange = (val: string) => {
     setName(val);
@@ -107,6 +117,11 @@ export default function SignupPage() {
       hasValidationError = true;
     }
 
+    if (!agree) {
+      setAgreeError(`Please confirm you are ${minimumAge} or older and agree to the Terms.`);
+      hasValidationError = true;
+    }
+
     if (hasValidationError) {
       return;
     }
@@ -128,7 +143,8 @@ export default function SignupPage() {
       await api.auth.signup({
         email: normalizedEmail,
         username: derivedUsername,
-        password
+        password,
+        acceptTerms: true
       });
 
       if (process.env.NODE_ENV !== 'production') {
@@ -387,8 +403,45 @@ export default function SignupPage() {
               )}
             </div>
 
+            <label className="auth-terms-check">
+              <input
+                type="checkbox"
+                checked={agree}
+                onChange={(e) => {
+                  setAgree(e.target.checked);
+                  setAgreeError(null);
+                }}
+              />
+              <span>
+                I am {minimumAge} or older and agree to the{' '}
+                <Link href="/docs/terms" target="_blank">
+                  Terms of Service
+                </Link>{' '}
+                and{' '}
+                <Link href="/docs/guidelines" target="_blank">
+                  Community Guidelines
+                </Link>
+                , and I have read the{' '}
+                <Link href="/docs/privacy" target="_blank">
+                  Privacy Policy
+                </Link>
+                .
+              </span>
+            </label>
+            {agreeError && (
+              <p className="auth-field-error" role="alert">
+                {agreeError}
+              </p>
+            )}
+
+            {closed && (
+              <div className="auth-alert-error" role="status">
+                <span>New sign-ups are paused right now. Please check back soon.</span>
+              </div>
+            )}
+
             {/* Primary Action Button */}
-            <button type="submit" className="auth-submit-btn" disabled={loading}>
+            <button type="submit" className="auth-submit-btn" disabled={loading || closed}>
               {loading ? (
                 <>
                   <span className="auth-spinner" aria-hidden="true" />
@@ -402,14 +455,6 @@ export default function SignupPage() {
               )}
             </button>
           </form>
-
-          {/* Terms & Privacy Statement */}
-          <div className="auth-disclaimer">
-            By creating an account, you agree to our{' '}
-            <span className="auth-disclaimer-highlight">Terms of Service</span>
-            <br />
-            and <span className="auth-disclaimer-highlight">Privacy Policy</span>.
-          </div>
         </div>
 
         <div className="auth-right-footer" />

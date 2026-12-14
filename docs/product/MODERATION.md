@@ -1,6 +1,6 @@
 # Moderation on StreamLine: research, coverage and legal map
 
-_Last updated 2026-12-14. **This is engineering research, not legal advice.** Before a public
+_Last updated 2026-12-15 (admin console v2). **This is engineering research, not legal advice.** Before a public
 launch, have a lawyer confirm which laws apply to StreamLine and what they require. Deadlines
 and thresholds below are as the team understands them. Check the current text of each law._
 
@@ -72,19 +72,19 @@ What each law requires, and where StreamLine stands. ✓ = covered, ◐ = partly
 
 ### EU: Digital Services Act (Regulation 2022/2065, fully applicable since Feb 2024)
 
-| Requirement                                                                                                     | StreamLine                                                                                                                                          |
-| --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Art. 11–12: single points of contact for authorities and users                                                  | ✗ No published contact page                                                                                                                         |
-| Art. 14: terms of service that explain moderation policies and tools (including automated ones such as AutoMod) | ✗ No Terms / Community Guidelines pages (signup links to them as text only)                                                                         |
-| Art. 16: notice-and-action mechanism for illegal content                                                        | ◐ In-app Report on messages, streams and users; no form for non-users, and no "illegal content" route with legal basis and contact fields           |
-| Art. 17: statement of reasons for every restriction                                                             | ◐ **Channel** restrictions: ✓ (category, note, duration, how to appeal). **Platform** suspensions and stream force-ends: ✗ no reason stored or sent |
-| Art. 18: notify authorities of suspected crimes involving threats to life or safety                             | ✗ Needs a staff procedure, plus a flag in the Admin console                                                                                         |
-| Art. 20: internal complaint-handling (appeals) for platform decisions, for 6 months                             | ◐ Channel unban requests ✓; appeals against **platform** suspensions ✗                                                                              |
-| Art. 21: out-of-court dispute settlement information                                                            | ✗ Mention it in the Terms                                                                                                                           |
-| Art. 22: priority for trusted flaggers                                                                          | ✗ Reports have no priority field                                                                                                                    |
-| Art. 23: suspend people who repeatedly post illegal content or file abusive reports                             | ◐ Admin can suspend; no repeat-offender counters on reports                                                                                         |
-| Art. 15 / 24: transparency reports and average monthly active users                                             | ✗ Data exists (reports, actions, mod logs); no report generator                                                                                     |
-| Art. 28: protection of minors                                                                                   | ◐ 18+ self-declared gate per stream; no age assurance                                                                                               |
+| Requirement                                                                                                     | StreamLine                                                                                                                                |
+| --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Art. 11–12: single points of contact for authorities and users                                                  | ✓ `/legal` page; contacts set in Admin → Settings                                                                                         |
+| Art. 14: terms of service that explain moderation policies and tools (including automated ones such as AutoMod) | ◐ `/terms`, `/guidelines`, `/privacy` written for StreamLine (AutoMod explained); need legal review                                       |
+| Art. 16: notice-and-action mechanism for illegal content                                                        | ◐ In-app Report on messages, streams and users; no form for non-users, and no "illegal content" route with legal basis and contact fields |
+| Art. 17: statement of reasons for every restriction                                                             | ✓ Channel restrictions and platform suspensions / stream force-ends: category, note, duration, how to appeal (email + notification)       |
+| Art. 18: notify authorities of suspected crimes involving threats to life or safety                             | ✗ Needs a staff procedure, plus a flag in the Admin console                                                                               |
+| Art. 20: internal complaint-handling (appeals) for platform decisions, for 6 months                             | ✓ Channel unban requests; suspension appeals from the sign-in page, reviewed in Admin → Appeals (6-month window not enforced)             |
+| Art. 21: out-of-court dispute settlement information                                                            | ✓ Mentioned in Terms §5                                                                                                                   |
+| Art. 22: priority for trusted flaggers                                                                          | ✗ Reports have no priority field                                                                                                          |
+| Art. 23: suspend people who repeatedly post illegal content or file abusive reports                             | ◐ Admin can suspend; no repeat-offender counters on reports                                                                               |
+| Art. 15 / 24: transparency reports and average monthly active users                                             | ✗ Data exists (reports, actions, mod logs); no report generator                                                                           |
+| Art. 28: protection of minors                                                                                   | ◐ 18+ self-declared gate per stream; no age assurance                                                                                     |
 
 **Small-platform relief:** Art. 19 exempts micro and small enterprises (fewer than 50 staff and
 under €10M turnover) from most "online platform" duties (Art. 20–28). The **hosting** duties
@@ -163,11 +163,10 @@ building the full set now avoids a rewrite later.
 
 Ordered by legal weight:
 
-1. **Legal pages:** Terms of Service, Community Guidelines (including what AutoMod does),
-   Privacy Policy, a Contact / legal-requests page and a minimum age (13+).
-2. **Statement of reasons and appeals for platform actions:**
-   - Suspensions and stream force-ends store a category and note, and email or notify the user.
-   - A "Request review" form, with an admin queue and a 6-month window.
+1. ~~Legal pages~~ ✓ (2026-12-15): Terms, Guidelines, Privacy and Legal & contact, a minimum
+   age and terms acceptance at signup. **They still need a lawyer's review.**
+2. ~~Statement of reasons and appeals for platform actions~~ ✓ (2026-12-15). Still missing: a
+   6-month appeal window and a different staff member doing the review.
 3. **Illegal-content intake:**
    - A public notice form (no account needed) with the legal basis, URL, contact and a
      good-faith statement.

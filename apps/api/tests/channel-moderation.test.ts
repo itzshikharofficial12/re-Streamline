@@ -32,8 +32,11 @@ describe('Channel moderation: team, shield, warnings, review queue, appeals, log
     body?: object
   ) => a[method](url).set('Origin', ORIGIN).set('X-Requested-With', 'XMLHttpRequest').send(body);
   const ch = `?channel=${owner.name}`;
-  const eventsFor = async (type: string) => {
-    await new Promise((r) => setTimeout(r, 120));
+  // Waits (up to 2 s) for a matching event; fixed sleeps flaked under CI load.
+  const eventsFor = async (type: string, match: (e: ChatBusEvent) => boolean = () => true) => {
+    for (let i = 0; i < 40 && !events.some((e) => e.type === type && match(e)); i++) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
     return events.filter((e) => e.type === type);
   };
   const notices = (userId: string, type: string) =>
@@ -163,7 +166,12 @@ describe('Channel moderation: team, shield, warnings, review queue, appeals, log
     assert.match(n.title!, /timed out for 10 minutes/);
     assert.match(n.body!, /Spam or scams/);
     assert.match(n.body!, /posting links/);
-    const evt = (await eventsFor('restriction'))
+    const evt = (
+      await eventsFor(
+        'restriction',
+        (e) => 'channelId' in e && e.channelId === owner.id && 'category' in e
+      )
+    )
       .filter((e) => e.channelId === owner.id)
       .at(-1) as Extract<ChatBusEvent, { type: 'restriction' }>;
     assert.equal(evt.category, 'spam');
@@ -181,7 +189,9 @@ describe('Channel moderation: team, shield, warnings, review queue, appeals, log
     assert.equal(res.status, 200);
     const w = await prisma.channelWarning.findFirst({ where: { userId: fan.id } });
     assert.equal(w?.category, 'harassment');
-    assert.ok((await eventsFor('warning')).some((e) => e.channelId === owner.id));
+    assert.ok(
+      (await eventsFor('warning', (e) => 'channelId' in e && e.channelId === owner.id)).length > 0
+    );
     assert.equal((await notices(fan.id, 'CHAT_WARNING')).length, 1);
     assert.equal(
       (
@@ -232,10 +242,10 @@ describe('Channel moderation: team, shield, warnings, review queue, appeals, log
     assert.equal(byId.get(ids[0])!.held, false);
     assert.equal(byId.get(ids[0])!.deletedAt, null);
     assert.ok(byId.get(ids[1])!.deletedAt);
-    const resolved = (await eventsFor('held-resolved')) as Extract<
-      ChatBusEvent,
-      { type: 'held-resolved' }
-    >[];
+    const resolved = (await eventsFor(
+      'held-resolved',
+      (e) => e.type === 'held-resolved' && e.messageId === ids[1]
+    )) as Extract<ChatBusEvent, { type: 'held-resolved' }>[];
     assert.ok(resolved.some((e) => e.messageId === ids[0] && e.approved));
     assert.ok(resolved.some((e) => e.messageId === ids[1] && !e.approved));
     assert.equal((await owner.agent.get('/moderation/overview')).body.data.pendingHeld, 0);

@@ -14,7 +14,12 @@ import {
 import { createUsersRouter } from './modules/users/users.routes.js';
 import { createAccountAuthRouter, createAccountRouter } from './modules/account/account.routes.js';
 import { errorHandler, notFoundHandler, requestLogger } from './middleware/observability.js';
-import { createAdminRouter, createReportsRouter } from './modules/admin/admin.routes.js';
+import {
+  createAdminRouter,
+  createPlatformRouter,
+  createReportsRouter
+} from './modules/admin/admin.routes.js';
+import { maintenanceGuard } from './middleware/maintenance.js';
 import { createModerationRouter } from './modules/moderation/moderation.routes.js';
 import { createRecordingsRouter } from './modules/recordings/recordings.routes.js';
 import { createAnalyticsRouter } from './modules/analytics/analytics.routes.js';
@@ -85,7 +90,10 @@ export function createApp(): express.Application {
     res.type('html').send(docsHtml);
   });
 
+  app.use((req, res, next) => void maintenanceGuard(req, res, next));
+
   // Mount Routers
+  app.use('/platform', createPlatformRouter());
   app.use('/auth', createAuthRouter());
   app.use('/auth', createAccountAuthRouter());
   app.use('/account', createAccountRouter());

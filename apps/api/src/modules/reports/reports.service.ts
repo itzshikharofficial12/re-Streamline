@@ -1,12 +1,28 @@
 import { prisma, Prisma } from '@streamline/database';
-import type { ReportDTO } from '@streamline/types';
+import type { ReportDTO, ReportPriority } from '@streamline/types';
+import { isSuspended } from '../../lib/platform.js';
 import type { CreateReportInput } from '@streamline/validation';
 import { StreamError } from '../streams/streams.service.js';
 
 export const reportInclude = {
   reporter: { select: { username: true } },
-  targetUser: { select: { id: true, username: true, suspendedAt: true } }
+  targetUser: { select: { id: true, username: true, suspendedAt: true, suspendedUntil: true } },
+  assignedTo: { select: { username: true } }
 } satisfies Prisma.ReportInclude;
+
+/** Starting priority by reason: risk to people first. */
+const REASON_PRIORITY: Record<string, ReportPriority> = {
+  self_harm: 'URGENT',
+  violence: 'HIGH',
+  hate: 'HIGH',
+  sexual: 'HIGH',
+  harassment: 'NORMAL',
+  spam: 'LOW',
+  other: 'NORMAL'
+};
+const RANK: ReportPriority[] = ['LOW', 'NORMAL', 'HIGH', 'URGENT'];
+const bump = (p: ReportPriority, by = 1): ReportPriority =>
+  RANK[Math.min(RANK.length - 1, RANK.indexOf(p) + by)];
 type Row = Prisma.ReportGetPayload<{ include: typeof reportInclude }>;
 
 export async function toReportDTOs(rows: Row[]): Promise<ReportDTO[]> {
@@ -19,6 +35,25 @@ export async function toReportDTOs(rows: Row[]): Promise<ReportDTO[]> {
       })
     ).map((s) => [s.id, s])
   );
+  const targetIds = [...new Set(rows.map((r) => r.targetUserId))];
+  const open = new Map(
+    (
+      await prisma.report.groupBy({
+        by: ['targetUserId'],
+        where: { targetUserId: { in: targetIds }, status: 'OPEN' },
+        _count: { _all: true }
+      })
+    ).map((g) => [g.targetUserId, g._count._all])
+  );
+  const resolverIds = [...new Set(rows.map((r) => r.resolvedById).filter((x): x is string => !!x))];
+  const resolvers = new Map(
+    (
+      await prisma.user.findMany({
+        where: { id: { in: resolverIds } },
+        select: { id: true, username: true }
+      })
+    ).map((u) => [u.id, u.username])
+  );
   return rows.map((r) => ({
     id: r.id,
     targetType: r.targetType,
@@ -30,11 +65,17 @@ export async function toReportDTOs(rows: Row[]): Promise<ReportDTO[]> {
     targetUser: {
       id: r.targetUser.id,
       username: r.targetUser.username,
-      suspended: !!r.targetUser.suspendedAt
+      suspended: isSuspended(r.targetUser)
     },
     stream: r.streamId ? (streams.get(r.streamId) ?? null) : null,
     messageId: r.messageId,
-    createdAt: r.createdAt.toISOString()
+    createdAt: r.createdAt.toISOString(),
+    priority: r.priority,
+    assignedTo: r.assignedTo?.username ?? null,
+    resolution: r.resolution,
+    resolvedBy: r.resolvedById ? (resolvers.get(r.resolvedById) ?? null) : null,
+    resolvedAt: r.resolvedAt?.toISOString() ?? null,
+    openOnTarget: open.get(r.targetUserId) ?? 0
   }));
 }
 
@@ -91,6 +132,16 @@ export class ReportsService {
       select: { id: true }
     });
     if (existing) return existing;
+    // Several people reporting the same account raises the priority of all its open reports.
+    const openOnTarget = await prisma.report.count({ where: { targetUserId, status: 'OPEN' } });
+    let priority = REASON_PRIORITY[input.reason] ?? 'NORMAL';
+    if (openOnTarget >= 2) priority = bump(priority);
+    if (openOnTarget >= 2) {
+      await prisma.report.updateMany({
+        where: { targetUserId, status: 'OPEN', priority: { in: ['LOW', 'NORMAL'] } },
+        data: { priority: 'HIGH' }
+      });
+    }
     return prisma.report.create({
       data: {
         reporterId,
@@ -100,7 +151,8 @@ export class ReportsService {
         messageId: input.messageId ?? null,
         excerpt,
         reason: input.reason,
-        details: input.details || null
+        details: input.details || null,
+        priority
       },
       select: { id: true }
     });

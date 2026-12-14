@@ -14,6 +14,108 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-15 — Account menu with Help & docs; personal "Recently watched" in the sidebar
+
+- **Type:** Feature / UX / API
+- **Status:** Validated locally, awaiting owner review. Branch `feat/admin-console`.
+- **Changes made in this task:**
+  - **Account menu.** The sidebar profile card (in all three shells) is now a menu button. It shows your name and email and offers: Your channel, Creator Studio, Settings, **Help & docs** and **Terms & privacy** (both open `/docs` in a new tab), and Sign out.
+    - The row of Help/Terms/Privacy/Guidelines links under the sidebar was removed.
+    - Guests get a single "Help & docs" link in the sign-up card.
+    - `MenuItem` gains an `external` prop.
+  - **Recently watched.**
+    - The sidebar replays used to be the same latest platform replays for everyone. They are now each signed-in user's own history: empty for guests and new accounts, filled as replays are played.
+    - Migration `20261215140000_watch_history`: table `watch_history` (user, recording, last watched; cascades on delete).
+    - API: `GET /recordings/history?limit=` (only replays the user can still watch), `POST /recordings/:id/watch`, `DELETE /recordings/history`. Documented in OpenAPI.
+    - Web: `VideoPlayer` gets an `onPlay` prop, using a capture-phase `play` listener. The VOD page records the first play.
+- **Validation:**
+  - API typecheck passes. `watch-history.test.ts` (4 tests) and the OpenAPI coverage test pass.
+  - Headless Chrome:
+    - A guest sees 0 sidebar replays and a docs link that opens a new tab.
+    - A new account sees 0. After playing a replay, the history has 1 row and the sidebar shows it.
+    - The profile menu lists all six items, and the docs items have `target=_blank`.
+    - Screenshot checked. No page errors.
+- **Known limitations:**
+  - There is no UI yet for clearing watch history; the API exists.
+
+### 2026-12-15 — Standalone docs site (/docs) + compact admin badge
+
+- **Type:** Frontend / Docs / UX
+- **Status:** Validated locally, awaiting owner review. Branch `feat/admin-console`.
+- **Changes made in this task:**
+  - **Docs site** at `/docs`, with its own layout and no app sidebar or header (`app/docs/layout.tsx`, `components/docs/*`):
+    - **Top bar:** "Back to StreamLine", logo + "Docs", search over every page and section heading (⌘K or /, arrow keys + Enter), theme toggle.
+    - **Left nav** grouped Get started / Safety / Legal; mobile drawer.
+    - **Each page:** breadcrumb, title, last-updated date, a print button on legal pages, anchor links on headings, a sticky "On this page" list that tracks scrolling, previous/next, footer.
+    - **Home** with doc cards.
+  - **Pages:**
+    - New guides: Getting started, Going live, Moderating your chat, Reports & appeals. Written from the real features (checked against the analytics fields).
+    - The legal pages moved to `/docs/terms`, `/docs/guidelines`, `/docs/privacy` and `/docs/legal`; the content is now data in `components/docs/content/*`.
+    - The old `/terms`, `/guidelines`, `/privacy` and `/legal` routes permanently redirect.
+    - Unknown slugs return 404.
+  - **App links:** links from the app (sidebar "Help & docs" / Terms / Privacy / Guidelines, sign-up, the suspended notice, Admin → Settings) open the docs in a new tab. The announcement link placeholder now suggests `/docs/guidelines`.
+  - **Removed** the old legal pages inside the viewer shell and `components/legal/LegalDoc.tsx`.
+  - **Admin badge:** the brand badge reads "Admin" with a crown and a "Super admin" tooltip for super admins, instead of the "Super admin" text that was cut off. `ShellFrame`'s `badge` prop accepts a React node.
+- **Validation:**
+  - Web typecheck and lint pass.
+  - Headless Chrome:
+    - `/terms` redirects to `/docs/terms`; no `.sl-side` app sidebar.
+    - Searching "shield" finds "Shield Mode for raids", and Enter jumps to `/docs/moderating-chat#shield`.
+    - `/docs/nope` returns 404. Mobile layout checked.
+    - The badge's right edge (269 px) is inside the sidebar (288 px).
+    - Screenshots checked. No page errors.
+
+### 2026-12-15 — Admin console v2 (triage, platform reasons & appeals, settings, legal pages)
+
+- **Type:** Feature / Admin / Trust & safety / Legal / API / Frontend / Docs
+- **Status:** Validated locally, awaiting owner review. Branch `feat/admin-console`.
+- **Decision:** [ADR-0013](../decisions/0013-admin-console-platform-actions.md). [`MODERATION.md`](../product/MODERATION.md) is updated: DSA Art. 11–12, 17, 20 and 21 move to ✓, Art. 14 to ◐.
+- **Changes made in this task:**
+  - **Database** (migration `20261215120000_admin_console`):
+    - `users`: suspension fields (until, category, reason, by) and `terms_accepted_at`.
+    - `reports`: `priority`, `assigned_to_id`, `resolution`, plus an index.
+    - New tables `account_appeals` and `platform_settings`; notification type `PLATFORM_ACTION`.
+  - **API:**
+    - `/admin/dashboard`.
+    - The reports queue: filters, pages, counts, claim/unclaim, priority, bulk, resolution notes, `/admin/messages/:id/delete`.
+    - Users: filters, sort, pages; `/admin/users/:id` 360° view; `revoke-sessions`, `verify-email`.
+    - Suspensions with a reason and duration that also resolve reports, plus email + notification. Force-end with a reason.
+    - `/admin/appeals` (+ resolve). `/admin/settings` (super admins write).
+    - `/admin/audit` with filters and cursor, and `/admin/audit/export` (CSV).
+    - Public `/platform/status`. `/auth/suspension` and `/auth/suspension/appeal`.
+    - Login returns 403 with the suspension details after a correct password.
+    - Signup honours the sign-ups switch (invites bypass it) and records terms acceptance.
+    - Maintenance middleware. Report priorities set from the reason and escalated when an account is reported repeatedly.
+    - `lib/platform.ts` (`getPlatformSettings`, `isSuspended`, `primePlatformSettings` for tests).
+    - OpenAPI documented.
+  - **Realtime:** handles `message-deleted` from the API.
+  - **Shared code:** `PLATFORM_REASON_CATEGORIES` and labels, `platformActionNotice()`, and the new DTOs; the new validation schemas.
+  - **Web:**
+    - New `AdminShell` with queue badges, quick search and the profile card.
+    - Pages: Dashboard, Reports, Appeals (new), Users, User detail (new), Live streams, Settings (new), Audit log.
+    - `components/admin/shared.tsx`, including `PlatformActionDialog`. `AdminConsole.tsx` removed.
+    - `PlatformBanner` in every shell.
+    - Legal pages `/terms`, `/guidelines`, `/privacy`, `/legal` (`components/legal/LegalDoc.tsx`) and sidebar legal links.
+    - Sign-up: terms checkbox and a paused notice. Login: `SuspendedNotice` with the appeal.
+  - **Tests:** the old tests were updated for the required reasons and the 403. The staff test now restores the super admins it demotes. The moderation suites poll for Redis events instead of fixed sleeps (they flaked under parallel load).
+- **Validation:**
+  - API: 143 passed, 0 failed, 4 consecutive runs after the test fixes. The new `admin-console.test.ts` adds 12 tests. Before the fixes there were intermittent failures from Redis event timing and from a parallel suite demoting super admins.
+  - Web and API typecheck and lint pass.
+  - Headless Chrome, as a temporary super admin with a reported live creator:
+    - The dashboard, reports (urgent first, "2 open reports"), users, the user view and settings render.
+    - Suspension through the UI (3 days, harassment, note) resolved the open reports.
+    - The banner was published and showed on `/discover`; the Terms page rendered.
+    - The suspended user saw the reason and end date at sign-in and filed an appeal, which shows in Appeals and the audit log. Sign-up shows the terms checkbox.
+    - No page errors. Temporary accounts deleted; banner removed.
+- **Known limitations:**
+  - The legal pages are starting text that needs a lawyer.
+  - Emails go through the configured SMTP (Mailpit in dev).
+  - The appeal window (6 months) and "a different reviewer" are not enforced.
+  - Maintenance mode doesn't pause socket chat.
+  - The dashboard series uses raw SQL per table (fine at this scale).
+  - The Live streams page was empty in the browser run because the dev media sync ends fake LIVE streams.
+  - Illegal-content / CSAM / NCII intake, DMCA workflows, transparency reports and retention jobs are still to do.
+
 ### 2026-12-14 — Channel moderation suite (Studio Moderation redesign)
 
 - **Type:** Feature / Moderation / Realtime / API / Frontend / Docs

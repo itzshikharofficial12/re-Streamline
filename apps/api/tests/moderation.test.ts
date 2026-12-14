@@ -31,9 +31,16 @@ describe('Moderation API', () => {
   };
   // Other test suites (e.g. services/realtime) publish on the same Redis channel in
   // parallel, so only look at events for this suite's channel.
+  // Waits (up to 2 s) for a new event for this channel; fixed sleeps flaked under CI load.
+  let seen = 0;
   const lastEvent = async () => {
-    await new Promise((r) => setTimeout(r, 100));
-    return events.filter((e) => e.channelId === owner.id).at(-1);
+    const mine = () => events.filter((e) => 'channelId' in e && e.channelId === owner.id);
+    for (let i = 0; i < 40 && mine().length <= seen; i++) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    const list = mine();
+    seen = list.length;
+    return list.at(-1);
   };
 
   before(async () => {

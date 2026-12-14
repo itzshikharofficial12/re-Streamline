@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { PlatformBanner } from './PlatformBanner';
 import { useEffect, useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { useTheme } from 'next-themes';
@@ -146,7 +147,7 @@ export function ShellFrame({
   children
 }: {
   home: string;
-  badge?: string;
+  badge?: ReactNode;
   groups: NavGroup[];
   sidebarExtra?: ReactNode;
   sidebarFooter?: ReactNode;
@@ -204,6 +205,7 @@ export function ShellFrame({
           <div className="sl-top-right">{topRight}</div>
         </header>
         <main className="sl-page" id="main">
+          <PlatformBanner />
           {children}
         </main>
       </div>

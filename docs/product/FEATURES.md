@@ -325,7 +325,61 @@ Full research and legal map: [`MODERATION.md`](MODERATION.md). Tabs:
 
 ---
 
-## Admin page (admins only)
+## Admin console (staff only)
+
+A Studio-style shell: profile card at the bottom; sidebar badges for open reports and pending
+appeals; a top-bar user quick search (username, email or id). See
+[ADR-0013](../decisions/0013-admin-console-platform-actions.md).
+
+- **Dashboard (`/admin`):**
+  - Greeting, plus flags for sign-ups, maintenance and announcement.
+  - Attention cards: urgent reports, open reports with the oldest wait, suspension appeals
+    (plus channel unban requests), live now.
+  - KPI cards with week-over-week deltas.
+  - 30-day trend with tabs: sign-ups, streams, reports, chat messages.
+  - Top live streams, report reasons, system health (DB / Redis / realtime latency, API uptime),
+    recent staff activity.
+- **Reports (`/admin/reports`):**
+  - Tabs: Open, Resolved, Dismissed, Assigned to me, Urgent.
+  - Filters by type and reason; sort by priority, oldest or newest; pages.
+  - Each report shows a priority badge (editable), wait time coloured by age, an assignee,
+    "N open reports" on the same account, the message excerpt and the reporter's note.
+  - Actions: claim, resolve or dismiss with a note, remove message & resolve, end live
+    stream…, open account, suspend account… (it can also resolve all open reports).
+  - Bulk resolve and dismiss.
+- **Appeals (`/admin/appeals`):** Pending, Approved and Denied. Each shows the suspension
+  reason and the user's message; restore the account or keep the suspension, with an answer
+  that is emailed.
+- **Users (`/admin/users`):** tabs All, Active, Live now, Reported, Suspended, Unverified,
+  Staff; search; sort (newest, oldest, most reported, most followers, most streams); pages.
+- **User (`/admin/users/[id]`):**
+  - Profile with status chips, verification, last active, sessions, terms acceptance.
+  - Suspension banner with reason, who and until when.
+  - 8 stats, reports about the account, recent streams, staff actions, appeals.
+  - Actions: channel, end live stream, verify email, sign out everywhere,
+    suspend (reason + 24 h / 3 d / 7 d / 30 d / until lifted + note) or unsuspend.
+- **Live streams (`/admin/streams`):** a thumbnail grid (including unlisted and private) with
+  viewers, uptime, peak, 18+ and visibility; search and sort; end with a reason.
+- **Settings (`/admin/settings`, super admins edit):** sign-ups on/off, minimum age,
+  maintenance (read-only) mode with a message, an announcement banner (tone, link, end time,
+  live preview), and operator / legal / Grievance Officer contacts.
+- **Categories, Staff & roles:** as before.
+- **Audit log (super admins):** filter by action, staff member or target; load older; Export
+  CSV.
+
+**Across the app:**
+
+- The announcement and maintenance banner shows on every page.
+- Help & legal links at the bottom of the sidebar open the **docs site** in a new tab.
+- **Docs site (`/docs`)**, a standalone layout:
+  - Back to StreamLine, search (⌘K), grouped navigation, "On this page", previous/next, print for legal pages.
+  - Guides: Getting started, Going live, Moderating your chat, Reports & appeals.
+  - Legal: Community Guidelines, Terms, Privacy, Legal & contact.
+  - The old `/terms`-style URLs redirect.
+- Sign-up requires the age and terms checkbox, and shows a notice when sign-ups are paused.
+- Suspended users see the reason and end date at sign-in and can request a review.
+
+### Previous admin page (replaced)
 
 ### 24. Admin dashboard (`/admin`)
 

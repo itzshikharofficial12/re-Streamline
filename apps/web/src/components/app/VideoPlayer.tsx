@@ -37,7 +37,8 @@ export function VideoPlayer({
   live = false,
   title,
   onLatency,
-  onAuthExpired
+  onAuthExpired,
+  onPlay
 }: {
   src: string;
   live?: boolean;
@@ -46,12 +47,26 @@ export function VideoPlayer({
   onLatency?: (seconds: number | null) => void;
   /** Signed live links expire (403/410); the parent reloads with a fresh one. */
   onAuthExpired?: () => void;
+  /** Fires each time playback starts or resumes. */
+  onPlay?: () => void;
 }) {
   const mediaRef = useRef<HlsJsAdapter>(null);
   const latencyCb = useRef(onLatency);
   const expiredCb = useRef(onAuthExpired);
+  const playCb = useRef(onPlay);
+  const wrap = useRef<HTMLDivElement>(null);
   latencyCb.current = onLatency;
   expiredCb.current = onAuthExpired;
+  playCb.current = onPlay;
+
+  // Media events don't bubble, but a capture listener on the wrapper still sees them.
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const handler = () => playCb.current?.();
+    el.addEventListener('play', handler, true);
+    return () => el.removeEventListener('play', handler, true);
+  }, []);
 
   useEffect(() => {
     let hooked: HlsLike | null = null;
@@ -88,7 +103,7 @@ export function VideoPlayer({
   );
 
   return (
-    <div className="sl-vplayer">
+    <div className="sl-vplayer" ref={wrap}>
       {live ? (
         <LiveVideoPlayer>
           <NeutralLiveVideoSkin style={SKIN_STYLE}>{media}</NeutralLiveVideoSkin>

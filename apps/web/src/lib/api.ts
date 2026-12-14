@@ -13,6 +13,17 @@ import type {
   FollowingEntry,
   ViewerHeartbeatResponse,
   ModeratorEntry,
+  AdminDashboard,
+  ReportPage,
+  ReportPriority,
+  AdminUserPage,
+  AdminUserDetail,
+  PlatformReasonCategory,
+  AccountAppealDTO,
+  PlatformSettingsDTO,
+  PlatformStatus,
+  AuditPage,
+  SuspensionInfo,
   ModerableChannel,
   ModOverview,
   ChannelModSettings,
@@ -28,11 +39,8 @@ import type {
   AnalyticsRange,
   StreamAnalytics,
   NotificationListResponse,
-  ReportDTO,
   AdminOverview,
-  AdminUser,
   AdminCategoryDTO,
-  AuditEntryDTO,
   StaffListResponse,
   StaffRole,
   UserRole
@@ -155,6 +163,14 @@ async function request<T>(
 }
 
 /** `?channel=` for moderating a channel you don't own. */
+/** `?a=1&b=2` from defined, non-empty values. */
+const qs = (q: Record<string, string | number | undefined>) => {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== '') p.set(k, String(v));
+  const s = p.toString();
+  return s ? `?${s}` : '';
+};
+
 const chq = (channel?: string) => (channel ? `?channel=${encodeURIComponent(channel)}` : '');
 
 export const api = {
@@ -179,6 +195,22 @@ export const api = {
       const res = await api.post<{ success: true; data: AuthResponse }>('/auth/signup', data);
       return res.data;
     },
+
+    suspension: async (email: string, password: string) =>
+      (
+        await api.post<{ success: true; data: SuspensionInfo }>('/auth/suspension', {
+          email,
+          password
+        })
+      ).data,
+    appealSuspension: async (email: string, password: string, message: string) =>
+      (
+        await api.post<{ success: true; data: SuspensionInfo }>('/auth/suspension/appeal', {
+          email,
+          password,
+          message
+        })
+      ).data,
 
     login: async (data: LoginInput): Promise<AuthResponse> => {
       const res = await api.post<{ success: true; data: AuthResponse }>('/auth/login', data);
@@ -518,6 +550,18 @@ export const api = {
         )
       ).data;
     },
+    history: async (limit = 6): Promise<RecordingDTO[]> =>
+      (
+        await api.get<{ success: true; data: { recordings: RecordingDTO[] } }>(
+          `/recordings/history?limit=${limit}`
+        )
+      ).data.recordings,
+    markWatched: async (id: string) => {
+      await api.post(`/recordings/${id}/watch`);
+    },
+    clearHistory: async () => {
+      await api.delete('/recordings/history');
+    },
     mine: async (): Promise<RecordingDTO[]> =>
       (await api.get<{ success: true; data: { recordings: RecordingDTO[] } }>('/recordings/me'))
         .data.recordings,
@@ -574,33 +618,81 @@ export const api = {
   admin: {
     overview: async () =>
       (await api.get<{ success: true; data: AdminOverview }>('/admin/overview')).data,
-    reports: async (status = 'OPEN') =>
-      (
-        await api.get<{ success: true; data: { reports: ReportDTO[] } }>(
-          `/admin/reports?status=${status}`
-        )
-      ).data.reports,
-    closeReport: async (id: string, outcome: 'resolve' | 'dismiss') => {
-      await api.post(`/admin/reports/${id}/${outcome}`);
+    dashboard: async () =>
+      (await api.get<{ success: true; data: AdminDashboard }>('/admin/dashboard')).data,
+    reports: async (q: Record<string, string | number | undefined> = {}) =>
+      (await api.get<{ success: true; data: ReportPage }>(`/admin/reports${qs(q)}`)).data,
+    closeReport: async (id: string, outcome: 'resolve' | 'dismiss', resolution?: string) => {
+      await api.post(`/admin/reports/${id}/${outcome}`, resolution ? { resolution } : {});
     },
-    users: async (q = '') =>
+    bulkReports: async (ids: string[], action: 'resolve' | 'dismiss', resolution?: string) =>
       (
-        await api.get<{ success: true; data: { users: AdminUser[] } }>(
-          `/admin/users?q=${encodeURIComponent(q)}`
-        )
-      ).data.users,
-    suspend: async (id: string) => {
-      await api.post(`/admin/users/${id}/suspend`);
+        await api.post<{ success: true; data: { updated: number } }>('/admin/reports/bulk', {
+          ids,
+          action,
+          resolution
+        })
+      ).data.updated,
+    claimReport: async (id: string, claim = true) => {
+      await api.post(`/admin/reports/${id}/${claim ? 'claim' : 'unclaim'}`);
+    },
+    setPriority: async (id: string, priority: ReportPriority) => {
+      await api.patch(`/admin/reports/${id}`, { priority });
+    },
+    deleteMessage: async (id: string) => {
+      await api.post(`/admin/messages/${id}/delete`);
+    },
+    users: async (q: Record<string, string | number | undefined> = {}) =>
+      (await api.get<{ success: true; data: AdminUserPage }>(`/admin/users${qs(q)}`)).data,
+    user: async (id: string) =>
+      (await api.get<{ success: true; data: AdminUserDetail }>(`/admin/users/${id}`)).data,
+    suspend: async (
+      id: string,
+      input: {
+        category: PlatformReasonCategory;
+        reason?: string;
+        durationHours?: number;
+        resolveReportIds?: string[];
+      }
+    ) => {
+      await api.post(`/admin/users/${id}/suspend`, input);
     },
     unsuspend: async (id: string) => {
       await api.post(`/admin/users/${id}/unsuspend`);
     },
+    revokeSessions: async (id: string) =>
+      (
+        await api.post<{ success: true; data: { revoked: number } }>(
+          `/admin/users/${id}/revoke-sessions`
+        )
+      ).data.revoked,
+    verifyEmail: async (id: string) => {
+      await api.post(`/admin/users/${id}/verify-email`);
+    },
     liveStreams: async () =>
       (await api.get<{ success: true; data: { streams: StreamDTO[] } }>('/admin/streams')).data
         .streams,
-    endStream: async (id: string) => {
-      await api.post(`/admin/streams/${id}/end`);
+    endStream: async (id: string, input: { category: PlatformReasonCategory; reason?: string }) => {
+      await api.post(`/admin/streams/${id}/end`, input);
     },
+    appeals: async (status?: 'PENDING' | 'APPROVED' | 'DENIED') =>
+      (
+        await api.get<{ success: true; data: { appeals: AccountAppealDTO[] } }>(
+          `/admin/appeals${qs({ status })}`
+        )
+      ).data.appeals,
+    resolveAppeal: async (id: string, approve: boolean, resolution?: string) =>
+      (
+        await api.post<{ success: true; data: { appeal: AccountAppealDTO } }>(
+          `/admin/appeals/${id}/resolve`,
+          { approve, resolution }
+        )
+      ).data.appeal,
+    settings: async () =>
+      (await api.get<{ success: true; data: PlatformSettingsDTO }>('/admin/settings')).data,
+    updateSettings: async (patch: Partial<PlatformSettingsDTO>) =>
+      (await api.patch<{ success: true; data: PlatformSettingsDTO }>('/admin/settings', patch))
+        .data,
     categories: async () =>
       (
         await api.get<{ success: true; data: { categories: AdminCategoryDTO[] } }>(
@@ -631,9 +723,15 @@ export const api = {
     cancelInvite: async (id: string) => {
       await api.delete(`/admin/staff/invites/${id}`);
     },
-    audit: async () =>
-      (await api.get<{ success: true; data: { entries: AuditEntryDTO[] } }>('/admin/audit')).data
-        .entries
+    audit: async (q: Record<string, string | number | undefined> = {}) =>
+      (await api.get<{ success: true; data: AuditPage }>(`/admin/audit${qs(q)}`)).data,
+    auditExportUrl: (q: Record<string, string | undefined> = {}) =>
+      `${API_URL}/admin/audit/export${qs(q)}`
+  },
+
+  platform: {
+    status: async () =>
+      (await api.get<{ success: true; data: PlatformStatus }>('/platform/status')).data
   },
 
   account: {

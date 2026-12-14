@@ -562,6 +562,7 @@ export type ChatBusEvent =
   | { type: 'moderators'; channelId: string }
   | { type: 'warning'; channelId: string; userId: string }
   | { type: 'held-resolved'; streamId: string; messageId: string; approved: boolean }
+  | { type: 'message-deleted'; streamId: string; messageId: string }
   | {
       type: 'restriction';
       channelId: string;
@@ -677,7 +678,8 @@ export type NotificationType =
   | 'CHAT_RESTRICTION'
   | 'CHAT_WARNING'
   | 'UNBAN_REQUEST'
-  | 'UNBAN_RESOLVED';
+  | 'UNBAN_RESOLVED'
+  | 'PLATFORM_ACTION';
 
 export interface NotificationDTO {
   id: string;
@@ -731,6 +733,99 @@ export interface ReportDTO {
   stream: { id: string; title: string; status: StreamStatus } | null;
   messageId: string | null;
   createdAt: string;
+  priority: ReportPriority;
+  assignedTo: string | null;
+  resolution: string | null;
+  resolvedBy: string | null;
+  resolvedAt: string | null;
+  /** Open reports against the same user (including this one). */
+  openOnTarget: number;
+}
+
+export type ReportPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
+
+export interface ReportPage {
+  reports: ReportDTO[];
+  total: number;
+  counts: { OPEN: number; RESOLVED: number; DISMISSED: number; mine: number; urgent: number };
+}
+
+/** Grounds for platform actions (suspensions, force-ended streams). */
+export const PLATFORM_REASON_CATEGORIES = [
+  'spam',
+  'harassment',
+  'hate',
+  'sexual',
+  'violence',
+  'self_harm',
+  'child_safety',
+  'illegal',
+  'copyright',
+  'impersonation',
+  'ban_evasion',
+  'underage',
+  'misinformation',
+  'other'
+] as const;
+export type PlatformReasonCategory = (typeof PLATFORM_REASON_CATEGORIES)[number];
+
+export const PLATFORM_REASON_LABELS: Record<PlatformReasonCategory, string> = {
+  spam: 'Spam, scams or fake engagement',
+  harassment: 'Harassment or bullying',
+  hate: 'Hate speech',
+  sexual: 'Sexual content or nudity',
+  violence: 'Violence or threats',
+  self_harm: 'Self-harm or suicide',
+  child_safety: 'Child safety',
+  illegal: 'Illegal content or activity',
+  copyright: 'Copyright infringement',
+  impersonation: 'Impersonation',
+  ban_evasion: 'Evading a previous suspension',
+  underage: 'Under the minimum age',
+  misinformation: 'Harmful misinformation',
+  other: 'Breaking the Terms of Service'
+};
+
+/** Statement of reasons for a platform action (sent by email / notification). */
+export function platformActionNotice(input: {
+  kind: 'suspension' | 'stream_end' | 'unsuspend' | 'appeal_approved' | 'appeal_denied';
+  category?: PlatformReasonCategory | null;
+  reason?: string | null;
+  until?: string | null;
+  streamTitle?: string;
+  resolution?: string | null;
+}): { title: string; body: string } {
+  const ground = PLATFORM_REASON_LABELS[input.category ?? 'other'];
+  const note = input.reason ? ` Note from the StreamLine team: “${input.reason}”.` : '';
+  switch (input.kind) {
+    case 'suspension':
+      return {
+        title: input.until
+          ? `Your StreamLine account is suspended until ${new Date(input.until).toUTCString()}`
+          : 'Your StreamLine account is suspended',
+        body: `Reason: ${ground}.${note} While suspended you can't sign in, stream or chat. If you think this is a mistake, sign in to see the details and request a review.`
+      };
+    case 'stream_end':
+      return {
+        title: `Your stream “${input.streamTitle ?? ''}” was ended by StreamLine`,
+        body: `Reason: ${ground}.${note} Reply to this message through Settings → Help if you think this is a mistake.`
+      };
+    case 'unsuspend':
+      return {
+        title: 'Your StreamLine account has been restored',
+        body: 'You can sign in, stream and chat again.'
+      };
+    case 'appeal_approved':
+      return {
+        title: 'Your appeal was approved',
+        body: `Your account has been restored.${input.resolution ? ` Note: “${input.resolution}”.` : ''}`
+      };
+    case 'appeal_denied':
+      return {
+        title: 'Your appeal was reviewed',
+        body: `The suspension stays in place.${input.resolution ? ` Note: “${input.resolution}”.` : ''} You may contact us at the address in our Terms if you disagree.`
+      };
+  }
 }
 
 export interface AdminOverview {
@@ -746,11 +841,163 @@ export interface AdminUser {
   id: string;
   username: string;
   email: string;
+  displayName: string | null;
+  avatarUrl: string | null;
   role: UserRole;
   emailVerified: boolean;
   suspended: boolean;
+  suspendedUntil: string | null;
   streams: number;
+  followers: number;
+  openReports: number;
+  live: boolean;
+  lastActiveAt: string | null;
   createdAt: string;
+}
+
+export interface AdminUserPage {
+  users: AdminUser[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface AdminAuditEntryLite {
+  id: string;
+  actorName: string;
+  action: string;
+  details: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+/** The "360°" view of one account for staff. */
+export interface AdminUserDetail extends AdminUser {
+  bio: string | null;
+  termsAcceptedAt: string | null;
+  suspension: {
+    at: string;
+    until: string | null;
+    category: PlatformReasonCategory | null;
+    reason: string | null;
+    by: string | null;
+  } | null;
+  activeSessions: number;
+  stats: {
+    streams: number;
+    recordings: number;
+    followers: number;
+    following: number;
+    messages: number;
+    reportsAgainst: number;
+    reportsFiled: number;
+    channelBans: number;
+    channelTimeouts: number;
+  };
+  liveStream: { id: string; title: string } | null;
+  recentStreams: { id: string; title: string; status: StreamStatus; createdAt: string }[];
+  reports: ReportDTO[];
+  appeals: AccountAppealDTO[];
+  history: AdminAuditEntryLite[];
+}
+
+export type AccountAppealStatus = 'PENDING' | 'APPROVED' | 'DENIED';
+
+export interface AccountAppealDTO {
+  id: string;
+  user: { id: string; username: string; suspended: boolean };
+  message: string;
+  status: AccountAppealStatus;
+  suspension: {
+    category: PlatformReasonCategory | null;
+    reason: string | null;
+    at: string | null;
+    until: string | null;
+  } | null;
+  resolvedBy: string | null;
+  resolution: string | null;
+  createdAt: string;
+  resolvedAt: string | null;
+}
+
+/** What a suspended user sees after entering correct credentials. */
+export interface SuspensionInfo {
+  category: PlatformReasonCategory | null;
+  reason: string | null;
+  since: string | null;
+  until: string | null;
+  appeal: { status: AccountAppealStatus; createdAt: string; resolution: string | null } | null;
+}
+
+export interface AdminDashboard {
+  totals: {
+    users: number;
+    creators: number;
+    suspended: number;
+    recordings: number;
+    streamsAllTime: number;
+  };
+  live: {
+    streams: number;
+    viewers: number;
+    top: { id: string; title: string; creator: string; viewers: number }[];
+  };
+  queue: {
+    openReports: number;
+    urgent: number;
+    high: number;
+    unassigned: number;
+    oldestOpenAt: string | null;
+    pendingAppeals: number;
+    pendingChannelAppeals: number;
+  };
+  /** Daily counts for the last 30 days, oldest first. */
+  series: { date: string; signups: number; streams: number; reports: number; messages: number }[];
+  /** This week vs the week before. */
+  deltas: { signups: [number, number]; streams: [number, number]; reports: [number, number] };
+  topReasons: { reason: string; count: number }[];
+  health: {
+    database: { ok: boolean; ms: number };
+    redis: { ok: boolean; ms: number | null };
+    realtime: { ok: boolean; ms: number | null };
+    api: { uptimeSeconds: number; version: string; environment: string };
+  };
+  recentActivity: AdminAuditEntryLite[];
+  settings: { signupsEnabled: boolean; maintenanceMode: boolean; announcement: boolean };
+}
+
+export type AnnouncementTone = 'info' | 'warning' | 'critical';
+
+export interface PlatformSettingsDTO {
+  signupsEnabled: boolean;
+  maintenanceMode: boolean;
+  maintenanceMessage: string | null;
+  announcement: string | null;
+  announcementTone: AnnouncementTone;
+  announcementLink: string | null;
+  announcementUntil: string | null;
+  operatorName: string | null;
+  contactEmail: string | null;
+  legalEmail: string | null;
+  grievanceOfficer: string | null;
+  grievanceEmail: string | null;
+  minimumAge: number;
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
+
+/** Public, unauthenticated subset used by every page (banner, maintenance, legal pages). */
+export interface PlatformStatus {
+  signupsEnabled: boolean;
+  maintenance: { enabled: boolean; message: string | null };
+  announcement: { text: string; tone: AnnouncementTone; link: string | null } | null;
+  legal: {
+    operatorName: string;
+    contactEmail: string | null;
+    legalEmail: string | null;
+    grievanceOfficer: string | null;
+    grievanceEmail: string | null;
+    minimumAge: number;
+  };
 }
 
 /**
@@ -777,6 +1024,12 @@ export interface StaffInviteDTO {
 export interface StaffListResponse {
   members: StaffMember[];
   invites: StaffInviteDTO[];
+}
+
+export interface AuditPage {
+  entries: AuditEntryDTO[];
+  nextCursor: string | null;
+  actions: string[];
 }
 
 export interface AuditEntryDTO {

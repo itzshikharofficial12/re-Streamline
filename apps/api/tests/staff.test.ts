@@ -86,13 +86,28 @@ describe('Super admin: staff, categories and audit log', () => {
   });
 
   it('protects the last super admin and staff from suspension', async () => {
-    await prisma.user.updateMany({
+    // Other suites run in parallel against this database: put their super admins back.
+    const others = await prisma.user.findMany({
       where: { role: 'SUPER_ADMIN', id: { not: owner.id } },
+      select: { id: true }
+    });
+    await prisma.user.updateMany({
+      where: { id: { in: others.map((o) => o.id) } },
       data: { role: 'ADMIN' }
     });
-    const last = await send(owner.agent, 'patch', `/admin/staff/${owner.id}`, { role: 'ADMIN' });
+    let last;
+    try {
+      last = await send(owner.agent, 'patch', `/admin/staff/${owner.id}`, { role: 'ADMIN' });
+    } finally {
+      await prisma.user.updateMany({
+        where: { id: { in: others.map((o) => o.id) } },
+        data: { role: 'SUPER_ADMIN' }
+      });
+    }
     assert.equal(last.body.error.code, 'LAST_SUPER_ADMIN');
-    const susp = await send(owner.agent, 'post', `/admin/users/${user.id}/suspend`);
+    const susp = await send(owner.agent, 'post', `/admin/users/${user.id}/suspend`, {
+      category: 'spam'
+    });
     assert.equal(susp.body.error.code, 'CANNOT_SUSPEND_ADMIN');
     assert.equal(
       (await send(owner.agent, 'patch', `/admin/staff/${user.id}`, { role: 'USER' })).status,

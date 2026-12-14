@@ -27,7 +27,12 @@ export default function nextConfig(phase) {
         { source: '/dashboard', destination: '/studio', permanent: true },
         { source: '/analytics/:path*', destination: '/studio/analytics/:path*', permanent: true },
         { source: '/recordings', destination: '/studio/recordings', permanent: true },
-        { source: '/moderation', destination: '/studio/moderation', permanent: true }
+        { source: '/moderation', destination: '/studio/moderation', permanent: true },
+        // Legal pages live in the standalone docs site.
+        { source: '/terms', destination: '/docs/terms', permanent: true },
+        { source: '/guidelines', destination: '/docs/guidelines', permanent: true },
+        { source: '/privacy', destination: '/docs/privacy', permanent: true },
+        { source: '/legal', destination: '/docs/legal', permanent: true }
       ];
     }
   };

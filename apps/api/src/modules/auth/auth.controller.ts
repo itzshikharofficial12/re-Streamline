@@ -78,7 +78,7 @@ export class AuthController {
       });
     } catch (err: unknown) {
       if (err instanceof AuthenticationError) {
-        res.status(409).json({
+        res.status(err.status ?? 409).json({
           success: false,
           error: {
             code: err.code,
@@ -125,11 +125,12 @@ export class AuthController {
       });
     } catch (err: unknown) {
       if (err instanceof AuthenticationError) {
-        res.status(401).json({
+        res.status(err.status ?? 401).json({
           success: false,
           error: {
             code: err.code,
-            message: err.message
+            message: err.message,
+            ...(err.details ? { details: err.details } : {})
           }
         });
         return;

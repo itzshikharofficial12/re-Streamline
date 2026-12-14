@@ -132,6 +132,13 @@ export async function createRealtimeServer(httpServer: HttpServer, opts: Realtim
         }
         return;
       }
+      if (event.type === 'message-deleted') {
+        buffer.markDeleted(event.messageId, 'staff');
+        io.local
+          .to(streamRoom(event.streamId))
+          .emit('chat:deleted', { messageId: event.messageId });
+        return;
+      }
       if (event.type === 'held-resolved') {
         io.local
           .to(modsRoom(event.streamId))

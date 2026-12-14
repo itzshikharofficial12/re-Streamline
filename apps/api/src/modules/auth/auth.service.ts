@@ -1,4 +1,6 @@
 import { toSafeUser, type UserRow } from '../../lib/user.js';
+import type { PlatformReasonCategory, SuspensionInfo } from '@streamline/types';
+import { getPlatformSettings, isSuspended } from '../../lib/platform.js';
 import crypto from 'node:crypto';
 import {
   hashPassword,
@@ -21,7 +23,10 @@ export interface AuthResult {
 export class AuthenticationError extends Error {
   constructor(
     public readonly code: string,
-    message: string
+    message: string,
+    /** HTTP status override (defaults depend on the endpoint). */
+    public readonly status?: number,
+    public readonly details?: unknown
   ) {
     super(message);
     this.name = 'AuthenticationError';
@@ -65,11 +70,20 @@ export class AuthService {
     const invite = await prisma.staffInvite.findFirst({
       where: { email: { equals: input.email, mode: 'insensitive' } }
     });
+    // Closed signups still let invited staff in.
+    if (!invite && !(await getPlatformSettings()).signupsEnabled) {
+      throw new AuthenticationError(
+        'SIGNUPS_DISABLED',
+        'New sign-ups are paused right now. Please try again later.',
+        403
+      );
+    }
     const user = await prisma.user.create({
       data: {
         email: input.email,
         username: input.username,
         passwordHash,
+        ...(input.acceptTerms ? { termsAcceptedAt: new Date() } : {}),
         ...(invite ? { role: invite.role } : {})
       }
     });
@@ -97,11 +111,105 @@ export class AuthService {
     if (!isValid) {
       throw new AuthenticationError('INVALID_CREDENTIALS', 'Invalid email or password');
     }
+    if (isSuspended(user)) {
+      throw new AuthenticationError(
+        'ACCOUNT_SUSPENDED',
+        'This account has been suspended',
+        403,
+        await this.suspensionDetails(user)
+      );
+    }
     if (user.suspendedAt) {
-      throw new AuthenticationError('ACCOUNT_SUSPENDED', 'This account has been suspended');
+      // A temporary suspension that has run out: clear it on the next sign-in.
+      await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          suspendedAt: null,
+          suspendedUntil: null,
+          suspensionCategory: null,
+          suspensionReason: null,
+          suspendedById: null
+        }
+      });
     }
 
     return this.createSession(user);
+  }
+
+  /** Statement of reasons for a suspended account (only after the password is verified). */
+  private async suspensionDetails(user: {
+    id: string;
+    suspendedAt: Date | null;
+    suspendedUntil: Date | null;
+    suspensionCategory: string | null;
+    suspensionReason: string | null;
+  }): Promise<SuspensionInfo> {
+    const appeal = user.suspendedAt
+      ? await prisma.accountAppeal.findFirst({
+          where: { userId: user.id, createdAt: { gte: user.suspendedAt } },
+          orderBy: { createdAt: 'desc' }
+        })
+      : null;
+    return {
+      category: (user.suspensionCategory as PlatformReasonCategory | null) ?? null,
+      reason: user.suspensionReason,
+      since: user.suspendedAt?.toISOString() ?? null,
+      until: user.suspendedUntil?.toISOString() ?? null,
+      appeal: appeal
+        ? {
+            status: appeal.status,
+            createdAt: appeal.createdAt.toISOString(),
+            resolution: appeal.resolution
+          }
+        : null
+    };
+  }
+
+  private async suspendedUser(email: string, password: string) {
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (!user || !(await verifyPassword(user.passwordHash, password))) {
+      throw new AuthenticationError('INVALID_CREDENTIALS', 'Invalid email or password');
+    }
+    if (!isSuspended(user)) {
+      throw new AuthenticationError('NOT_SUSPENDED', 'This account is not suspended', 400);
+    }
+    return user;
+  }
+
+  /** A suspended user checks why (credentials required, so nothing leaks to others). */
+  async suspension(email: string, password: string): Promise<SuspensionInfo> {
+    return this.suspensionDetails(await this.suspendedUser(email, password));
+  }
+
+  /** A suspended user asks staff to review the suspension. One open appeal at a time. */
+  async appealSuspension(
+    email: string,
+    password: string,
+    message: string
+  ): Promise<SuspensionInfo> {
+    const user = await this.suspendedUser(email, password);
+    const pending = await prisma.accountAppeal.findFirst({
+      where: { userId: user.id, status: 'PENDING' }
+    });
+    if (pending) {
+      throw new AuthenticationError(
+        'APPEAL_PENDING',
+        'Your appeal is already waiting for review',
+        409
+      );
+    }
+    const denied = await prisma.accountAppeal.findFirst({
+      where: { userId: user.id, status: 'DENIED', createdAt: { gte: user.suspendedAt! } }
+    });
+    if (denied) {
+      throw new AuthenticationError(
+        'APPEAL_USED',
+        'This suspension was already reviewed. Contact us at the address in our Terms if you still disagree.',
+        409
+      );
+    }
+    await prisma.accountAppeal.create({ data: { userId: user.id, message } });
+    return this.suspensionDetails(user);
   }
 
   /**

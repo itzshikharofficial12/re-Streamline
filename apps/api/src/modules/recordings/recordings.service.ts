@@ -82,6 +82,38 @@ export class RecordingsService {
     return rows.map(toRecordingDTO);
   }
 
+  /** The signed-in user's recently played replays (only ones they can still watch). */
+  async history(userId: string, limit = 6): Promise<RecordingDTO[]> {
+    const rows = await prisma.watchHistory.findMany({
+      where: { userId },
+      orderBy: { lastWatchedAt: 'desc' },
+      take: limit * 2,
+      include: { recording: { include } }
+    });
+    return rows
+      .map((r) => r.recording)
+      .filter((r) => canView(r, userId))
+      .slice(0, limit)
+      .map(toRecordingDTO);
+  }
+
+  /** Records that the user played a replay (moves it to the top of their history). */
+  async markWatched(id: string, userId: string): Promise<void> {
+    const row = await prisma.recording.findUnique({ where: { id }, include });
+    if (!row || !canView(row, userId)) {
+      throw new StreamError(404, 'RECORDING_NOT_FOUND', 'Recording not found');
+    }
+    await prisma.watchHistory.upsert({
+      where: { userId_recordingId: { userId, recordingId: id } },
+      create: { userId, recordingId: id },
+      update: { lastWatchedAt: new Date() }
+    });
+  }
+
+  async clearHistory(userId: string): Promise<number> {
+    return (await prisma.watchHistory.deleteMany({ where: { userId } })).count;
+  }
+
   async get(id: string, viewerId?: string): Promise<RecordingDTO> {
     const row = await prisma.recording.findUnique({ where: { id }, include });
     if (!row || !canView(row, viewerId)) {

@@ -137,18 +137,23 @@ describe('Reports and admin', () => {
     const users = await admin.agent.get('/admin/users').query({ q: creator.name });
     assert.equal(users.body.data.users[0].username, creator.name);
     const live = await admin.agent.get('/admin/streams');
+    assert.equal(live.status, 200, JSON.stringify(live.body));
     assert.ok(live.body.data.streams.some((s: { id: string }) => s.id === streamId));
-    const ended = await send(admin.agent, 'post', `/admin/streams/${streamId}/end`);
+    const ended = await send(admin.agent, 'post', `/admin/streams/${streamId}/end`, {
+      category: 'other'
+    });
     assert.equal(ended.body.data.stream.status, 'ENDED');
   });
 
   it('suspends (signs out, blocks sign-in) and unsuspends; protects admins and self', async () => {
     assert.equal(
-      (await send(admin.agent, 'post', `/admin/users/${admin.id}/suspend`)).body.error.code,
+      (await send(admin.agent, 'post', `/admin/users/${admin.id}/suspend`, { category: 'spam' }))
+        .body.error.code,
       'CANNOT_SUSPEND_SELF'
     );
     assert.equal(
-      (await send(admin.agent, 'post', `/admin/users/${creator.id}/suspend`)).status,
+      (await send(admin.agent, 'post', `/admin/users/${creator.id}/suspend`, { category: 'spam' }))
+        .status,
       200
     );
     assert.equal((await creator.agent.get('/auth/me')).status, 401);
