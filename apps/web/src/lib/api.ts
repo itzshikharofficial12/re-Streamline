@@ -550,6 +550,18 @@ export const api = {
         )
       ).data;
     },
+    history: async (limit = 6): Promise<RecordingDTO[]> =>
+      (
+        await api.get<{ success: true; data: { recordings: RecordingDTO[] } }>(
+          `/recordings/history?limit=${limit}`
+        )
+      ).data.recordings,
+    markWatched: async (id: string) => {
+      await api.post(`/recordings/${id}/watch`);
+    },
+    clearHistory: async () => {
+      await api.delete('/recordings/history');
+    },
     mine: async (): Promise<RecordingDTO[]> =>
       (await api.get<{ success: true; data: { recordings: RecordingDTO[] } }>('/recordings/me'))
         .data.recordings,

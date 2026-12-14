@@ -58,6 +58,33 @@ export function createRecordingsRouter(): Router {
     }
   });
 
+  router.get('/history', requireAuth, async (req, res) => {
+    const limit = Math.min(Math.max(Number(req.query.limit) || 6, 1), 20);
+    try {
+      res.json({ success: true, data: { recordings: await svc.history(req.user!.id, limit) } });
+    } catch (err) {
+      fail(res, err);
+    }
+  });
+
+  router.delete('/history', requireAuth, async (req, res) => {
+    try {
+      res.json({ success: true, data: { cleared: await svc.clearHistory(req.user!.id) } });
+    } catch (err) {
+      fail(res, err);
+    }
+  });
+
+  router.post('/:id/watch', requireAuth, async (req, res) => {
+    if (!UUID.test(req.params.id)) return void notFound(res);
+    try {
+      await svc.markWatched(req.params.id, req.user!.id);
+      res.json({ success: true, data: { ok: true } });
+    } catch (err) {
+      fail(res, err);
+    }
+  });
+
   router.get('/:id', optionalAuth, async (req, res) => {
     if (!UUID.test(req.params.id)) return void notFound(res);
     try {

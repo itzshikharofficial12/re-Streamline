@@ -1007,6 +1007,30 @@ const paths: Record<string, Record<string, Op>> = {
     })
   },
 
+  '/recordings/history': {
+    get: op({
+      summary: 'Your recently watched replays (newest first)',
+      tags: ['Recordings'],
+      security: auth,
+      parameters: [query('limit', int({ minimum: 1, maximum: 20 }))],
+      responses: { '200': ok(obj({ recordings: arr(ref('Recording')) })), ...unauthorized }
+    }),
+    delete: op({
+      summary: 'Clear your watch history',
+      tags: ['Recordings'],
+      security: auth,
+      responses: { '200': ok(obj({ cleared: int() })), ...unauthorized }
+    })
+  },
+  '/recordings/{id}/watch': {
+    post: op({
+      summary: 'Record that you played a replay',
+      tags: ['Recordings'],
+      security: auth,
+      parameters: [id],
+      responses: { '200': ok(obj({ ok: bool })), '404': err('Not found'), ...unauthorized }
+    })
+  },
   '/recordings': {
     get: op({
       summary: 'Public replays',

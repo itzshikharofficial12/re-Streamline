@@ -14,6 +14,30 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-15 — Account menu with Help & docs; personal "Recently watched" in the sidebar
+
+- **Type:** Feature / UX / API
+- **Status:** Validated locally, awaiting owner review. Branch `feat/admin-console`.
+- **Changes made in this task:**
+  - **Account menu.** The sidebar profile card (in all three shells) is now a menu button. It shows your name and email and offers: Your channel, Creator Studio, Settings, **Help & docs** and **Terms & privacy** (both open `/docs` in a new tab), and Sign out.
+    - The row of Help/Terms/Privacy/Guidelines links under the sidebar was removed.
+    - Guests get a single "Help & docs" link in the sign-up card.
+    - `MenuItem` gains an `external` prop.
+  - **Recently watched.**
+    - The sidebar replays used to be the same latest platform replays for everyone. They are now each signed-in user's own history: empty for guests and new accounts, filled as replays are played.
+    - Migration `20261215140000_watch_history`: table `watch_history` (user, recording, last watched; cascades on delete).
+    - API: `GET /recordings/history?limit=` (only replays the user can still watch), `POST /recordings/:id/watch`, `DELETE /recordings/history`. Documented in OpenAPI.
+    - Web: `VideoPlayer` gets an `onPlay` prop, using a capture-phase `play` listener. The VOD page records the first play.
+- **Validation:**
+  - API typecheck passes. `watch-history.test.ts` (4 tests) and the OpenAPI coverage test pass.
+  - Headless Chrome:
+    - A guest sees 0 sidebar replays and a docs link that opens a new tab.
+    - A new account sees 0. After playing a replay, the history has 1 row and the sidebar shows it.
+    - The profile menu lists all six items, and the docs items have `target=_blank`.
+    - Screenshot checked. No page errors.
+- **Known limitations:**
+  - There is no UI yet for clearing watch history; the API exists.
+
 ### 2026-12-15 — Standalone docs site (/docs) + compact admin badge
 
 - **Type:** Frontend / Docs / UX

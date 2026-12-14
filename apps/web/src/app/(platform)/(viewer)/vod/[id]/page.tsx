@@ -1,6 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useSession } from '@/lib/session';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import type { RecordingDTO } from '@streamline/types';
@@ -23,6 +25,18 @@ export default function VodPage() {
   const [more, setMore] = useState<RecordingDTO[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [ageOk, confirmAge] = useAgeGate(`rec:${id}`, !!rec?.isMature, rec?.creator.id);
+  const { user } = useSession();
+  const qc = useQueryClient();
+  const recorded = useRef<string | null>(null);
+  /** First play of this replay adds it to the viewer's "Recently watched". */
+  const markWatched = () => {
+    if (!user || recorded.current === id) return;
+    recorded.current = id;
+    api.recordings
+      .markWatched(id)
+      .then(() => qc.invalidateQueries({ queryKey: ['recordings', 'history'] }))
+      .catch(() => (recorded.current = null));
+  };
 
   useEffect(() => {
     api.recordings
@@ -62,7 +76,7 @@ export default function VodPage() {
         </div>
       ) : rec.playbackUrl ? (
         <div className="sl-player">
-          <VideoPlayer src={rec.playbackUrl} title={rec.title} />
+          <VideoPlayer src={rec.playbackUrl} title={rec.title} onPlay={markWatched} />
           {rec.paidPromotion && (
             <div className="sl-player-tr">
               <PaidPromotionChip overlay />

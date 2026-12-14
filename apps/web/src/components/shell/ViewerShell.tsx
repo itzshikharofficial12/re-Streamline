@@ -214,18 +214,19 @@ function CreatorStudioNav() {
 function SidebarReplays() {
   const { user, loading } = useSession();
   const pathname = usePathname() ?? '';
+  // Only the signed-in user's own watch history: nothing for guests or before the first replay.
   const { data } = useQuery({
-    queryKey: ['recordings', 'recent'],
-    queryFn: async () => (await api.recordings.list({ limit: 9 })).recordings,
-    refetchInterval: 60_000
+    queryKey: ['recordings', 'history'],
+    queryFn: () => api.recordings.history(3),
+    enabled: !!user
   });
   if (loading) return null;
-  const list = (data ?? []).slice(0, 2);
+  const list = user ? (data ?? []).slice(0, 3) : [];
   return (
     <div className="sl-side-foot">
       {list.length > 0 && (
         <div className="sl-side-section">
-          <div className="sl-side-title">Recent replays</div>
+          <div className="sl-side-title">Recently watched</div>
           {list.map((r) => (
             <Link key={r.id} href={`/vod/${r.id}`} className="sl-mini-replay">
               <span className="sl-mini-thumb" style={thumbStyle(r.id)}>
@@ -268,22 +269,11 @@ function SidebarReplays() {
               Sign up
             </Link>
           </div>
+          <a href="/docs" target="_blank" rel="noopener" className="sl-guest-docs">
+            Help & docs
+          </a>
         </div>
       )}
-      <nav className="sl-side-legal" aria-label="Help and legal">
-        <a href="/docs" target="_blank" rel="noopener">
-          Help & docs
-        </a>
-        <a href="/docs/terms" target="_blank" rel="noopener">
-          Terms
-        </a>
-        <a href="/docs/privacy" target="_blank" rel="noopener">
-          Privacy
-        </a>
-        <a href="/docs/guidelines" target="_blank" rel="noopener">
-          Guidelines
-        </a>
-      </nav>
     </div>
   );
 }

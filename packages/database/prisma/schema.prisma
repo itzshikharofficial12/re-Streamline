@@ -65,6 +65,7 @@ model User {
   notesInChannel     ChannelUserNote[]     @relation("NoteChannel")
   modActions         ChannelModAction[]    @relation("ModActionChannel")
   accountAppeals     AccountAppeal[]       @relation("AccountAppealUser")
+  watchHistory       WatchHistory[]
   reportsAssigned    Report[]              @relation("ReportAssignee")
 
   @@map("users")
@@ -394,6 +395,8 @@ model Recording {
   createdAt       DateTime        @default(now()) @map("created_at")
   updatedAt       DateTime        @updatedAt @map("updated_at")
 
+  watchedBy WatchHistory[]
+
   @@index([streamId])
   @@index([userId, createdAt])
   @@index([status])
@@ -598,4 +601,17 @@ model PlatformSettings {
   updatedById        String?   @map("updated_by_id")
 
   @@map("platform_settings")
+}
+
+/// Replays a signed-in user has played (their "Recently watched" list).
+model WatchHistory {
+  userId        String    @map("user_id")
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recordingId   String    @map("recording_id")
+  recording     Recording @relation(fields: [recordingId], references: [id], onDelete: Cascade)
+  lastWatchedAt DateTime  @default(now()) @map("last_watched_at")
+
+  @@id([userId, recordingId])
+  @@index([userId, lastWatchedAt])
+  @@map("watch_history")
 }
