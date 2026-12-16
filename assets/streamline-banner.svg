@@ -1,29 +1,84 @@
-<svg width="1400" height="420" viewBox="0 0 1400 420" xmlns="http://www.w3.org/2000/svg">
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-label="StreamLine — open-source live streaming platform">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0b1020"/>
-      <stop offset="55%" stop-color="#111b35"/>
-      <stop offset="100%" stop-color="#1b2b4d"/>
+    <linearGradient id="sl-logo" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF"/>
+      <stop offset="55%" stop-color="#00C49F"/>
+      <stop offset="100%" stop-color="#10B981"/>
     </linearGradient>
-    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#6ee7ff"/>
-      <stop offset="100%" stop-color="#8b5cf6"/>
-    </linearGradient>
+    <pattern id="sl-grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.035" stroke-width="1"/>
+    </pattern>
+    <clipPath id="sl-card"><rect x="0" y="0" width="1280" height="420" rx="28"/></clipPath>
   </defs>
-  <rect width="1400" height="420" rx="28" fill="url(#bg)"/>
-  <circle cx="1180" cy="70" r="190" fill="#6ee7ff" opacity=".06"/>
-  <circle cx="1260" cy="300" r="240" fill="#8b5cf6" opacity=".06"/>
-  <g opacity=".35" stroke="#8aa0c6" stroke-width="1">
-    <path d="M900 0V420M1000 0V420M1100 0V420M1200 0V420M1300 0V420"/>
-    <path d="M800 80H1400M800 180H1400M800 280H1400M800 380H1400"/>
+  <style>
+    text { font-family: Outfit, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif; }
+    .mono { font-family: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  </style>
+  <g clip-path="url(#sl-card)">
+    <rect width="1280" height="420" fill="#141416"/>
+    <rect width="1280" height="420" fill="url(#sl-grid)"/>
+
+    <!-- Brand -->
+    <g transform="translate(80 92) scale(0.2)">
+      <path d="M 77.0 1.0 L 161.0 1.0 L 161.0 3.0 L 139.0 45.0 L 75.0 47.0 L 62.0 54.0 L 52.0 65.0 L 47.0 80.0 L 49.0 96.0 L 53.0 104.0 L 62.0 113.0 L 75.0 120.0 L 94.0 120.0 L 108.0 114.0 L 122.0 105.0 L 178.0 53.0 L 211.0 27.0 L 239.0 12.0 L 263.0 4.0 L 283.0 1.0 L 304.0 1.0 L 324.0 4.0 L 356.0 14.0 L 358.0 16.0 L 358.0 60.0 L 357.0 61.0 L 349.0 56.0 L 330.0 49.0 L 313.0 46.0 L 292.0 45.0 L 269.0 50.0 L 250.0 58.0 L 228.0 72.0 L 155.0 135.0 L 126.0 155.0 L 103.0 164.0 L 92.0 166.0 L 75.0 166.0 L 64.0 164.0 L 39.0 153.0 L 19.0 135.0 L 9.0 120.0 L 4.0 107.0 L 2.0 100.0 L 1.0 80.0 L 2.0 68.0 L 6.0 55.0 L 11.0 44.0 L 20.0 31.0 L 41.0 13.0 L 62.0 4.0 L 76.0 2.0 Z" fill="url(#sl-logo)"/>
+      <path d="M 299.0 87.0 L 323.0 89.0 L 345.0 98.0 L 360.0 109.0 L 377.0 130.0 L 385.0 150.0 L 386.0 178.0 L 381.0 199.0 L 366.0 223.0 L 347.0 239.0 L 333.0 246.0 L 319.0 250.0 L 303.0 252.0 L 228.0 252.0 L 229.0 247.0 L 250.0 208.0 L 310.0 207.0 L 326.0 200.0 L 336.0 189.0 L 341.0 178.0 L 341.0 160.0 L 337.0 151.0 L 323.0 137.0 L 315.0 133.0 L 302.0 131.0 L 285.0 136.0 L 270.0 145.0 L 188.0 218.0 L 167.0 232.0 L 139.0 245.0 L 106.0 252.0 L 84.0 252.0 L 55.0 247.0 L 53.0 245.0 L 48.0 245.0 L 46.0 243.0 L 34.0 240.0 L 30.0 237.0 L 30.0 192.0 L 59.0 204.0 L 86.0 208.0 L 109.0 206.0 L 122.0 202.0 L 147.0 190.0 L 163.0 179.0 L 198.0 150.0 L 227.0 123.0 L 251.0 105.0 L 279.0 91.0 L 298.0 88.0 Z" fill="url(#sl-logo)"/>
+    </g>
+    <text x="172" y="130" font-size="40" font-weight="600" fill="#f4f4f5" letter-spacing="-0.5">streamline</text>
+
+    <text x="80" y="214" font-size="46" font-weight="700" fill="#f4f4f5" letter-spacing="-1.2">Go live from your browser.</text>
+    <text x="80" y="268" font-size="46" font-weight="700" fill="#5fe0bf" letter-spacing="-1.2">Everything else is handled.</text>
+    <text x="80" y="314" font-size="19" fill="#a1a1aa">Open-source live streaming: ingest, transcoding, HLS, chat, replays, moderation.</text>
+
+    <!-- Pills -->
+    <g font-size="15" font-weight="500">
+      <rect x="80" y="344" width="112" height="34" rx="17" fill="#1d1d20" stroke="#2c2c31"/>
+      <text x="136" y="366" text-anchor="middle" fill="#d4d4d8">WebRTC</text>
+      <rect x="202" y="344" width="96" height="34" rx="17" fill="#1d1d20" stroke="#2c2c31"/>
+      <text x="250" y="366" text-anchor="middle" fill="#d4d4d8">FFmpeg</text>
+      <rect x="308" y="344" width="80" height="34" rx="17" fill="#1d1d20" stroke="#2c2c31"/>
+      <text x="348" y="366" text-anchor="middle" fill="#d4d4d8">HLS</text>
+      <rect x="398" y="344" width="112" height="34" rx="17" fill="#1d1d20" stroke="#2c2c31"/>
+      <text x="454" y="366" text-anchor="middle" fill="#d4d4d8">Socket.IO</text>
+    </g>
+
+    <!-- Mock watch page -->
+    <g transform="translate(792 60)">
+      <rect width="408" height="300" rx="22" fill="#1d1d20" stroke="#2c2c31"/>
+      <!-- player -->
+      <rect x="16" y="16" width="260" height="146" rx="14" fill="#0c0c0e"/>
+      <rect x="28" y="28" width="46" height="20" rx="6" fill="#ef4444"/>
+      <text x="51" y="42.5" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff" letter-spacing="0.8">LIVE</text>
+      <rect x="80" y="28" width="62" height="20" rx="6" fill="#000000" fill-opacity="0.6"/>
+      <circle cx="91" cy="38" r="3" fill="#5fe0bf"/>
+      <text x="99" y="42.5" font-size="11" fill="#e4e4e7">1.2K</text>
+      <!-- play glyph -->
+      <circle cx="146" cy="96" r="22" fill="#ffffff" fill-opacity="0.1"/>
+      <path d="M140 85 L157 96 L140 107 Z" fill="#ffffff" fill-opacity="0.85"/>
+      <!-- seek bar -->
+      <rect x="28" y="146" width="236" height="4" rx="2" fill="#ffffff" fill-opacity="0.18"/>
+      <rect x="28" y="146" width="236" height="4" rx="2" fill="#5fe0bf"/>
+      <!-- title -->
+      <circle cx="34" cy="190" r="14" fill="#5fe0bf" fill-opacity="0.18"/>
+      <text x="34" y="195" text-anchor="middle" font-size="12" font-weight="700" fill="#5fe0bf">SL</text>
+      <rect x="58" y="180" width="150" height="9" rx="4.5" fill="#3f3f46"/>
+      <rect x="58" y="196" width="96" height="8" rx="4" fill="#2c2c31"/>
+      <!-- quality ladder -->
+      <g class="mono" font-size="11" fill="#a1a1aa">
+        <text x="16" y="238">720p</text><rect x="56" y="230" width="140" height="8" rx="4" fill="#5fe0bf"/>
+        <text x="16" y="258">480p</text><rect x="56" y="250" width="96" height="8" rx="4" fill="#5fe0bf" fill-opacity="0.6"/>
+        <text x="16" y="278">360p</text><rect x="56" y="270" width="56" height="8" rx="4" fill="#5fe0bf" fill-opacity="0.35"/>
+      </g>
+      <!-- chat -->
+      <rect x="288" y="16" width="104" height="268" rx="14" fill="#18181b"/>
+      <text x="300" y="40" font-size="12" font-weight="600" fill="#e4e4e7">Chat</text>
+      <g>
+        <rect x="300" y="54" width="34" height="7" rx="3.5" fill="#5fe0bf" fill-opacity="0.8"/><rect x="300" y="66" width="80" height="7" rx="3.5" fill="#3f3f46"/>
+        <rect x="300" y="88" width="28" height="7" rx="3.5" fill="#a78bfa" fill-opacity="0.8"/><rect x="300" y="100" width="64" height="7" rx="3.5" fill="#3f3f46"/>
+        <rect x="300" y="122" width="40" height="7" rx="3.5" fill="#fbbf24" fill-opacity="0.8"/><rect x="300" y="134" width="76" height="7" rx="3.5" fill="#3f3f46"/><rect x="300" y="146" width="44" height="7" rx="3.5" fill="#3f3f46"/>
+        <rect x="300" y="168" width="30" height="7" rx="3.5" fill="#60a5fa" fill-opacity="0.8"/><rect x="300" y="180" width="70" height="7" rx="3.5" fill="#3f3f46"/>
+        <rect x="300" y="202" width="36" height="7" rx="3.5" fill="#5fe0bf" fill-opacity="0.8"/><rect x="300" y="214" width="58" height="7" rx="3.5" fill="#3f3f46"/>
+      </g>
+      <rect x="298" y="250" width="84" height="24" rx="12" fill="#26262b"/>
+    </g>
   </g>
-  <g transform="translate(90 105)">
-    <rect width="112" height="112" rx="28" fill="none" stroke="url(#accent)" stroke-width="8"/>
-    <path d="M30 54h52M30 76h34" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
-    <circle cx="84" cy="76" r="7" fill="#6ee7ff"/>
-  </g>
-  <text x="240" y="155" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="76" font-weight="750" fill="#ffffff">StreamLine</text>
-  <text x="245" y="215" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="27" fill="#b9c7df">Open-source live video streaming infrastructure</text>
-  <rect x="245" y="252" width="330" height="7" rx="4" fill="url(#accent)"/>
-  <text x="245" y="305" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="19" fill="#8fa4c5">Broadcast • Process • Deliver • Interact • Analyze</text>
 </svg>

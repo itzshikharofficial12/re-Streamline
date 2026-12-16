@@ -14,6 +14,73 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-16 — Accurate setup, contributing and architecture docs (+ root .env everywhere)
+
+- **Type:** Documentation / Developer experience
+- **Status:** Done locally; awaiting the user's review. No product behaviour changed.
+- **Why:**
+  - The README, CONTRIBUTING and several docs described the plan rather than the system: an unchecked roadmap, a four-developer team, "planned" services, an empty PR template, and a hypothetical stream lifecycle.
+  - Following the README on a fresh clone failed.
+- **Real setup bugs found by testing a fresh clone (`/tmp/sl-fresh`) and fixed:**
+  1. The Prisma CLI only reads `packages/database/.env`, so `prisma migrate deploy` failed with `Environment variable not found: DATABASE_URL`.
+     - Added `migrate:deploy` / `migrate:dev` scripts in `packages/database/package.json` (`node --env-file=../../.env …`).
+     - Added root scripts `pnpm db:generate`, `pnpm db:migrate`, `pnpm db:migrate:dev` and `pnpm create-admin`.
+     - CI is unchanged: it calls Prisma directly with `DATABASE_URL` set.
+  2. The web app ignored the root `.env`: Next.js only reads `apps/web/.env*`, so a changed `NEXT_PUBLIC_API_URL` had no effect unless it was exported in the shell.
+     - `apps/web/next.config.mjs` now calls `process.loadEnvFile(<root>/.env)`, which is optional and never overrides variables already set, so Docker builds and Vercel are unaffected.
+     - The web tests got the same treatment (`apps/web/tests/setup-env.ts`, wired into `apps/web/package.json` `test`).
+  3. `pnpm install` doesn't generate the Prisma client, and the apps need the shared packages built. The install docs now include `pnpm db:generate` and `pnpm build`.
+  4. The web dev server always listens on 3000. The `PORT` in `.env` is only an API fallback; this is now documented in `.env.example` and REQUIREMENTS.
+- **New docs:**
+  - `docs/README.md`: index by goal.
+  - `docs/getting-started/REQUIREMENTS.md`: software, hardware and every port with its variable.
+  - `docs/getting-started/INSTALLATION.md`: step by step, the first admin, browser and OBS go-live checks, everyday commands, configuration.
+  - `docs/getting-started/TROUBLESHOOTING.md`.
+  - `docs/architecture/SERVICES.md`: every process and container, how they connect, dev and production ports, edge routes, volumes, placeholder folders.
+- **Rewritten from the code:**
+  - `README.md`: real features, a quick start that works, architecture, stack, status.
+  - `CONTRIBUTING.md`: setup → understand → change → check → document → PR.
+  - `.github/PULL_REQUEST_TEMPLATE.md`: previously a placeholder.
+  - `docs/development/DEVELOPMENT.md`: layout, running parts, DB migrations, adding endpoints, test matrix, CI, styling, definition of done.
+  - `docs/architecture/SYSTEM_FLOWS.md`: auth, go-live and lifecycle sync, transcoding/playback, viewer counts, chat, recordings, notifications, uploads.
+  - `docs/streaming/STREAMING.md`: ingest, the real `OFFLINE→STARTING→LIVE→ENDED` lifecycle, the ladder table, playback, recordings, reliability.
+- **Updated:**
+  - `docs/architecture/ARCHITECTURE.md`: no team-size claim; reserved folders explained.
+  - `docs/product/FEATURES.md`: the stale "Agreed but not built yet" list (all shipped) was replaced by "Not built yet" with the real remaining work.
+  - `docs/development/ROADMAP.md`: an "After Phase 6" section and "Next".
+- **Facts checked against the code:**
+  - Next.js 14; Studio's "Webcam" / "Streaming software" labels; the OBS server and key format.
+  - The heartbeat every 10 s with the count returned in the response; media sync every 2 s; chat flush every 300 ms.
+  - The `RECORDING` / `READY` / `FAILED` statuses; "Recording ready" goes to the creator.
+  - The ladder rungs and bitrates; CI steps; categories seeded by a migration; the `create-admin` CLI.
+- **Validation:**
+  - Fresh clone: `pnpm install`, `pnpm db:generate` and `pnpm build` (7/7) all passed.
+  - Fresh clone, from a shell without `DATABASE_URL`: `pnpm db:migrate` (no pending migrations) and `pnpm create-admin … --super` both worked. Arguments pass through the root scripts.
+  - Fresh clone's API, realtime and web on shifted ports (API 4100 set only in the root `.env`):
+    - Health checks returned 200.
+    - Puppeteer login on :3100 called only `localhost:4100`, and the admin saw the Admin console.
+    - The temporary account was deleted.
+  - The Docker stack could not be duplicated: container and volume names are fixed, so a second stack would reuse the existing data. It was verified on the running stack instead.
+  - The existing dev environment was restarted with a clean environment (`env -i … pnpm dev`): API and web returned 200, and the web bundle uses `localhost:4001` from the root `.env`.
+  - Tests from a clean environment:
+    - Web: 12 passed. Before the setup file, 6 of 12 failed without exported variables.
+    - API: 167 passed.
+    - Realtime: 20 passed.
+    - Auth: 13 passed.
+    - Transcoder: 24 passed.
+  - `pnpm build`, `typecheck` and `lint` passed (7/7, 13/13, 13/13). `pnpm format:check` passed.
+  - The link and anchor checker found 0 problems across 38 Markdown files.
+- **README visual redesign (same PR):**
+  - New `assets/streamline-banner.svg` in the current theme (charcoal `#141416`, mint `#5fe0bf`, the real flowing-S logo) with a mock watch page.
+  - The README now has a centred hero with status badges, a 3×3 feature grid, a three-step quick start with a URL table, a tech-stack badge row, collapsible details, and an emoji-marked docs table.
+  - The stale `assets/architecture.svg` was removed. It showed analytics as a separate service and replays served directly from storage. It is replaced by two Mermaid diagrams (live video, application) that GitHub renders in light and dark mode.
+  - The banner and both diagrams were rendered in headless Chrome (Mermaid 11, dark and light themes) and checked.
+  - README links and anchors: 0 problems.
+- **Known limitations:**
+  - `docker-compose.yml` uses fixed container and volume names, so two checkouts can't run side by side.
+  - The Prisma helper scripts need Node ≥ 20.6 (`--env-file`), and `process.loadEnvFile` needs ≥ 20.12. The docs recommend Node 24.
+  - DEPLOYMENT.md and AZURE.md were not revised in this task.
+
 ### 2026-12-16 — Channel page v2 (banner, tabs, liked replays, stats)
 
 - **Type:** Feature / UI (web, API, database)

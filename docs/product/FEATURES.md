@@ -429,21 +429,17 @@ appeals; a top-bar user quick search (username, email or id). See
 
 ---
 
-## Agreed but not built yet (design for these too)
+## Not built yet
 
-- **Separate areas**
-  - **Viewer:** top navigation.
-  - **Creator Studio:** its own sidebar.
-  - **Admin console:** its own sidebar.
-  - All three are linked from the avatar menu and a "Create / Go live" button.
-- **Super admin role**
-  - **Staff & roles** page: add admins and super admins **by email**, pending invites, change
-    role, remove.
-  - **Safety rules:** you can't remove the last super admin, and every change goes into an
-    **audit log**.
-- **More admin pages:** audit log, **categories management**, and platform settings (signups
-  on/off, announcement banner, maintenance mode).
-- **Watch history** and **Continue watching**.
-- **Viewer home redesign:** Discover becomes the landing page, with anonymous viewing, plus a
-  **Followed channels** sidebar that shows who's live.
-- **Read-only chat for guests**, with a "Sign in to chat" prompt.
+Everything previously listed here (separate Viewer/Studio/Admin areas, super admin and staff
+management, audit log, categories and platform settings, watch history, the viewer home redesign
+and read-only guest chat) has shipped and is described above. Still planned:
+
+- **Trust & safety:** dedicated intake for illegal content (CSAM/NCII), a DMCA notice and
+  counter-notice workflow, transparency reports, and data-retention jobs.
+- **Accounts:** two-factor authentication.
+- **Browsing:** redesigned Explore/Browse pages.
+- **Replays:** comments, clips, chapters, and seek-bar preview thumbnails.
+- **Creator Studio:** screen sharing (`getDisplayMedia`) as a broadcast source.
+- **Email:** optional product-news emails.
+- **Quality:** a full mobile, accessibility and QA pass.

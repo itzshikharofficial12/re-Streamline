@@ -4,6 +4,15 @@ import { PHASE_DEVELOPMENT_SERVER } from 'next/constants.js';
 
 const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
+// Read the repository's root .env like the API and realtime do, so NEXT_PUBLIC_* values there
+// apply to the web app too. Variables already set in the environment win; the file is optional
+// (Docker builds and Vercel pass variables directly).
+try {
+  process.loadEnvFile(path.join(repoRoot, '.env'));
+} catch {
+  /* no root .env */
+}
+
 /**
  * `next dev` and `next build` write to separate folders. Sharing `.next` lets a
  * production build (e.g. `pnpm build` while `pnpm dev` is running) overwrite the dev

@@ -1,92 +1,101 @@
 # Contributing to StreamLine
 
-Thank you for contributing to StreamLine.
+Thanks for helping build StreamLine. This guide gets you from zero to a merged pull request.
 
-StreamLine is being developed as a collaborative, contribution-friendly open-source project. The repository is intentionally structured around clear domain and service boundaries.
+## 1. Set up your machine
 
-## Before You Start
+1. Check the [requirements](docs/getting-started/REQUIREMENTS.md): Node.js 24, pnpm 9, Docker.
+2. Follow the [installation guide](docs/getting-started/INSTALLATION.md) until you can go live
+   locally and watch your own stream.
+3. Stuck? See [troubleshooting](docs/getting-started/TROUBLESHOOTING.md).
 
-1. Read `AGENTS.md` if you are using an AI coding agent.
-2. Read `docs/development/DEVELOPMENT.md`.
-3. Read `docs/development/GIT_WORKFLOW.md`.
-4. Check the relevant architecture documentation.
-5. Check existing issues/PRs before starting substantial work.
+## 2. Understand the area you're changing
 
-## Principles
+- [`docs/README.md`](docs/README.md) is the map of all documentation.
+- [Services, containers and ports](docs/architecture/SERVICES.md) and
+  [system flows](docs/architecture/SYSTEM_FLOWS.md) explain how the pieces connect.
+- [`docs/development/DEVELOPMENT.md`](docs/development/DEVELOPMENT.md) covers the repo layout,
+  database migrations, adding endpoints and running tests.
+- Read the relevant ADRs in [`docs/decisions/`](docs/decisions/) and the recent entries in
+  [`docs/development/CHANGELOG.md`](docs/development/CHANGELOG.md).
+- Check open issues and pull requests so you don't duplicate work. For anything large, open an
+  issue first to agree on the approach.
 
-- Keep changes focused.
-- Respect service and domain boundaries.
-- Avoid unnecessary dependencies.
-- Do not commit secrets.
-- Add tests for meaningful behavior.
-- Update documentation when behavior or architecture changes.
-- Do not modify unrelated code.
-
-## Checks before opening a PR
-
-CI (`.github/workflows/ci.yml`) runs on every pull request; run the same locally:
+## 3. Make the change
 
 ```bash
-pnpm build && pnpm typecheck && pnpm lint && pnpm format:check
-pnpm test        # API/realtime tests use a separate <db>_test database; web tests need `pnpm dev` running
+git switch main && git pull
+git switch -c feat/<short-description>
 ```
 
-- New or changed REST routes must be added to `apps/api/src/openapi.ts` (a test enforces this).
-- Shared contracts (Prisma schema, `packages/types`, `packages/validation`, Socket.IO events, environment variables) must be called out in the PR description.
-- Update `docs/development/CHANGELOG.md` in the same PR (see `AGENTS.md`).
+Branch prefixes: `feat/`, `fix/`, `refactor/`, `docs/`, `test/`, `chore/`.
 
-## Branches
+Principles:
 
-Use:
+- Keep changes focused; one topic per pull request.
+- Put code in the app, service or package that owns it. Don't move logic across boundaries for
+  convenience.
+- Prefer existing patterns and dependencies. A new framework, service, database or queue needs an
+  ADR (`docs/decisions/ADR_TEMPLATE.md`).
+- Never commit secrets (`.env` is git-ignored; only `.env.example` holds placeholder values).
+- The server decides roles, ownership, moderator rights and stream state. Never trust the client
+  for them.
 
-- `feat/<description>`
-- `fix/<description>`
-- `refactor/<description>`
-- `docs/<description>`
-- `test/<description>`
-- `chore/<description>`
+## 4. Check your work
 
-Example:
+Run what CI runs:
 
-`feat/stream-creation`
+```bash
+pnpm format          # fix formatting
+pnpm build && pnpm typecheck && pnpm lint && pnpm format:check
+pnpm test            # needs Docker running, and `pnpm dev` for the web tests
+```
 
-## Commits
+Also:
 
-Use concise conventional-style commits:
+- **New or changed REST routes** go in `apps/api/src/openapi.ts` (a test enforces this).
+- **Schema changes** need a migration in the same pull request (see DEVELOPMENT.md).
+- **UI changes:** check them in the browser, in dark and light themes and on a narrow (mobile)
+  window.
+- **Media changes:** go live end to end and play the replay.
 
-- `feat: add stream creation`
-- `fix: handle stream reconnect`
-- `docs: document HLS pipeline`
-- `test: add viewer presence tests`
-- `refactor: simplify stream lifecycle`
-- `chore: update tooling`
+## 5. Document it
 
-Keep commits logically focused.
+- Add an entry at the top of [`docs/development/CHANGELOG.md`](docs/development/CHANGELOG.md)
+  (under `## Change Entries`): what changed, the files, real validation results, and known
+  limitations. This is required for every meaningful change.
+- Update the docs your change affects (setup, features, flows, API).
+- Record architectural decisions as an ADR.
 
-## Pull Requests
+## 6. Open the pull request
 
-Every PR should explain:
+Commit with conventional messages:
 
-1. What changed?
-2. Why was it needed?
-3. What areas are affected?
-4. How was it tested?
-5. Are there architectural or API changes?
-6. Is documentation updated?
+```text
+feat: add stream scheduling
+fix: handle publisher reconnect
+docs: document the HLS pipeline
+test: add chat moderation tests
+refactor: simplify stream lifecycle
+chore: update tooling
+```
 
-Avoid combining unrelated work into one PR.
+The PR template (`.github/PULL_REQUEST_TEMPLATE.md`) asks for:
 
-## AI-Assisted Contributions
+1. What changed and why.
+2. Affected areas, and any changes to shared contracts: Prisma schema, `packages/types`,
+   `packages/validation`, Socket.IO events or environment variables.
+3. How you tested it (real command output, screenshots for UI).
+4. Documentation and change log updates.
 
-AI tools are allowed and encouraged when used responsibly.
+CI must pass before review. Respond to review comments with follow-up commits; avoid force-pushing
+over a reviewed history.
 
-The contributor remains responsible for:
+## AI-assisted contributions
 
-- understanding generated code
-- reviewing every change
-- validating correctness
-- checking security implications
-- running tests
-- ensuring the change follows project architecture
+AI tools are welcome. Agents must follow [`AGENTS.md`](AGENTS.md). You remain responsible for every
+line: understand the generated code, review it, run the checks and verify behaviour yourself.
 
-Never submit AI-generated code blindly.
+## Reporting security issues
+
+Don't open a public issue for vulnerabilities. Report them privately to the maintainers.
