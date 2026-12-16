@@ -70,6 +70,12 @@ This file records every meaningful technical and architectural change made to St
     - Transcoder: 24 passed.
   - `pnpm build`, `typecheck` and `lint` passed (7/7, 13/13, 13/13). `pnpm format:check` passed.
   - The link and anchor checker found 0 problems across 38 Markdown files.
+- **README visual redesign (same PR):**
+  - New `assets/streamline-banner.svg` in the current theme (charcoal `#141416`, mint `#5fe0bf`, the real flowing-S logo) with a mock watch page.
+  - The README now has a centred hero with status badges, a 3×3 feature grid, a three-step quick start with a URL table, a tech-stack badge row, collapsible details, and an emoji-marked docs table.
+  - The stale `assets/architecture.svg` was removed. It showed analytics as a separate service and replays served directly from storage. It is replaced by two Mermaid diagrams (live video, application) that GitHub renders in light and dark mode.
+  - The banner and both diagrams were rendered in headless Chrome (Mermaid 11, dark and light themes) and checked.
+  - README links and anchors: 0 problems.
 - **Known limitations:**
   - `docker-compose.yml` uses fixed container and volume names, so two checkouts can't run side by side.
   - The Prisma helper scripts need Node ≥ 20.6 (`--env-file`), and `process.loadEnvFile` needs ≥ 20.12. The docs recommend Node 24.
