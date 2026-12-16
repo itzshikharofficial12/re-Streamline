@@ -52,25 +52,19 @@ live, reconnecting, offline, ended) matter most on the Watch and Studio screens.
 
 ### Error pages
 
-- **404 "Page not found"**, with Discover and Home buttons.
+- **404 "Page not found"**, with a Home button.
 - **Something went wrong**, with a **Try again** button.
 
 ---
 
 ## Public and auth pages
 
-### 1. Landing page (`/`)
+### 1. Home (`/`)
 
-- Currently a "coming soon" page with a space theme.
-- Headline, short description and a **waitlist email signup**.
-- Header with Log in and Sign up, plus a footer.
-
-### 2. About (`/about`)
-
-- Describes the platform's three pillars:
-  - **Browser ingest:** go live from the browser.
-  - **Adaptive HLS:** multiple qualities.
-  - **Community first:** real-time chat and moderation.
+- The viewer home (see §8): what's live, the latest replays and categories. Guests can browse
+  and watch; the sidebar shows a **Log in / Sign up** card.
+- The old "coming soon" landing page and `/about` were removed. `/discover` and `/live` redirect
+  to `/`, and `/about` redirects to `/docs`.
 
 ### 3. Log in (`/login`)
 
@@ -101,7 +95,7 @@ live, reconnecting, offline, ended) matter most on the Watch and Studio screens.
 
 ## Viewer pages (no login needed)
 
-### 8. Discover (`/discover`), the main viewer home
+### 8. Home (`/`), the main viewer home (`/discover` redirects here)
 
 - **Featured live stream** at the top: the most-watched live stream, shown large.
 - **Live** grid of stream cards.

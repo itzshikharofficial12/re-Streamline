@@ -1,7 +1,6 @@
 import type {
   SafeUser,
   AuthResponse,
-  WaitlistResponse,
   StreamDTO,
   StreamListResponse,
   CategoryDTO,
@@ -54,7 +53,6 @@ import type {
 import type {
   SignupInput,
   LoginInput,
-  WaitlistInput,
   CreateStreamInput,
   UpdateStreamInput
 } from '@streamline/validation';
@@ -901,12 +899,5 @@ export const api = {
         )
       ).data.blocks,
     exportUrl: () => `${API_URL}/account/export`
-  },
-
-  waitlist: {
-    join: async (data: WaitlistInput): Promise<WaitlistResponse> => {
-      const res = await api.post<{ success: true; data: WaitlistResponse }>('/waitlist', data);
-      return res.data;
-    }
   }
 };

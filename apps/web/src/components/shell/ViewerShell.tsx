@@ -34,7 +34,7 @@ import {
 const GROUPS: NavGroup[] = [
   {
     items: [
-      { href: '/discover', label: 'Home', icon: <Home size={21} />, match: /^\/watch\// },
+      { href: '/', label: 'Home', icon: <Home size={21} />, exact: true, match: /^\/watch\// },
       { href: '/browse', label: 'Explore', icon: <Compass size={21} /> },
       { href: '/following', label: 'Following', icon: <Heart size={21} /> }
     ]
@@ -283,7 +283,7 @@ export function ViewerShell({ children }: { children: ReactNode }) {
   const { user } = useSession();
   return (
     <ShellFrame
-      home="/discover"
+      home="/"
       groups={GROUPS}
       sidebarExtra={
         <>

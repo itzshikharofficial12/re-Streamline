@@ -51,7 +51,7 @@ function Verify() {
           ? 'Your new email address is confirmed and saved.'
           : 'Your email is confirmed. Thanks!'}
       </Alert>
-      <Link href="/discover" className="sl-btn sl-btn-primary sl-btn-block">
+      <Link href="/" className="sl-btn sl-btn-primary sl-btn-block">
         Continue
       </Link>
     </>

@@ -24,7 +24,7 @@ export default function AppError({
           <button type="button" className="sl-btn sl-btn-primary" onClick={reset}>
             Try again
           </button>
-          <Link href="/discover" className="sl-btn">
+          <Link href="/" className="sl-btn">
             Go to Discover
           </Link>
         </div>

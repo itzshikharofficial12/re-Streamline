@@ -102,7 +102,7 @@ export function DocPage({ doc }: { doc: DocEntry }) {
         </nav>
         <footer className="sl-docs-foot">
           Questions? See <Link href="/docs/legal">Legal & contact</Link> ·{' '}
-          <Link href="/discover">Back to StreamLine</Link>
+          <Link href="/">Back to StreamLine</Link>
         </footer>
       </article>
       <aside className="sl-docs-toc" aria-label="On this page">

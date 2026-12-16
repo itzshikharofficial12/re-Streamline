@@ -58,7 +58,7 @@ export default function ChannelPage() {
     return (
       <div className="sl-card">
         <EmptyState title={error}>
-          <Link href="/discover" className="sl-btn" style={{ marginTop: 12 }}>
+          <Link href="/" className="sl-btn" style={{ marginTop: 12 }}>
             Back to Discover
           </Link>
         </EmptyState>

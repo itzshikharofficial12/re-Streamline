@@ -38,7 +38,7 @@ export function AgeGate({ onConfirm }: { onConfirm: () => void }) {
           <button type="button" className="sl-btn sl-btn-primary" onClick={onConfirm}>
             I&apos;m 18 or older — continue
           </button>
-          <Link href="/discover" className="sl-btn">
+          <Link href="/" className="sl-btn">
             Go back
           </Link>
         </div>

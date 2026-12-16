@@ -22,7 +22,11 @@ export default function nextConfig(phase) {
     experimental: { outputFileTracingRoot: repoRoot },
     async redirects() {
       return [
-        { source: '/live', destination: '/discover', permanent: false },
+        // The home page (live now, replays, categories) is served at "/".
+        { source: '/discover', destination: '/', permanent: true },
+        { source: '/live', destination: '/', permanent: false },
+        // The pre-launch landing pages were removed.
+        { source: '/about', destination: '/docs', permanent: true },
         // Creator pages moved into Creator Studio (UI refactor 2/6).
         { source: '/dashboard', destination: '/studio', permanent: true },
         { source: '/analytics/:path*', destination: '/studio/analytics/:path*', permanent: true },

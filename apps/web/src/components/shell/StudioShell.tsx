@@ -55,7 +55,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
       groups={GROUPS}
       sidebarFooter={
         <div className="sl-side-account">
-          <Link href="/discover" className="sl-nav-item">
+          <Link href="/" className="sl-nav-item">
             <ArrowLeft size={21} />
             Back to StreamLine
           </Link>

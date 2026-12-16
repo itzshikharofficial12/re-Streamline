@@ -130,7 +130,7 @@ export default function WatchPage() {
       <div className="sl-card">
         <div className="sl-empty">
           <b>{error}</b>
-          <Link href="/discover" className="sl-btn" style={{ marginTop: 12 }}>
+          <Link href="/" className="sl-btn" style={{ marginTop: 12 }}>
             Back to Discover
           </Link>
         </div>

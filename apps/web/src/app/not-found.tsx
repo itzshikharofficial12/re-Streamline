@@ -17,11 +17,11 @@ export default function NotFound() {
             <b>Page not found</b>
             <span>The page you&apos;re looking for doesn&apos;t exist or has moved.</span>
             <div className="sl-row" style={{ justifyContent: 'center', marginTop: 16 }}>
-              <Link href="/discover" className="sl-btn sl-btn-primary">
-                Discover streams
+              <Link href="/" className="sl-btn sl-btn-primary">
+                Go home
               </Link>
-              <Link href="/" className="sl-btn">
-                Home
+              <Link href="/browse" className="sl-btn">
+                Explore streams
               </Link>
             </div>
           </div>

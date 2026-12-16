@@ -14,6 +14,25 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-16 — Home at "/", pre-launch landing removed
+
+- **Type:** Frontend / Routing / Cleanup
+- **Status:** Validated locally. Branch `feat/home-routing`.
+- **Changes made in this task:**
+  - The viewer home (live now, replays, categories) moved from `app/(platform)/(viewer)/discover/page.tsx` to `app/(platform)/(viewer)/page.tsx`, so `/` opens it with the sidebar. Guests see the Log in / Sign up card.
+  - Removed the "coming soon" landing: `app/page.tsx`, `app/about/page.tsx`, the `Header`, `Footer`, `Hero` and `SpaceBackground` components, their CSS in `globals.css` (about 650 lines), the web waitlist client and `tests/waitlist.test.ts`. The API's `/waitlist` endpoint is unchanged.
+  - Redirects: `/discover` → `/` (308), `/live` → `/`, `/about` → `/docs`.
+  - Every `/discover` link points to `/`: login/signup landing, the error and 404 pages, Back to StreamLine in Studio/Admin/docs, the viewer logo, Home nav (exact match plus watch pages).
+  - 404 page: "Go home" and "Explore streams".
+  - Site title and description updated. `docs/product/FEATURES.md` updated.
+- **Validation:**
+  - Web typecheck and lint pass.
+  - curl: `/` 200; `/discover` 308 → `/`; `/about` 308 → `/docs`; `/live` 307 → `/`.
+  - Headless Chrome:
+    - `/` shows Home (active) and the guest card, with no "coming soon" or waitlist text.
+    - Signing in lands on `/`. The 404 buttons go to `/` and `/browse`. The login logo goes to `/`.
+    - No page errors.
+
 ### 2026-12-16 — Settings redesign: account, security, notifications, playback, privacy, channel
 
 - **Type:** Feature / Frontend / API / Auth
