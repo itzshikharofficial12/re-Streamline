@@ -51,6 +51,8 @@ interface RecordingState {
   lastActive: number;
   lastPlaylistUpload: number;
   masterUploaded: boolean;
+  /** Variant lines from every FFmpeg run's master playlist, by rendition. */
+  variants: Map<string, string>;
   nextCompleteAttempt: number;
 }
 
@@ -86,6 +88,42 @@ export function buildVodPlaylist(entries: SegmentEntry[], final: boolean): strin
   }
   if (final) lines.push('#EXT-X-ENDLIST');
   return `${lines.join('\n')}\n`;
+}
+
+/**
+ * A rendition is kept in the final master playlist only if it covers (nearly) the whole
+ * recording. Rungs come and go when the source resolution changes between reconnects
+ * (720p -> 540p drops the 720p rung); a rung with whole stretches missing would make the
+ * replay look shorter than the broadcast whenever the player picks it.
+ */
+export function completeRenditions(durations: Map<string, number>): string[] {
+  const longest = Math.max(0, ...durations.values());
+  return [...durations]
+    .filter(([, d]) => d > 0 && (d >= longest * 0.9 || longest - d <= 10))
+    .map(([name]) => name);
+}
+
+/** Variant blocks (`#EXT-X-STREAM-INF` + URI) of a master playlist, keyed by rendition name. */
+export function parseMasterVariants(text: string): Map<string, string> {
+  const out = new Map<string, string>();
+  const lines = text.split('\n').map((l) => l.trim());
+  for (let i = 0; i < lines.length; i++) {
+    if (!lines[i].startsWith('#EXT-X-STREAM-INF')) continue;
+    const uri = lines.slice(i + 1).find((l) => l && !l.startsWith('#'));
+    const name = uri?.split('/')[0];
+    if (uri && name) out.set(name, `${lines[i]}\n${uri}`);
+  }
+  return out;
+}
+
+/** Master playlist listing only the given renditions (highest bandwidth first). */
+export function buildMasterPlaylist(variants: Map<string, string>, keep: string[]): string {
+  const bw = (v: string) => Number(/BANDWIDTH=(\d+)/.exec(v)?.[1] ?? 0);
+  const blocks = keep
+    .map((n) => variants.get(n))
+    .filter((v): v is string => !!v)
+    .sort((a, b) => bw(b) - bw(a));
+  return `${['#EXTM3U', '#EXT-X-VERSION:6', ...blocks].join('\n')}\n`;
 }
 
 export class Recorder {
@@ -138,12 +176,14 @@ export class Recorder {
           lastActive: this.now(),
           lastPlaylistUpload: 0,
           masterUploaded: false,
+          variants: new Map(),
           nextCompleteAttempt: 0
         };
         this.states.set(username, state);
         this.log(`[record] ${username}: recording ${recordingId}`);
       } else {
         state.epoch = epoch;
+        state.masterUploaded = false; // the new run may have a different set of rungs
         for (const r of state.renditions.values()) {
           r.seen.clear();
           r.pendingDiscontinuity = r.entries.length > 0;
@@ -184,11 +224,19 @@ export class Recorder {
     if (!state.masterUploaded) {
       const master = await this.deps.readMaster(username);
       if (master) {
-        await this.deps.put(
-          `recordings/${state.recordingId}/master.m3u8`,
-          master,
-          'application/vnd.apple.mpegurl'
-        );
+        const variants = parseMasterVariants(master);
+        const added = [...variants].filter(([n]) => !state.variants.has(n));
+        for (const [n, v] of added) state.variants.set(n, v);
+        // First run: upload as is (or rebuilt). Later runs: only if they add a rung.
+        if (state.variants.size === 0 || added.length > 0) {
+          await this.deps.put(
+            `recordings/${state.recordingId}/master.m3u8`,
+            state.variants.size > 0
+              ? buildMasterPlaylist(state.variants, [...state.variants.keys()])
+              : master,
+            'application/vnd.apple.mpegurl'
+          );
+        }
         state.masterUploaded = true;
       }
     }
@@ -228,13 +276,18 @@ export class Recorder {
 
   private async finalize(state: RecordingState, force: boolean): Promise<void> {
     await this.uploadPlaylists(state, true);
-    const renditions = [...state.renditions]
-      .filter(([, r]) => r.entries.length > 0)
-      .map(([n]) => n);
-    const longest = Math.max(
-      0,
-      ...[...state.renditions.values()].map((r) => r.entries.reduce((a, e) => a + e.duration, 0))
+    const durations = new Map(
+      [...state.renditions].map(([n, r]) => [n, r.entries.reduce((a, e) => a + e.duration, 0)])
     );
+    const renditions = completeRenditions(durations);
+    const longest = Math.max(0, ...durations.values());
+    if (state.variants.size > 0 && renditions.length > 0) {
+      await this.deps.put(
+        `recordings/${state.recordingId}/master.m3u8`,
+        buildMasterPlaylist(state.variants, renditions),
+        'application/vnd.apple.mpegurl'
+      );
+    }
     const result = await this.deps.api
       .complete(state.recordingId, {
         durationSeconds: Math.round(longest),

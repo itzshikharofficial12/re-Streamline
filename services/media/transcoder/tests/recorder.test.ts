@@ -1,16 +1,34 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { Recorder, buildVodPlaylist, parseMediaPlaylist } from '../src/recorder.ts';
+import {
+  Recorder,
+  buildVodPlaylist,
+  completeRenditions,
+  parseMediaPlaylist
+} from '../src/recorder.ts';
 
 const playlist = (files: [string, number][]) =>
   ['#EXTM3U', '#EXT-X-TARGETDURATION:2', ...files.flatMap(([f, d]) => [`#EXTINF:${d},`, f])].join(
     '\n'
   );
 
+const MASTERS: Record<string, string> = {
+  '720p': 'BANDWIDTH=3220800,RESOLUTION=1280x720',
+  '480p': 'BANDWIDTH=1680800,RESOLUTION=854x480',
+  '360p': 'BANDWIDTH=800800,RESOLUTION=640x360'
+};
+const masterFor = (names: string[]) =>
+  [
+    '#EXTM3U',
+    '#EXT-X-VERSION:6',
+    ...names.flatMap((n) => [`#EXT-X-STREAM-INF:${MASTERS[n]}`, `${n}/index.m3u8`])
+  ].join('\n');
+
 function harness(
   opts: { startIds?: (string | null)[]; complete?: ('done' | 'still-live' | 'gone')[] } = {}
 ) {
   let clock = 0;
+  let master = '#EXTM3U\n720p/index.m3u8\n';
   const files = new Map<string, [string, number][]>(); // `${user}/${rendition}` -> playlist entries
   const puts = new Map<string, string>();
   const completes: {
@@ -22,7 +40,7 @@ function harness(
   const rec = new Recorder({
     readPlaylist: async (u, r) =>
       files.has(`${u}/${r}`) ? playlist(files.get(`${u}/${r}`)!) : null,
-    readMaster: async () => '#EXTM3U\n720p/index.m3u8\n',
+    readMaster: async () => master,
     readSegment: async (_u, _r, f) => new TextEncoder().encode(`data:${f}`),
     put: async (key, body) =>
       void puts.set(key, typeof body === 'string' ? body : new TextDecoder().decode(body)),
@@ -43,7 +61,8 @@ function harness(
     puts,
     completes,
     setSegments: (u: string, r: string, e: [string, number][]) => files.set(`${u}/${r}`, e),
-    advance: (ms: number) => (clock += ms)
+    advance: (ms: number) => (clock += ms),
+    setMaster: (m: string) => (master = m)
   };
 }
 
@@ -175,5 +194,50 @@ describe('recorder', () => {
     assert.equal(h.completes[0].id, 'rec-1');
     assert.equal(h.rec.snapshot()[0].recordingId, 'rec-2');
     assert.ok(h.puts.has('recordings/rec-2/720p/000000.ts'));
+  });
+
+  it('keeps only renditions that cover the whole recording', () => {
+    const d = new Map([
+      ['720p', 126],
+      ['480p', 308],
+      ['360p', 308]
+    ]);
+    assert.deepEqual(completeRenditions(d), ['480p', '360p']);
+    assert.deepEqual(
+      completeRenditions(
+        new Map([
+          ['720p', 300],
+          ['480p', 304]
+        ])
+      ),
+      ['720p', '480p']
+    );
+  });
+
+  it('drops a rung from the replay master when the source resolution changed mid-stream', async () => {
+    const h = harness();
+    const segs = (n: number) =>
+      Array.from(
+        { length: n },
+        (_, i) => [`seg_${String(i).padStart(5, '0')}.ts`, 2] as [string, number]
+      );
+    // Run 1: 720p source, three rungs, 60 s.
+    h.setMaster(masterFor(['720p', '480p', '360p']));
+    for (const r of ['720p', '480p', '360p']) h.setSegments('alice', r, segs(30));
+    await h.rec.capture('alice', ['720p', '480p', '360p'], 1);
+    // Run 2 after a reconnect: 540p source, no 720p rung, 120 s.
+    h.files.clear();
+    h.setMaster(masterFor(['480p', '360p']));
+    for (const r of ['480p', '360p']) h.setSegments('alice', r, segs(60));
+    await h.rec.capture('alice', ['480p', '360p'], 2);
+    h.advance(1);
+    await h.rec.sweep(new Set());
+    h.advance(20_000);
+    await h.rec.sweep(new Set());
+    assert.deepEqual(h.completes[0].stats.renditions, ['480p', '360p']);
+    assert.equal(h.completes[0].stats.durationSeconds, 180);
+    const finalMaster = h.puts.get('recordings/rec-1/master.m3u8')!;
+    assert.ok(!finalMaster.includes('720p/index.m3u8'), finalMaster);
+    assert.ok(finalMaster.indexOf('480p/index.m3u8') < finalMaster.indexOf('360p/index.m3u8'));
   });
 });

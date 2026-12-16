@@ -17,7 +17,12 @@ export interface RunningProcess {
 export interface WorkerDeps {
   listPaths: () => Promise<{ name: string; ready: boolean }[]>;
   probe: (username: string) => Promise<SourceInfo>;
-  spawnLadder: (username: string, renditions: Rendition[], hasAudio: boolean) => RunningProcess;
+  spawnLadder: (
+    username: string,
+    renditions: Rendition[],
+    hasAudio: boolean,
+    sourceFps?: number | null
+  ) => RunningProcess;
   /** True once every rendition playlist has enough segments to be played. */
   isPlayable: (username: string, renditions: Rendition[]) => Promise<boolean>;
   prepareDir: (username: string) => Promise<void>;
@@ -114,11 +119,11 @@ export function createWorker(deps: WorkerDeps): Worker {
       job.renditions = pickRenditions(info.height);
       await deps.prepareDir(username);
       if (job.stopping) return;
-      const proc = deps.spawnLadder(username, job.renditions, info.hasAudio);
+      const proc = deps.spawnLadder(username, job.renditions, info.hasAudio, info.frameRate);
       job.proc = proc;
       job.phase = 'running';
       log(
-        `[ladder] ${username}: started ${job.renditions.map((r) => r.name).join('/')} (source ${info.height ?? '?'}p, audio ${info.hasAudio})`
+        `[ladder] ${username}: started ${job.renditions.map((r) => r.name).join('/')} (source ${info.height ?? '?'}p @ ${info.frameRate ?? '?'} fps, audio ${info.hasAudio})`
       );
       void proc.exited.then((code) => onExit(job, code));
     } catch (err) {

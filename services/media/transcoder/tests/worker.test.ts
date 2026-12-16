@@ -19,7 +19,7 @@ function harness(opts: { maxJobs?: number; height?: number; probeFails?: boolean
     listPaths: async () => paths,
     probe: async () => {
       if (opts.probeFails) throw new Error('probe failed');
-      return { height: opts.height ?? 720, hasVideo: true, hasAudio: true };
+      return { height: opts.height ?? 720, hasVideo: true, hasAudio: true, frameRate: 30 };
     },
     spawnLadder: (username, renditions) => {
       let exit!: (code: number) => void;
