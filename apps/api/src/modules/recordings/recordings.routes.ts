@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from 'express';
 import { listRecordingsQuerySchema, updateRecordingSchema } from '@streamline/validation';
 import { optionalAuth, requireAuth } from '../../middleware/auth.js';
+import { createRateLimiter } from '../../middleware/rateLimit.js';
 import { StreamError } from '../streams/streams.service.js';
 import { recordingsService as svc } from './recordings.service.js';
 import { reportError } from '../../lib/monitoring.js';
@@ -78,8 +79,52 @@ export function createRecordingsRouter(): Router {
   router.post('/:id/watch', requireAuth, async (req, res) => {
     if (!UUID.test(req.params.id)) return void notFound(res);
     try {
-      await svc.markWatched(req.params.id, req.user!.id);
+      const p = Number(req.body?.progressSeconds);
+      await svc.markWatched(req.params.id, req.user!.id, Number.isFinite(p) ? p : undefined);
       res.json({ success: true, data: { ok: true } });
+    } catch (err) {
+      fail(res, err);
+    }
+  });
+
+  router.post(
+    '/:id/view',
+    createRateLimiter({ windowMs: 60 * 1000, max: 60, message: 'Too many requests.' }),
+    optionalAuth,
+    async (req, res) => {
+      if (!UUID.test(req.params.id)) return void notFound(res);
+      try {
+        const key = req.user?.id ?? `ip:${req.ip}`;
+        res.json({ success: true, data: { viewCount: await svc.countView(req.params.id, key) } });
+      } catch (err) {
+        fail(res, err);
+      }
+    }
+  );
+
+  for (const method of ['put', 'delete'] as const) {
+    router[method]('/:id/like', requireAuth, async (req, res) => {
+      if (!UUID.test(req.params.id)) return void notFound(res);
+      try {
+        res.json({
+          success: true,
+          data: await svc.setLike(req.params.id, req.user!.id, method === 'put')
+        });
+      } catch (err) {
+        fail(res, err);
+      }
+    });
+  }
+
+  router.get('/:id/chat', optionalAuth, async (req, res) => {
+    if (!UUID.test(req.params.id)) return void notFound(res);
+    const from = Math.max(0, Number(req.query.from) || 0);
+    const limit = Math.min(Math.max(Number(req.query.limit) || 200, 1), 500);
+    try {
+      res.json({
+        success: true,
+        data: await svc.chatReplay(req.params.id, req.user?.id, from, limit)
+      });
     } catch (err) {
       fail(res, err);
     }
@@ -88,7 +133,7 @@ export function createRecordingsRouter(): Router {
   router.get('/:id', optionalAuth, async (req, res) => {
     if (!UUID.test(req.params.id)) return void notFound(res);
     try {
-      res.json({ success: true, data: { recording: await svc.get(req.params.id, req.user?.id) } });
+      res.json({ success: true, data: await svc.getForViewer(req.params.id, req.user?.id) });
     } catch (err) {
       fail(res, err);
     }

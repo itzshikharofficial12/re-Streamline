@@ -66,6 +66,7 @@ model User {
   modActions         ChannelModAction[]    @relation("ModActionChannel")
   accountAppeals     AccountAppeal[]       @relation("AccountAppealUser")
   watchHistory       WatchHistory[]
+  recordingLikes     RecordingLike[]
   reportsAssigned    Report[]              @relation("ReportAssignee")
 
   @@map("users")
@@ -396,6 +397,9 @@ model Recording {
   updatedAt       DateTime        @updatedAt @map("updated_at")
 
   watchedBy WatchHistory[]
+  likes     RecordingLike[]
+  /// Views counted once per viewer (or IP) every 6 hours.
+  viewCount Int             @default(0) @map("view_count")
 
   @@index([streamId])
   @@index([userId, createdAt])
@@ -605,13 +609,27 @@ model PlatformSettings {
 
 /// Replays a signed-in user has played (their "Recently watched" list).
 model WatchHistory {
-  userId        String    @map("user_id")
-  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  recordingId   String    @map("recording_id")
-  recording     Recording @relation(fields: [recordingId], references: [id], onDelete: Cascade)
-  lastWatchedAt DateTime  @default(now()) @map("last_watched_at")
+  userId          String    @map("user_id")
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recordingId     String    @map("recording_id")
+  recording       Recording @relation(fields: [recordingId], references: [id], onDelete: Cascade)
+  lastWatchedAt   DateTime  @default(now()) @map("last_watched_at")
+  /// Where playback was last, for "resume where you left off".
+  progressSeconds Int       @default(0) @map("progress_seconds")
 
   @@id([userId, recordingId])
   @@index([userId, lastWatchedAt])
   @@map("watch_history")
+}
+
+model RecordingLike {
+  userId      String    @map("user_id")
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recordingId String    @map("recording_id")
+  recording   Recording @relation(fields: [recordingId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@id([userId, recordingId])
+  @@index([recordingId])
+  @@map("recording_likes")
 }

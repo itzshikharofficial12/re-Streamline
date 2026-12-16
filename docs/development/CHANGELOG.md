@@ -14,6 +14,98 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-16 — Player settings menu polish
+
+- **Type:** Frontend / UX
+- **Status:** Validated locally. Branch `feat/vod-viewer`.
+- **Problem.** The player's settings menu (Quality / Speed) had collapsed rows about 20 px tall with no padding, the highlighted row was a solid mint block with white text, and the settings button turned into a mint square.
+  - Cause 1: the skin styles menus with zero-specificity `:where()` rules, which the global `* { padding: 0 }` reset in `globals.css` overrides.
+  - Cause 2: our skin variables set `--media-accent-color` to mint.
+- **Fix:**
+  - `VideoPlayer` uses a subtle white wash (`rgba(255,255,255,.12)`) as the accent.
+  - `app.css` restyles the player menus: frosted dark panel with a 14 px radius, 38 px rows with padding, icon sizing, muted values, a separator under the back row, a subtle highlight, mint for the selected option and its check, and a subtle state for open control buttons.
+  - The live rewind bar hides while a menu is open.
+- **Validation:** headless Chrome on a replay. Settings rows measure 38 px (Quality "Auto (720p)", Speed "1×"). The Quality submenu lists Auto/360p/480p/720p with Auto checked. Screenshots checked.
+
+### 2026-12-16 — Live rewind (DVR) bar and a working "LIVE" jump
+
+- **Type:** Feature / Media / Frontend
+- **Status:** Validated locally, awaiting owner review. Branch `feat/vod-viewer`.
+- **Problem.** Live streams had no timeline. The Video.js live skin shows only a LIVE button, and the transcoder kept just 6 × 2 s = 12 s in each live playlist, so there was nothing to rewind. The skin's LIVE button also didn't recognise the HLS window as rewindable, so pressing it did nothing.
+- **Changes made in this task:**
+  - **Transcoder** (`services/media/transcoder/src/config.ts`): new `LIVE_DVR_SECONDS` (default 1200). The ladder playlist size is derived from it (600 segments at 2 s); `LADDER_PLAYLIST_SIZE` still overrides it. The start-up log shows the window. Added to `.env.example`, both compose files and `docs/deployment/DEPLOYMENT.md` (with disk sizing).
+  - **HLS origin** (nginx template): gzip for live playlists (hundreds of entries compress about 10×); live `.ts` cached 1 h (immutable).
+  - **Player:**
+    - New `components/app/LiveDvr.tsx`, rendered inside the live skin so it shows and hides with the controls.
+    - A seek bar over the DVR window: the video's seekable range plus hls.js `liveSyncPosition` as the live edge. Drag or click to seek; "−m:ss" label and hover tooltip; ←/→ seek 10 s, End jumps to live; releasing near the end snaps to live.
+    - It drives the skin's LIVE button: clicks jump to the edge, and the dot is red at the edge and grey when behind.
+    - Hidden when the window is under 30 s (the single-quality passthrough).
+    - hls.js live config: `liveSyncDurationCount: 3` and `liveMaxLatencyDurationCount: Infinity`, so it starts near the edge but doesn't snap forward after a rewind.
+  - **Watch page:** the "behind" badge shows m:ss beyond 60 s.
+  - **Docs:** Getting started gains "Rewind a live stream".
+- **Validation:**
+  - Web typecheck and lint pass. The transcoder container was rebuilt and logs a "600-segment live window".
+  - Real RTMP test (ffmpeg test pattern, about 90 s live), headless Chrome:
+    - The seekable window grew to 0–94 s.
+    - Dragging to 30% seeked to 27.6 s (label "−0:59", badge "1:05 behind").
+    - Controls stayed visible while on the bar.
+    - LIVE jumped back to 89.7 s ("6.3s behind").
+    - Screenshots checked. No page errors. Test user, stream and publisher removed.
+- **Known limitations:**
+  - Rewind needs the multi-quality ladder (not the passthrough fallback).
+  - Disk on the HLS volume grows with the window × concurrent streams.
+  - No preview thumbnails on the live bar.
+  - Live chat keeps showing current messages while you're behind (as on YouTube).
+
+### 2026-12-16 — Replay (VOD) viewer page redesign: chat replay, resume, likes, views, up next
+
+- **Type:** Feature / Frontend / API
+- **Status:** Validated locally, awaiting owner review. Branch `feat/vod-viewer`.
+- **Research.** Features compared against YouTube, Twitch and Kick replay pages, then picked by what StreamLine's data supports:
+  - chat replay synced to the video (Twitch);
+  - resume where you left off and timestamp links (YouTube);
+  - like and view counts, share at the current time;
+  - theater mode; up next with autoplay and a countdown;
+  - a rich description panel (views, date, category, language, tags, peak live viewers, qualities, keyboard shortcuts).
+- **Player seek bar.** The Video.js neutral skin's time slider was about 2 px with a handle only on hover. It is now a 5 px track that grows to 8 px on hover or drag, with an always-visible mint handle, a visible buffered segment and a mint fill. `VideoPlayer` adds `onPause`, `onEnded`, `onTimeUpdate`, `startAt` and a `controlsRef` (seek / play / currentTime).
+- **API:**
+  - Migration `20261216120000_vod_viewer`: `recordings.view_count`, `watch_history.progress_seconds`, table `recording_likes`.
+  - `RecordingDTO` gains `description`, `tags`, `language`, `viewCount`, `likeCount`, `peakViewers`.
+  - `GET /recordings/:id` returns `{ recording, viewer: { liked, resumeAt } | null }`. `resumeAt` ignores the first 10 s and the last 15 s.
+  - New routes:
+    - `POST /recordings/:id/view`: counted once per user or IP every 6 h via Redis.
+    - `PUT` / `DELETE /recordings/:id/like`.
+    - `GET /recordings/:id/chat?from=&limit=`: chat replay with offsets relative to the recording start and channel roles; deleted and held messages excluded; paged by `nextFrom`.
+  - `POST /recordings/:id/watch` accepts `progressSeconds`.
+  - `GET /recordings` adds `category` and `exclude` filters.
+  - OpenAPI updated.
+- **Web — `/vod/[id]` rebuilt:**
+  - Layout: player + info on the left; a sticky side panel with **Chat replay** and **Up next** tabs. Theater mode (remembered) puts a full-width player above both.
+  - Channel row: avatar, follower count, Follow.
+  - Actions: Like with a count (guests go to log in), Share dialog (copy, start at the current time, native share), Report, Theater.
+  - Description card with show more/less.
+  - **Chat replay** (`components/vod/ChatReplay.tsx`): loads in chunks around the playhead, reloads on big seeks, clickable timestamps seek, role badges, "Latest messages" jump.
+  - **Up next:** more from the creator, then the same category, then the latest replays. Autoplay switch (remembered) with an 8 s countdown overlay (Cancel / Play now).
+  - **Resume:** a toast with "Start over". `?t=` supports `90`, `1:30` and `1m30s`.
+  - **Progress** is saved every 15 s, on pause and at the end. The first play counts a view and updates "Recently watched".
+- **Docs:** Getting started gains a "Watching replays" section.
+- **Tests:**
+  - `vod-viewer.test.ts` (6): details and viewer state, view dedupe, likes, resume bounds, chat replay offsets/roles/exclusions/paging, related by category.
+  - Two flaky account email tests now poll / filter by address instead of fixed sleeps and global outbox counts.
+- **Validation:**
+  - API: 153 passed, 0 failed, 3 consecutive runs. Web typecheck and lint pass.
+  - Headless Chrome on a real 3:26 replay with seeded chat:
+    - The seek handle has opacity 1 and a 5 px track.
+    - At 10 s chat shows the 4 messages up to 0:09; clicking a timestamp seeks to about 1.7 s.
+    - Like toggles to 1. The view count shows 1 view. Pausing at 100 s saved progress 100.
+    - A reload resumed at about 100 s. `?t=1m10s` started at 70 s. Theater works. A guest sees 3 Up next items.
+    - No page errors. The temporary user and its chat were deleted.
+- **Known limitations:**
+  - No seek-preview thumbnails (they need sprite generation in the transcoder).
+  - No chapters, comments, "watch later" or clips yet.
+  - Views are deduplicated per IP for guests (shared networks count once per 6 h).
+  - Progress isn't saved on tab close (only every 15 s and on pause).
+
 ### 2026-12-15 — Account menu with Help & docs; personal "Recently watched" in the sidebar
 
 - **Type:** Feature / UX / API

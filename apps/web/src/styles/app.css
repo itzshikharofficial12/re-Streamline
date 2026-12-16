@@ -6986,3 +6986,627 @@ button.sl-profile-card .sl-profile-main:hover {
 .sl-side-guest .sl-guest-docs:hover {
   color: var(--text);
 }
+
+/* ---------- Player: a clear, draggable seek bar ---------- */
+.sl-vplayer .media-time-slider .media-slider-track[data-orientation='horizontal'] {
+  height: 5px;
+  transition: height 0.12s ease;
+}
+.sl-vplayer .media-time-slider:hover .media-slider-track[data-orientation='horizontal'],
+.sl-vplayer .media-time-slider[data-dragging] .media-slider-track[data-orientation='horizontal'] {
+  height: 8px;
+}
+.sl-vplayer .media-time-slider .media-slider-track:before {
+  background-color: rgba(255, 255, 255, 0.28);
+}
+.sl-vplayer .media-time-slider .media-slider-buffer:before {
+  background-color: rgba(255, 255, 255, 0.45);
+}
+.sl-vplayer .media-time-slider .media-slider-fill:before {
+  background-color: var(--primary);
+}
+.sl-vplayer .media-time-slider-thumb {
+  opacity: 1 !important;
+  scale: 1 !important;
+  background: var(--primary);
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.25);
+}
+.sl-vplayer .media-time-slider:hover .media-time-slider-thumb {
+  scale: 1.25 !important;
+}
+
+/* ---------- Replay (VOD) page ---------- */
+.sl-vod {
+  display: grid;
+  gap: 18px;
+}
+.sl-vod-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 20px;
+  align-items: start;
+}
+.sl-vod-main {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.sl-vod-player {
+  position: relative;
+}
+.sl-vod.theater .sl-vod-player {
+  max-height: calc(100vh - 150px);
+}
+.sl-vod-info {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.sl-vod-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+.sl-vod-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+.sl-vod-channel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sl-vod-channel > div {
+  display: grid;
+  margin-right: 8px;
+}
+.sl-vod-channel b {
+  font-weight: 600;
+}
+.sl-vod-channel small {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.sl-vod-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sl-vod-like.on {
+  color: var(--primary);
+  border-color: color-mix(in srgb, var(--primary) 50%, var(--border));
+  background: var(--primary-soft);
+}
+.sl-vod-desc {
+  display: grid;
+  gap: 10px;
+  padding: 14px 18px;
+  border-radius: 18px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+.sl-vod-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+.sl-vod-stats b {
+  color: var(--text);
+  font-weight: 600;
+}
+.sl-vod-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.sl-vod-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.sl-vod-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: var(--soft);
+  font-size: 12.5px;
+  color: var(--text);
+}
+a.sl-vod-chip:hover {
+  background: var(--hover);
+}
+.sl-vod-tag {
+  font-size: 12.5px;
+  color: var(--primary);
+}
+.sl-vod-desc-text {
+  margin: 0;
+  white-space: pre-wrap;
+  font-size: 14px;
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.sl-vod-desc.open .sl-vod-desc-text {
+  display: block;
+}
+.sl-vod-more {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 20px;
+  margin: 4px 0 0;
+}
+.sl-vod-more dt {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-family: inherit;
+}
+.sl-vod-more dd {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  color: var(--text);
+  font-family: inherit;
+}
+.sl-vod-more-btn {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sl-vod-side {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  height: min(720px, calc(100vh - 110px));
+  padding: 0;
+  overflow: hidden;
+}
+.sl-vod.theater .sl-vod-side {
+  position: static;
+  height: 560px;
+}
+.sl-vod-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.sl-vod-tabs button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.sl-vod-tabs button.on {
+  background: var(--soft);
+  color: var(--text);
+}
+.sl-vod-tabs button span {
+  padding: 0 7px;
+  border-radius: 99px;
+  font-size: 11.5px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.sl-replay-chat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.sl-replay-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 10px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sl-replay-msg {
+  padding: 4px 6px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  word-wrap: break-word;
+}
+.sl-replay-msg:hover {
+  background: var(--soft);
+}
+.sl-replay-msg b {
+  margin-right: 6px;
+  font-weight: 600;
+}
+.sl-replay-time {
+  margin-right: 6px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-subtle);
+  font: inherit;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.sl-replay-time:hover {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.sl-replay-empty {
+  margin: auto;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 20px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 13.5px;
+}
+.sl-replay-empty p {
+  margin: 0;
+}
+.sl-replay-foot {
+  padding: 8px 14px 10px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-subtle);
+}
+.sl-replay-chat .sl-chat-jump {
+  bottom: 46px;
+}
+.sl-upnext {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px;
+}
+.sl-upnext-auto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 8px 12px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 6px;
+  cursor: pointer;
+}
+.sl-upnext-auto span {
+  display: grid;
+}
+.sl-upnext-auto b {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.sl-upnext-auto small {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.sl-upnext ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sl-upnext-item {
+  display: flex;
+  gap: 10px;
+  padding: 6px;
+  border-radius: 12px;
+  color: var(--text);
+}
+.sl-upnext-item:hover {
+  background: var(--hover);
+}
+.sl-upnext-thumb.sl-thumb {
+  position: relative;
+  flex: none;
+  width: 150px;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.sl-upnext-meta {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+}
+.sl-upnext-meta b {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.sl-upnext-meta small {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.sl-upnext-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+}
+.sl-upnext-overlay .sl-muted {
+  color: rgba(255, 255, 255, 0.75);
+}
+.sl-upnext-overlay-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 460px;
+}
+.sl-upnext-overlay-card span:last-child {
+  display: grid;
+}
+.sl-upnext-overlay-card small {
+  color: rgba(255, 255, 255, 0.7);
+}
+.sl-share {
+  display: grid;
+  gap: 14px;
+}
+.sl-share-link {
+  display: flex;
+  gap: 8px;
+}
+.sl-share-link .sl-input {
+  flex: 1;
+  min-width: 0;
+}
+@media (max-width: 1200px) {
+  .sl-vod-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sl-vod-side {
+    position: static;
+    height: 520px;
+  }
+}
+@media (max-width: 640px) {
+  .sl-vod-theater span {
+    display: none;
+  }
+  .sl-vod-more {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sl-upnext-thumb.sl-thumb {
+    width: 120px;
+  }
+}
+
+/* ---------- Live rewind (DVR) bar ---------- */
+.sl-vplayer .sl-dvr {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 54px;
+  z-index: 3;
+  height: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+.sl-vplayer .media-skin[data-controls-visible] .sl-dvr,
+.sl-vplayer .sl-dvr:hover,
+.sl-vplayer .sl-dvr.dragging {
+  opacity: 1;
+  pointer-events: auto;
+}
+.sl-dvr-label {
+  flex: none;
+  min-width: 48px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+}
+.sl-dvr-label.live {
+  background: var(--live);
+}
+.sl-dvr-track {
+  position: relative;
+  flex: 1;
+  height: 20px;
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+}
+.sl-dvr-rail,
+.sl-dvr-fill {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  height: 5px;
+  border-radius: 99px;
+  transform: translateY(-50%);
+  transition: height 0.12s ease;
+}
+.sl-dvr-rail {
+  right: 0;
+  background: rgba(255, 255, 255, 0.3);
+}
+.sl-dvr-fill {
+  background: var(--live);
+}
+.sl-dvr-track:hover .sl-dvr-rail,
+.sl-dvr-track:hover .sl-dvr-fill,
+.sl-dvr.dragging .sl-dvr-rail,
+.sl-dvr.dragging .sl-dvr-fill {
+  height: 8px;
+}
+.sl-dvr-thumb {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--live);
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.25);
+  transform: translate(-50%, -50%);
+}
+.sl-dvr-track:focus-visible .sl-dvr-thumb {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.sl-dvr-tip {
+  position: absolute;
+  bottom: 22px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.8);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.sl-vplayer.sl-dvr-on .media-live-button:before {
+  background-color: rgba(255, 255, 255, 0.45) !important;
+}
+.sl-vplayer.sl-dvr-on.sl-at-live .media-live-button:before {
+  background-color: var(--live) !important;
+}
+.sl-vplayer.sl-dvr-on:not(.sl-at-live) .media-live-button {
+  cursor: pointer;
+}
+
+/* ---------- Player menus (settings, quality, speed) ----------
+   The skin styles these with zero-specificity :where() rules, which the global `* { padding: 0 }`
+   reset overrides, so the rows collapsed. These rules restore and refine them. */
+.sl-vplayer .media-menu-popup {
+  min-width: 232px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(18, 18, 20, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: #fff;
+  overflow: hidden;
+}
+.sl-vplayer .media-menu-content {
+  padding: 6px;
+}
+.sl-vplayer .media-menu-item,
+.sl-vplayer .media-menu-trigger-item,
+.sl-vplayer .media-menu-radio-item,
+.sl-vplayer .media-menu-checkbox-item,
+.sl-vplayer .media-menu-back-item {
+  min-height: 38px;
+  padding: 8px 12px;
+  gap: 10px;
+  border-radius: 9px;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: #fff;
+}
+.sl-vplayer .media-menu-item:where(:focus-visible, [aria-expanded='true'], [data-highlighted]),
+.sl-vplayer
+  .media-menu-trigger-item:where(:focus-visible, [aria-expanded='true'], [data-highlighted]),
+.sl-vplayer .media-menu-radio-item:where(:focus-visible, [data-highlighted]),
+.sl-vplayer .media-menu-back-item:where(:focus-visible, [data-highlighted]) {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+  color: #fff !important;
+}
+.sl-vplayer .media-menu-trigger-item-icon,
+.sl-vplayer .media-menu-radio-item-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  opacity: 0.85;
+}
+.sl-vplayer .media-menu-hint,
+.sl-vplayer .media-menu-hint-label {
+  margin-left: auto;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.62);
+}
+.sl-vplayer .media-menu-forward-chevron,
+.sl-vplayer .media-menu-back-chevron {
+  flex: none;
+  opacity: 0.6;
+}
+.sl-vplayer .media-menu-back-item {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.sl-vplayer .media-menu-separator {
+  height: 1px;
+  margin: 4px 6px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.sl-vplayer .media-menu-radio-item[aria-checked='true'],
+.sl-vplayer .media-menu-radio-item[data-checked] {
+  color: var(--primary) !important;
+}
+.sl-vplayer .media-menu-item-indicator {
+  color: var(--primary);
+}
+.sl-vplayer .media-menu-badge {
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.14);
+}
+/* Control buttons: same subtle wash while a menu is open. */
+.sl-vplayer .media-button[aria-expanded='true'] {
+  background-color: rgba(255, 255, 255, 0.14) !important;
+  color: #fff !important;
+}
+/* Don't let the live rewind bar sit on top of an open menu. */
+.sl-vplayer .media-skin:has(.media-menu-popup) .sl-dvr {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+.sl-vplayer .media-menu-radio-item[aria-checked='true'] svg {
+  color: var(--primary);
+}

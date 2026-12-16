@@ -13,6 +13,8 @@ import type {
   FollowingEntry,
   ViewerHeartbeatResponse,
   ModeratorEntry,
+  ChatReplayPage,
+  RecordingViewerState,
   AdminDashboard,
   ReportPage,
   ReportPriority,
@@ -540,7 +542,15 @@ export const api = {
   },
 
   recordings: {
-    list: async (q: { creator?: string; streamId?: string; limit?: number } = {}) => {
+    list: async (
+      q: {
+        creator?: string;
+        streamId?: string;
+        category?: string;
+        exclude?: string;
+        limit?: number;
+      } = {}
+    ) => {
       const params = new URLSearchParams();
       for (const [k, v] of Object.entries(q)) if (v !== undefined) params.set(k, String(v));
       const qs = params.toString();
@@ -556,9 +566,35 @@ export const api = {
           `/recordings/history?limit=${limit}`
         )
       ).data.recordings,
-    markWatched: async (id: string) => {
-      await api.post(`/recordings/${id}/watch`);
+    markWatched: async (id: string, progressSeconds?: number) => {
+      await api.post(
+        `/recordings/${id}/watch`,
+        progressSeconds === undefined ? undefined : { progressSeconds }
+      );
     },
+    view: async (id: string) =>
+      (await api.post<{ success: true; data: { viewCount: number } }>(`/recordings/${id}/view`))
+        .data.viewCount,
+    like: async (id: string, liked: boolean) =>
+      (
+        await request<{ success: true; data: { liked: boolean; likeCount: number } }>(
+          `/recordings/${id}/like`,
+          { method: liked ? 'PUT' : 'DELETE' }
+        )
+      ).data,
+    chat: async (id: string, from = 0, limit = 300) =>
+      (
+        await api.get<{ success: true; data: ChatReplayPage }>(
+          `/recordings/${id}/chat?from=${from}&limit=${limit}`
+        )
+      ).data,
+    getWithViewer: async (id: string) =>
+      (
+        await api.get<{
+          success: true;
+          data: { recording: RecordingDTO; viewer: RecordingViewerState | null };
+        }>(`/recordings/${id}`)
+      ).data,
     clearHistory: async () => {
       await api.delete('/recordings/history');
     },

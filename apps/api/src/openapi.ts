@@ -239,7 +239,13 @@ const schemas: Record<string, Schema> = {
     playbackUrl: nullable(str({ format: 'uri' })),
     thumbnailUrl: nullable(str({ format: 'uri' })),
     isMature: bool,
-    paidPromotion: bool
+    paidPromotion: bool,
+    description: nullable(str()),
+    tags: arr(str()),
+    language: nullable(str()),
+    viewCount: int(),
+    likeCount: int(),
+    peakViewers: int()
   }),
   AnalyticsTotals: obj({
     broadcasts: int(),
@@ -1022,6 +1028,60 @@ const paths: Record<string, Record<string, Op>> = {
       responses: { '200': ok(obj({ cleared: int() })), ...unauthorized }
     })
   },
+  '/recordings/{id}/view': {
+    post: op({
+      summary: 'Count a view (once per viewer or IP every 6 hours)',
+      tags: ['Recordings'],
+      security: optionalAuth,
+      parameters: [id],
+      responses: { '200': ok(obj({ viewCount: int() })), '404': err('Not found') }
+    })
+  },
+  '/recordings/{id}/like': {
+    put: op({
+      summary: 'Like a replay',
+      tags: ['Recordings'],
+      security: auth,
+      parameters: [id],
+      responses: { '200': ok(obj({ liked: bool, likeCount: int() })), ...unauthorized }
+    }),
+    delete: op({
+      summary: 'Remove your like',
+      tags: ['Recordings'],
+      security: auth,
+      parameters: [id],
+      responses: { '200': ok(obj({ liked: bool, likeCount: int() })), ...unauthorized }
+    })
+  },
+  '/recordings/{id}/chat': {
+    get: op({
+      summary: 'Chat replay: messages from the broadcast, timed against the recording',
+      tags: ['Recordings'],
+      security: optionalAuth,
+      parameters: [
+        id,
+        query('from', int({ minimum: 0 }), 'Seconds from the start'),
+        query('limit', int({ minimum: 1, maximum: 500 }))
+      ],
+      responses: {
+        '200': ok(
+          obj({
+            messages: arr(
+              obj({
+                id: uuid,
+                offsetSeconds: { type: 'number' },
+                user: obj({ id: uuid, username: str(), role: str() }),
+                body: str()
+              })
+            ),
+            nextFrom: nullable({ type: 'number' }),
+            total: int()
+          })
+        ),
+        '404': err('Not found')
+      }
+    })
+  },
   '/recordings/{id}/watch': {
     post: op({
       summary: 'Record that you played a replay',
@@ -1053,11 +1113,19 @@ const paths: Record<string, Record<string, Op>> = {
   },
   '/recordings/{id}': {
     get: op({
-      summary: 'Get a recording',
+      summary: 'Get a recording (plus your like and resume point when signed in)',
       tags: ['Recordings'],
       security: optionalAuth,
       parameters: [id],
-      responses: { '200': ok(obj({ recording: ref('Recording') })), '404': err('Not found') }
+      responses: {
+        '200': ok(
+          obj({
+            recording: ref('Recording'),
+            viewer: nullable(obj({ liked: bool, resumeAt: nullable(int()) }))
+          })
+        ),
+        '404': err('Not found')
+      }
     }),
     patch: op({
       summary: 'Publish or hide',

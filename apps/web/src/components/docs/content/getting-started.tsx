@@ -59,6 +59,45 @@ export const gettingStartedSections = (l: Legal): DocSection[] => [
     )
   },
   {
+    id: 'rewind',
+    title: 'Rewind a live stream',
+    body: (
+      <p>
+        Missed something? Drag the bar above the player controls to go back up to 20 minutes. The
+        time behind live shows next to it. Press <b>LIVE</b> to jump back to the live moment: its
+        dot is red when you&apos;re live and grey when you&apos;re behind.
+      </p>
+    )
+  },
+  {
+    id: 'replays',
+    title: 'Watching replays',
+    body: (
+      <ul>
+        <li>
+          <b>Chat replay</b> plays the original live chat alongside the video. Click a timestamp to
+          jump to that moment.
+        </li>
+        <li>
+          StreamLine remembers where you stopped and <b>resumes</b> there next time. Your sidebar
+          shows what you watched recently.
+        </li>
+        <li>
+          <b>Share</b> can start the link at the current time (it adds <code>?t=</code> to the
+          link).
+        </li>
+        <li>
+          <b>Like</b> replays you enjoyed, switch to <b>Theater</b> for a bigger player, and turn{' '}
+          <b>Autoplay</b> on or off in <i>Up next</i>.
+        </li>
+        <li>
+          Keyboard: Space or K to play/pause, ← → (or J/L) to seek, 0–9 to jump, M to mute, F for
+          fullscreen.
+        </li>
+      </ul>
+    )
+  },
+  {
     id: 'follow',
     title: 'Follow channels and get notified',
     body: (
