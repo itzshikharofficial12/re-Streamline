@@ -18,14 +18,20 @@ const stateKey = (username: string) => `ladder:${username}`;
 const redis = new Redis(config.redisUrl, { maxRetriesPerRequest: 1 });
 redis.on('error', (err) => log(`[redis] ${err.message}`));
 
-function spawnLadder(username: string, renditions: Rendition[], hasAudio: boolean): RunningProcess {
+function spawnLadder(
+  username: string,
+  renditions: Rendition[],
+  hasAudio: boolean,
+  sourceFps?: number | null
+): RunningProcess {
   const args = buildFfmpegArgs({
     input: inputFor(username),
     outDir: dirFor(username),
     renditions,
     hasAudio,
     segmentSeconds: config.segmentSeconds,
-    playlistSize: config.playlistSize
+    playlistSize: config.playlistSize,
+    sourceFps
   });
   const child = spawn(config.ffmpegPath, args, { stdio: ['ignore', 'ignore', 'pipe'] });
   child.stderr.on('data', (chunk: Buffer) => {

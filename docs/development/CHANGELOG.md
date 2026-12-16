@@ -98,6 +98,39 @@ This file records every meaningful technical and architectural change made to St
   - Liked replays are limited to the 48 most recent, with no paging.
   - "Most watched" uses lifetime replay views.
 
+### 2026-12-16 — Fix replays much shorter than the broadcast (bogus frame rate after reconnect)
+
+- **Type:** Bug fix / Media (transcoder, recorder)
+- **Status:** Unit-tested and FFmpeg-args smoke-tested locally. Not yet verified with a live OBS reconnect. The running `streamline-transcoder` container still has the old code until it is rebuilt.
+- **Symptom:** A broadcast of about 10.5 minutes (recording `600cceac…`, 2026-12-14 16:13–16:23 UTC) produced a replay of 308 s. The 720p rung held only 126 s.
+- **Investigation (real data):**
+  - Transcoder logs show the source reconnected three times, alternating between 720p and 540p, which made four FFmpeg runs.
+  - On runs 2 and 3, libx264 reported `MB rate … > level limit`. The values work out to exactly **90000 fps** for 480p, 720p and 360p, together with `More than 100000 frames duplicated`.
+  - The ladder set no output frame rate, so FFmpeg used the RTP 90 kHz clock it guessed for the RTSP input. It duplicated thousands of frames per input second and fell far behind real time.
+  - Runs 2 and 3 (about 4.8 min of broadcast) produced **one** segment between them. That footage was never encoded and cannot be recovered.
+  - MinIO playlists confirm this: 480p/360p have 63 + 1 + 90 segments of 2.0 s each with two discontinuities, and 720p has 63 segments.
+  - Secondary issue: when the source dropped to 540p, the 720p rung stopped. The replay master still listed 720p, which was only 126 s long, so a player picking 720p showed an even shorter replay.
+- **Changes made in this task:**
+  - `services/media/transcoder/src/probe.ts`:
+    - Probes `avg_frame_rate` and `r_frame_rate`.
+    - New `parseFrameRate` treats anything outside 1–120 fps (such as `90000/1` or `0/0`) as unknown.
+  - `services/media/transcoder/src/ladder.ts`:
+    - New `outputFrameRate`: the source rate capped at 60, or 30 when unknown.
+    - `buildFfmpegArgs` always passes an explicit output `-r`.
+  - `services/media/transcoder/src/worker.ts` and `src/index.ts`: pass the probed frame rate to `spawnLadder`, and log it.
+  - `services/media/transcoder/src/recorder.ts`:
+    - Re-reads the master playlist after each FFmpeg restart and collects variants from every run.
+    - On finalize, rewrites `master.m3u8` and reports `renditions` using only rungs that cover the whole recording. New helpers: `completeRenditions` (at least 90 % of the longest rung, or within 10 s of it), `parseMasterVariants` and `buildMasterPlaylist`.
+  - Tests: `tests/ladder.test.ts` (frame-rate guards, `-r` placement), `tests/recorder.test.ts` (720p→540p rung drop, final master), `tests/worker.test.ts` (probe mock).
+- **Validation:**
+  - `npm test` in `services/media/transcoder`: 24 passed, 0 failed.
+  - `npm run typecheck` and `npm run lint` pass.
+  - Ran the generated ladder args with FFmpeg 9.1 inside `streamline-transcoder` on a 10 s 60 fps synthetic file: exit 0, 2 s segments on all three rungs, output 30/1 fps.
+- **Known limitations / follow-ups:**
+  - Footage lost in past recordings cannot be restored. Recording `600cceac…` still has its old master playlist, which lists the 126 s 720p rung.
+  - Each reconnect still restarts FFmpeg, so a 15–20 s gap per reconnect remains in the replay, matching the live gap.
+  - The rung set still follows the current source height. A replay that switches between 720p and 540p sources is published without the 720p rung.
+
 ### 2026-12-16 — Home at "/", pre-launch landing removed
 
 - **Type:** Frontend / Routing / Cleanup

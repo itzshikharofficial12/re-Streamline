@@ -27,6 +27,21 @@ export function pickRenditions(sourceHeight: number | null): Rendition[] {
   return [{ name: `${even}p`, height: even, videoKbps: lowest.videoKbps }];
 }
 
+/** Default and maximum output frame rate of the ladder. */
+export const DEFAULT_FPS = 30;
+export const MAX_FPS = 60;
+
+/**
+ * The ladder's constant output frame rate. It must never come from FFmpeg's own guess: after a
+ * reconnect an RTSP input can be guessed at 90000 fps (the RTP clock), and FFmpeg then
+ * duplicates thousands of frames per second of input, falls far behind real time and
+ * produces almost no segments (live stalls, replays lose those minutes).
+ */
+export function outputFrameRate(sourceFps: number | null | undefined): number {
+  if (!sourceFps || !Number.isFinite(sourceFps) || sourceFps < 1) return DEFAULT_FPS;
+  return Math.min(MAX_FPS, Math.round(sourceFps * 1000) / 1000);
+}
+
 export interface LadderArgsOptions {
   input: string;
   outDir: string;
@@ -34,6 +49,8 @@ export interface LadderArgsOptions {
   hasAudio: boolean;
   segmentSeconds: number;
   playlistSize: number;
+  /** Probed source frame rate; see outputFrameRate. */
+  sourceFps?: number | null;
 }
 
 /** Builds the FFmpeg arguments that turn one live input into a multi-rendition HLS ladder. */
@@ -62,6 +79,9 @@ export function buildFfmpegArgs(o: LadderArgsOptions): string[] {
   });
 
   args.push(
+    // Explicit constant output rate (see outputFrameRate).
+    '-r',
+    String(outputFrameRate(o.sourceFps)),
     '-c:v',
     'libx264',
     '-preset',

@@ -1,6 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildFfmpegArgs, countSegments, pickRenditions, usernameFromPath } from '../src/ladder.ts';
+import {
+  buildFfmpegArgs,
+  countSegments,
+  outputFrameRate,
+  pickRenditions,
+  usernameFromPath
+} from '../src/ladder.ts';
+import { parseFrameRate } from '../src/probe.ts';
 
 describe('ladder', () => {
   it('pickRenditions never upscales', () => {
@@ -73,5 +80,26 @@ describe('ladder', () => {
     assert.equal(usernameFromPath('live/alice_01'), 'alice_01');
     assert.equal(usernameFromPath('live/../etc'), null);
     assert.equal(usernameFromPath('other/alice'), null);
+  });
+
+  it('never trusts a bogus source frame rate (RTP 90 kHz clock after a reconnect)', () => {
+    assert.equal(parseFrameRate('30/1'), 30);
+    assert.ok(Math.abs(parseFrameRate('30000/1001')! - 29.97) < 0.001);
+    assert.equal(parseFrameRate('90000/1'), null);
+    assert.equal(parseFrameRate('0/0'), null);
+    assert.equal(parseFrameRate(undefined), null);
+    assert.equal(outputFrameRate(null), 30);
+    assert.equal(outputFrameRate(30000 / 1001), 29.97);
+    assert.equal(outputFrameRate(120), 60);
+    const args = buildFfmpegArgs({
+      input: 'x',
+      outDir: '/o',
+      renditions: pickRenditions(720),
+      hasAudio: true,
+      segmentSeconds: 2,
+      playlistSize: 6
+    });
+    assert.equal(args[args.indexOf('-r') + 1], '30', 'explicit output rate even when unknown');
+    assert.ok(args.indexOf('-r') > args.indexOf('-i'), '-r is an output option');
   });
 });
