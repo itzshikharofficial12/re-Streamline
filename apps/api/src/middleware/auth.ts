@@ -11,6 +11,8 @@ declare global {
   namespace Express {
     interface Request {
       user?: SafeUser;
+      /** Sign-in session (refresh-token family) of the access token. */
+      sessionId?: string;
     }
   }
 }
@@ -60,6 +62,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
 
     // 4. Attach safe user to request context
     req.user = toSafeUser(user);
+    req.sessionId = typeof payload.sid === 'string' ? payload.sid : undefined;
 
     next();
   } catch (err: unknown) {

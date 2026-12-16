@@ -12,6 +12,7 @@ import { CHAT_MESSAGE_MAX_LENGTH } from '@streamline/validation';
 import { Check, Info, MoreHorizontal, Shield, X } from 'lucide-react';
 import { api, ApiError } from '../../lib/api';
 import { useChat } from '../../lib/chat';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSession } from '../../lib/session';
 import { Icon } from './Icon';
 import { ReportDialog } from './ReportDialog';
@@ -104,6 +105,25 @@ export function ChatPanel({
 }) {
   const { user, loading } = useSession();
   const chat = useChat(streamId, loading ? undefined : (user?.id ?? null));
+  const qc = useQueryClient();
+  // People you blocked (Settings → Privacy) are hidden from your view of every chat.
+  const { data: blocks } = useQuery({
+    queryKey: ['account', 'blocks'],
+    queryFn: api.account.blocks,
+    enabled: !!user
+  });
+  const blocked = new Set((blocks ?? []).map((b) => b.username));
+  const visibleMessages = blocked.size
+    ? chat.messages.filter((m) => !blocked.has(m.user.username))
+    : chat.messages;
+  const blockUser = async (username: string) => {
+    try {
+      qc.setQueryData(['account', 'blocks'], await api.account.block(username));
+      toast.success(`Blocked @${username}. You won't see their messages.`);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Could not block this user');
+    }
+  };
   const [draft, setDraft] = useState('');
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [reportId, setReportId] = useState<string | null>(null);
@@ -288,13 +308,13 @@ export function ChatPanel({
       )}
 
       <div className="sl-chat-list" ref={listRef} onScroll={onScroll} role="log" aria-live="polite">
-        {chat.messages.length === 0 ? (
+        {visibleMessages.length === 0 ? (
           <div className="sl-chat-empty">
             <Icon name="msg" size={26} />
             <p>{open ? 'No messages yet. Say hi!' : 'Chat opens when the stream is live.'}</p>
           </div>
         ) : (
-          chat.messages.map((m) => {
+          visibleMessages.map((m) => {
             const it = items(m);
             const showMenu = it.canDelete || (!!user && !it.own) || (canMod && !it.own);
             return (
@@ -372,6 +392,9 @@ export function ChatPanel({
                         <>
                           {(it.canDelete || canMod) && <MenuSeparator />}
                           <MenuItem onSelect={() => setReportId(m.id)}>Report message</MenuItem>
+                          <MenuItem onSelect={() => void blockUser(m.user.username)}>
+                            Block @{m.user.username}
+                          </MenuItem>
                         </>
                       )}
                     </Menu>

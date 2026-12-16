@@ -1,4 +1,4 @@
-import type { SafeUser, UserRole } from '@streamline/types';
+import type { ProfileLink, SafeUser, UserRole } from '@streamline/types';
 import { config } from '../config/env.js';
 
 export interface UserRow {
@@ -12,6 +12,20 @@ export interface UserRow {
   role: UserRole;
   createdAt: Date;
   updatedAt: Date;
+  links?: unknown;
+  usernameChangedAt?: Date | null;
+}
+
+/** Stored JSON -> clean list of links. */
+export function toLinks(v: unknown): ProfileLink[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .filter(
+      (l): l is ProfileLink =>
+        !!l && typeof l === 'object' && typeof l.label === 'string' && typeof l.url === 'string'
+    )
+    .slice(0, 5)
+    .map((l) => ({ label: l.label, url: l.url }));
 }
 
 /** Public URL for an object served through the media origin's /img/ path. */
@@ -30,6 +44,8 @@ export function toSafeUser(u: UserRow): SafeUser {
     emailVerified: u.emailVerifiedAt !== null,
     role: u.role,
     createdAt: u.createdAt.toISOString(),
-    updatedAt: u.updatedAt.toISOString()
+    updatedAt: u.updatedAt.toISOString(),
+    links: toLinks(u.links),
+    usernameChangedAt: u.usernameChangedAt?.toISOString() ?? null
   };
 }

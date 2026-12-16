@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import { signupSchema, loginSchema } from '@streamline/validation';
-import { authService, AuthenticationError } from './auth.service.js';
+import { authService, AuthenticationError, type SessionMeta } from './auth.service.js';
 import { config } from '../../config/env.js';
 import { accountService } from '../account/account.service.js';
 import { reportError } from '../../lib/monitoring.js';
@@ -47,6 +47,11 @@ export function clearAuthCookies(res: Response) {
   });
 }
 
+/** Device details for the sessions list. */
+export function sessionMeta(req: Request): SessionMeta {
+  return { userAgent: req.get('user-agent') ?? undefined, ip: req.ip ?? undefined };
+}
+
 export class AuthController {
   async signup(req: Request, res: Response): Promise<void> {
     try {
@@ -63,7 +68,7 @@ export class AuthController {
         return;
       }
 
-      const result = await authService.signup(parsed.data);
+      const result = await authService.signup(parsed.data, sessionMeta(req));
       setAuthCookies(res, result.accessToken, result.refreshToken);
       // Verification email is best effort: signup must not fail if mail is down.
       void accountService
@@ -114,7 +119,7 @@ export class AuthController {
         return;
       }
 
-      const result = await authService.login(parsed.data);
+      const result = await authService.login(parsed.data, sessionMeta(req));
       setAuthCookies(res, result.accessToken, result.refreshToken);
 
       res.status(200).json({

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import type { ChannelProfile, RecordingDTO } from '@streamline/types';
@@ -94,13 +95,28 @@ export default function ChannelPage() {
             </span>
             <div style={{ paddingBottom: 6 }}>
               <h2 style={{ fontSize: 22, fontWeight: 600, letterSpacing: '-0.02em' }}>
-                {channel.username}
+                {channel.displayName || channel.username}
               </h2>
               <div className="sl-muted" style={{ marginTop: 4 }}>
-                {formatViewers(channel.followerCount)} follower
+                @{channel.username} · {formatViewers(channel.followerCount)} follower
                 {channel.followerCount === 1 ? '' : 's'} · {formatViewers(channel.followingCount)}{' '}
                 following · joined {new Date(channel.createdAt).toLocaleDateString()}
               </div>
+              {channel.bio && <p className="sl-channel-bio">{channel.bio}</p>}
+              {channel.links.length > 0 && (
+                <div className="sl-channel-links">
+                  {channel.links.map((l) => (
+                    <a
+                      key={l.url}
+                      href={l.url}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow ugc"
+                    >
+                      <ExternalLink size={13} /> {l.label}
+                    </a>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
           <div className="sl-row" style={{ paddingBottom: 6 }}>

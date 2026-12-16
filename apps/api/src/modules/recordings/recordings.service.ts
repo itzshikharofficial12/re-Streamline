@@ -1,4 +1,5 @@
 import { prisma, Prisma } from '@streamline/database';
+import { mergePreferences } from '@streamline/types';
 import type {
   ChatReplayPage,
   ChatRole,
@@ -133,6 +134,12 @@ export class RecordingsService {
    */
   async markWatched(id: string, userId: string, progressSeconds?: number): Promise<void> {
     const row = await this.viewable(id, userId);
+    const me = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { preferences: true }
+    });
+    // History paused (Settings → Privacy): don't record what they watch.
+    if (mergePreferences(me?.preferences).privacy.historyPaused) return;
     const progress =
       progressSeconds === undefined
         ? undefined

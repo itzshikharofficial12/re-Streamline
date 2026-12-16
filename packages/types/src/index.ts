@@ -45,6 +45,85 @@ export interface SafeUser {
   role: UserRole;
   createdAt: string;
   updatedAt: string;
+  /** Links shown on the channel page (max 5). */
+  links: ProfileLink[];
+  /** When the username was last changed (changes allowed every 30 days). */
+  usernameChangedAt: string | null;
+}
+
+export interface ProfileLink {
+  label: string;
+  url: string;
+}
+
+export type VideoQualityPreference = 'auto' | '1080p' | '720p' | '480p' | '360p';
+
+/** Per-user settings that follow the account across devices. */
+export interface UserPreferences {
+  notifications: {
+    /** A channel you follow goes live (per-channel bells also apply). */
+    live: { inApp: boolean; email: boolean };
+    newFollower: { inApp: boolean; email: boolean };
+    recordingReady: { inApp: boolean; email: boolean };
+    /** Occasional product news and tips. */
+    productEmail: boolean;
+  };
+  playback: {
+    quality: VideoQualityPreference;
+    autoplayNext: boolean;
+  };
+  privacy: {
+    /** Stop adding replays to "Recently watched". */
+    historyPaused: boolean;
+  };
+}
+
+export const DEFAULT_PREFERENCES: UserPreferences = {
+  notifications: {
+    live: { inApp: true, email: false },
+    newFollower: { inApp: true, email: false },
+    recordingReady: { inApp: true, email: true },
+    productEmail: false
+  },
+  playback: { quality: 'auto', autoplayNext: true },
+  privacy: { historyPaused: false }
+};
+
+/** Fills missing keys with defaults (stored JSON may be partial or older). */
+export function mergePreferences(stored: unknown): UserPreferences {
+  const s = (stored && typeof stored === 'object' ? stored : {}) as Partial<UserPreferences>;
+  const n = (s.notifications ?? {}) as Partial<UserPreferences['notifications']>;
+  const d = DEFAULT_PREFERENCES;
+  return {
+    notifications: {
+      live: { ...d.notifications.live, ...(n.live ?? {}) },
+      newFollower: { ...d.notifications.newFollower, ...(n.newFollower ?? {}) },
+      recordingReady: { ...d.notifications.recordingReady, ...(n.recordingReady ?? {}) },
+      productEmail: n.productEmail ?? d.notifications.productEmail
+    },
+    playback: { ...d.playback, ...(s.playback ?? {}) },
+    privacy: { ...d.privacy, ...(s.privacy ?? {}) }
+  };
+}
+
+/** One signed-in device (a refresh-token family). */
+export interface SessionDTO {
+  id: string;
+  browser: string;
+  os: string;
+  device: 'desktop' | 'mobile' | 'tablet';
+  /** Partially hidden, e.g. "203.0.113.x". */
+  ip: string | null;
+  createdAt: string;
+  lastActiveAt: string;
+  current: boolean;
+}
+
+export interface BlockedUserDTO {
+  username: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+  blockedAt: string;
 }
 
 /**
@@ -170,6 +249,7 @@ export interface ChannelProfile {
   liveStream: StreamDTO | null;
   /** Public streams scheduled for the future, soonest first (up to 6). */
   upcoming: StreamDTO[];
+  links: ProfileLink[];
 }
 
 export interface FollowResult {
@@ -180,6 +260,8 @@ export interface FollowResult {
 export interface FollowingEntry {
   username: string;
   followedAt: string;
+  /** Live notifications on for this channel (the bell). */
+  notify: boolean;
   liveStream: { id: string; title: string } | null;
 }
 

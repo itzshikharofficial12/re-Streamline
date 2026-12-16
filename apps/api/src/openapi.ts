@@ -72,7 +72,9 @@ const schemas: Record<string, Schema> = {
     email: str({ format: 'email' }),
     username: str(),
     createdAt: dateTime,
-    updatedAt: dateTime
+    updatedAt: dateTime,
+    links: arr(obj({ label: str(), url: str() })),
+    usernameChangedAt: nullable(dateTime)
   }),
   Category: obj({ id: uuid, slug: str(), name: str() }),
   StreamStatus: { type: 'string', enum: ['OFFLINE', 'STARTING', 'LIVE', 'ENDED'] },
@@ -452,10 +454,131 @@ const paths: Record<string, Record<string, Op>> = {
   },
   '/account': {
     delete: op({
-      summary: 'Delete your account and its data',
+      summary: 'Delete your account, its data and stored files (password required)',
       tags: ['Auth'],
       security: auth,
-      responses: { '200': ok(obj({ deleted: bool })), ...unauthorized }
+      requestBody: json(obj({ password: str() })),
+      responses: {
+        '200': ok(obj({ deleted: bool })),
+        '400': err('Wrong password'),
+        ...unauthorized
+      }
+    })
+  },
+  '/account/sessions': {
+    get: op({
+      summary: 'Signed-in devices (browser, OS, partly hidden IP, last active, current)',
+      tags: ['Auth'],
+      security: auth,
+      responses: { '200': ok(obj({ sessions: arr({ type: 'object' }) })), ...unauthorized }
+    })
+  },
+  '/account/sessions/revoke-others': {
+    post: op({
+      summary: 'Sign out every other device',
+      tags: ['Auth'],
+      security: auth,
+      responses: { '200': ok(obj({ revoked: int() })), ...unauthorized }
+    })
+  },
+  '/account/sessions/{id}': {
+    delete: op({
+      summary: 'Sign out one device',
+      tags: ['Auth'],
+      security: auth,
+      parameters: [id],
+      responses: {
+        '200': ok(obj({ revoked: bool, current: bool })),
+        '404': err('Not found'),
+        ...unauthorized
+      }
+    })
+  },
+  '/account/username': {
+    patch: op({
+      summary: 'Change your username (every 30 days, not while live)',
+      tags: ['Auth'],
+      security: auth,
+      requestBody: json(obj({ username: str() })),
+      responses: {
+        '200': ok(obj({ user: ref('User') })),
+        '409': err('Taken or live'),
+        '429': err('Changed less than 30 days ago'),
+        ...unauthorized
+      }
+    })
+  },
+  '/account/email': {
+    post: op({
+      summary: 'Start an email change (confirmation link sent to the new address)',
+      tags: ['Auth'],
+      security: auth,
+      requestBody: json(obj({ email: str({ format: 'email' }), password: str() })),
+      responses: {
+        '200': ok(obj({ message: str() })),
+        '400': err('Wrong password'),
+        '409': err('Email taken'),
+        ...unauthorized
+      }
+    })
+  },
+  '/auth/confirm-email-change': {
+    post: op({
+      summary: 'Confirm an email change with the emailed token',
+      tags: ['Auth'],
+      requestBody: json(obj({ token: str() })),
+      responses: { '200': ok(obj({ message: str() })), '400': err('Invalid or expired') }
+    })
+  },
+  '/account/preferences': {
+    get: op({
+      summary: 'Notification, playback and privacy preferences',
+      tags: ['Auth'],
+      security: auth,
+      responses: { '200': ok({ type: 'object' }), ...unauthorized }
+    }),
+    patch: op({
+      summary: 'Update preferences (partial)',
+      tags: ['Auth'],
+      security: auth,
+      requestBody: json({ type: 'object' }),
+      responses: { '200': ok({ type: 'object' }), '400': err('Invalid'), ...unauthorized }
+    })
+  },
+  '/account/blocks': {
+    get: op({
+      summary: 'Users you blocked',
+      tags: ['Auth'],
+      security: auth,
+      responses: { '200': ok(obj({ blocks: arr({ type: 'object' }) })), ...unauthorized }
+    })
+  },
+  '/account/blocks/{username}': {
+    put: op({
+      summary: 'Block a user (removes their follow; hides their chat for you)',
+      tags: ['Auth'],
+      security: auth,
+      parameters: [username],
+      responses: {
+        '200': ok(obj({ blocks: arr({ type: 'object' }) })),
+        '404': err('Not found'),
+        ...unauthorized
+      }
+    }),
+    delete: op({
+      summary: 'Unblock a user',
+      tags: ['Auth'],
+      security: auth,
+      parameters: [username],
+      responses: { '200': ok(obj({ blocks: arr({ type: 'object' }) })), ...unauthorized }
+    })
+  },
+  '/account/export': {
+    get: op({
+      summary: 'Download all your data as JSON',
+      tags: ['Auth'],
+      security: auth,
+      responses: { '200': { description: 'application/json attachment' }, ...unauthorized }
     })
   },
   '/account/profile': {
@@ -677,6 +800,14 @@ const paths: Record<string, Record<string, Op>> = {
         '400': err('Cannot follow yourself'),
         ...unauthorized
       }
+    }),
+    patch: op({
+      summary: 'Turn go-live notifications for a followed channel on or off (the bell)',
+      tags: ['Channels'],
+      security: auth,
+      parameters: [username],
+      requestBody: json(obj({ notify: bool })),
+      responses: { '200': ok(obj({ notify: bool })), '404': err('Not following'), ...unauthorized }
     }),
     delete: op({
       summary: 'Unfollow (idempotent)',

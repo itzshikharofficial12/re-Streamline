@@ -1,12 +1,15 @@
 import { prisma, Prisma } from '@streamline/database';
 import {
   NOTIFICATIONS_CHANNEL,
+  mergePreferences,
   type NotificationDTO,
   type NotificationListResponse,
   type NotificationPushEvent,
   type RecordingDTO
 } from '@streamline/types';
 import { getRedis, redisReady } from '../../lib/redis.js';
+import { actionEmail, sendMail } from '../../lib/mailer.js';
+import { config } from '../../config/env.js';
 
 const include = { actor: { select: { username: true } } } satisfies Prisma.NotificationInclude;
 type Row = Prisma.NotificationGetPayload<{ include: typeof include }>;
@@ -45,6 +48,28 @@ async function push(userIds: string[], notification: NotificationPushEvent['noti
   }
 }
 
+/** Best-effort notification emails (respecting each user's email preferences upstream). */
+async function emailMany(
+  to: string[],
+  subject: string,
+  o: { heading: string; body: string; action: string; path: string }
+): Promise<void> {
+  for (const addr of to.slice(0, 5000)) {
+    await sendMail({
+      to: addr,
+      subject,
+      ...actionEmail({
+        heading: o.heading,
+        body: o.body,
+        action: o.action,
+        url: `${config.frontendUrl}${o.path}`,
+        footer:
+          'You get this email because of your notification settings. Change them in Settings → Notifications.'
+      })
+    }).catch(() => undefined);
+  }
+}
+
 /** Do not re-notify followers if the same stream went live again within this window. */
 const LIVE_DEDUPE_MS = 30 * 60 * 1000;
 
@@ -66,10 +91,23 @@ export async function onStreamLive(streamId: string): Promise<number> {
     select: { id: true }
   });
   if (recent) return 0;
-  const followers = await prisma.follow.findMany({
-    where: { followingId: stream.userId },
-    select: { followerId: true }
+  // Only followers with this channel's bell on; then each follower's own preferences.
+  const rows = await prisma.follow.findMany({
+    where: { followingId: stream.userId, notify: true },
+    select: { followerId: true, follower: { select: { email: true, preferences: true } } }
   });
+  const withPrefs = rows.map((r) => ({ ...r, prefs: mergePreferences(r.follower.preferences) }));
+  const followers = withPrefs.filter((r) => r.prefs.notifications.live.inApp);
+  const emailTo = withPrefs
+    .filter((r) => r.prefs.notifications.live.email)
+    .map((r) => r.follower.email);
+  if (emailTo.length)
+    void emailMany(emailTo, `${stream.user.username} is live: ${stream.title}`, {
+      heading: `${stream.user.username} is live`,
+      body: stream.title,
+      action: 'Watch now',
+      path: `/watch/${stream.id}`
+    });
   if (followers.length === 0) return 0;
   const createdAt = new Date();
   await prisma.notification.createMany({
@@ -103,6 +141,20 @@ export async function onNewFollower(followerId: string, creatorId: string): Prom
     select: { username: true }
   });
   if (!follower) return;
+  const creator = await prisma.user.findUnique({
+    where: { id: creatorId },
+    select: { email: true, preferences: true }
+  });
+  const prefs = mergePreferences(creator?.preferences).notifications.newFollower;
+  if (prefs.email && creator) {
+    void emailMany([creator.email], `${follower.username} started following you`, {
+      heading: 'You have a new follower',
+      body: `${follower.username} started following your StreamLine channel.`,
+      action: 'View their channel',
+      path: `/channel/${follower.username}`
+    });
+  }
+  if (!prefs.inApp) return;
   const n = await prisma.notification.create({
     data: { userId: creatorId, type: 'NEW_FOLLOWER', actorId: followerId },
     include
@@ -111,6 +163,20 @@ export async function onNewFollower(followerId: string, creatorId: string): Prom
 }
 
 export async function onRecordingReady(recording: RecordingDTO): Promise<void> {
+  const creator = await prisma.user.findUnique({
+    where: { id: recording.creator.id },
+    select: { email: true, preferences: true }
+  });
+  const prefs = mergePreferences(creator?.preferences).notifications.recordingReady;
+  if (prefs.email && creator) {
+    void emailMany([creator.email], `Your replay “${recording.title}” is ready`, {
+      heading: 'Your replay is ready',
+      body: `“${recording.title}” is saved in all qualities. You can publish, hide or share it from Creator Studio.`,
+      action: 'Open replay',
+      path: `/vod/${recording.id}`
+    });
+  }
+  if (!prefs.inApp) return;
   const n = await prisma.notification.create({
     data: {
       userId: recording.creator.id,

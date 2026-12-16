@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { followNotifySchema } from '@streamline/validation';
 import { usernameSchema } from '@streamline/validation';
 import { StreamError } from '../streams/streams.service.js';
 import { usersService } from './users.service.js';
@@ -48,6 +49,27 @@ export class UsersController {
       res.json({ success: true, data: await usersService.follow(req.user!.id, name) });
     } catch (err) {
       fail(res, err, 'follow');
+    }
+  }
+
+  async setNotify(req: Request, res: Response): Promise<void> {
+    const name = username(req, res);
+    if (!name) return;
+    const parsed = followNotifySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Send { notify: boolean }' }
+      });
+      return;
+    }
+    try {
+      res.json({
+        success: true,
+        data: await usersService.setNotify(req.user!.id, name, parsed.data.notify)
+      });
+    } catch (err) {
+      fail(res, err, 'notify');
     }
   }
 

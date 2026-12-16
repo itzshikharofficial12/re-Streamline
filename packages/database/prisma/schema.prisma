@@ -32,6 +32,11 @@ model User {
   suspensionReason   String?   @map("suspension_reason")
   suspendedById      String?   @map("suspended_by_id")
   termsAcceptedAt    DateTime? @map("terms_accepted_at")
+  /// Viewer preferences (notifications, playback, privacy) as JSON; see UserPreferences.
+  preferences        Json      @default("{}")
+  /// Up to 5 { label, url } links shown on the channel page.
+  links              Json      @default("[]")
+  usernameChangedAt  DateTime? @map("username_changed_at")
   role               UserRole  @default(USER)
   createdAt          DateTime  @default(now()) @map("created_at")
   updatedAt          DateTime  @updatedAt @map("updated_at")
@@ -67,6 +72,8 @@ model User {
   accountAppeals     AccountAppeal[]       @relation("AccountAppealUser")
   watchHistory       WatchHistory[]
   recordingLikes     RecordingLike[]
+  blocksMade         UserBlock[]           @relation("Blocker")
+  blocksReceived     UserBlock[]           @relation("Blocked")
   reportsAssigned    Report[]              @relation("ReportAssignee")
 
   @@map("users")
@@ -83,6 +90,8 @@ model RefreshSession {
   replacedBy  String?   @map("replaced_by")
   createdAt   DateTime  @default(now()) @map("created_at")
   lastUsedAt  DateTime? @map("last_used_at")
+  userAgent   String?   @map("user_agent")
+  ip          String?
 
   @@index([userId])
   @@index([familyId])
@@ -193,6 +202,8 @@ model Follow {
   followingId String   @map("following_id")
   following   User     @relation("Following", fields: [followingId], references: [id], onDelete: Cascade)
   createdAt   DateTime @default(now()) @map("created_at")
+  /// Notify the follower when this channel goes live (the "bell").
+  notify      Boolean  @default(true)
 
   @@id([followerId, followingId])
   @@index([followingId])
@@ -458,6 +469,7 @@ model Notification {
 enum AuthTokenType {
   EMAIL_VERIFY
   PASSWORD_RESET
+  EMAIL_CHANGE
 
   @@map("auth_token_type")
 }
@@ -471,6 +483,8 @@ model AuthToken {
   tokenHash String        @unique @map("token_hash")
   expiresAt DateTime      @map("expires_at")
   usedAt    DateTime?     @map("used_at")
+  /// Extra data for the token (e.g. the new address for EMAIL_CHANGE).
+  payload   String?
   createdAt DateTime      @default(now()) @map("created_at")
 
   @@index([userId, type])
@@ -632,4 +646,17 @@ model RecordingLike {
   @@id([userId, recordingId])
   @@index([recordingId])
   @@map("recording_likes")
+}
+
+/// A user blocking another: the blocked user can't follow them and is hidden from their chat.
+model UserBlock {
+  blockerId String   @map("blocker_id")
+  blocker   User     @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockedId String   @map("blocked_id")
+  blocked   User     @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("user_blocks")
 }

@@ -198,23 +198,34 @@ live, reconnecting, offline, ended) matter most on the Watch and Studio screens.
 - Unread markers and mark as read.
 - **Empty state:** "You're all caught up."
 
-### 16. Settings (`/settings`)
+### 16. Settings (`/settings`, `/settings/<section>`)
 
-- **Email verification prompt** (only while unverified), with a **Resend email** button.
-- **Profile**
-  - **Avatar upload** and **remove**.
-  - **Display name** and **bio** (up to 300 characters).
-  - Username and email, shown read-only.
-  - **Save profile** button.
-- **Stream key:** for OBS. Generate or regenerate, shown once, with copy.
-- **Change password:** current and new password.
-- **Sessions:** **Sign out** on this device, and **Sign out everywhere** (ends every
-  session).
-- **Delete account:** permanent, with confirmation.
+A left section nav (horizontal tabs on mobile) with six sections:
 
----
+- **Account:**
+  - Profile: photo (upload/remove), display name, bio and up to 5 links shown on the channel page; a "Save" with unsaved-changes state.
+  - Username: change every 30 days, not while live; warns that the OBS path changes.
+  - Email: verified state; change by password, with a confirmation link to the new address and a warning to the old one.
+  - Member since.
+- **Security:**
+  - Password change with a strength meter, confirmation and show/hide.
+  - **Where you're signed in:** browser, OS and device icon, partly hidden IP, last active, "This device". Sign out one device or all others.
+  - **Delete account:** type your username plus your password; it also removes stored files; link to download your data first.
+- **Notifications:**
+  - In-app / Email matrix for live streams, new followers and replay ready.
+  - Moderation and account notices are always on; product news email is opt-in.
+  - **Channel bells:** turn live notifications on or off per followed channel.
+- **Playback:**
+  - Theme (Dark / Light / System).
+  - Default quality (Auto, 1080p–360p) applied by the player; autoplay next replay.
+  - Keyboard shortcuts reference.
+- **Privacy & data:**
+  - Pause or clear watch history.
+  - **Blocked users:** they can't follow you, and their chat is hidden from you. You can also block someone from the chat ⋯ menu.
+  - Download your data (JSON); privacy policy link.
+- **Channel:** channel link with copy, Studio shortcuts, stream key generate/rotate with copy, OBS guide link.
 
-## Creator pages
+The account preferences sync across devices. The channel page shows the display name, bio and links.
 
 ### 17. Creator Studio dashboard (`/studio`)
 

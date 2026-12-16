@@ -30,6 +30,8 @@ export interface AccessTokenPayload extends JWTPayload {
   email: string;
   username: string;
   tokenPurpose: 'access';
+  /** The sign-in session (refresh-token family) this token belongs to. */
+  sid?: string;
 }
 
 export interface SignTokenOptions {
@@ -49,7 +51,7 @@ export interface VerifyTokenOptions {
  * Sign a short-lived JWT access token
  */
 export async function signAccessToken(
-  claims: { userId: string; email: string; username: string },
+  claims: { userId: string; email: string; username: string; sessionId?: string },
   options: SignTokenOptions
 ): Promise<string> {
   const secretKey = new TextEncoder().encode(options.secret);
@@ -60,7 +62,8 @@ export async function signAccessToken(
   return new SignJWT({
     email: claims.email,
     username: claims.username,
-    tokenPurpose: 'access'
+    tokenPurpose: 'access',
+    ...(claims.sessionId ? { sid: claims.sessionId } : {})
   })
     .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
     .setSubject(claims.userId)

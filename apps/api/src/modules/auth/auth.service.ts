@@ -20,6 +20,12 @@ export interface AuthResult {
   refreshToken: string;
 }
 
+/** Device details stored with a sign-in session (shown in Settings → Security). */
+export interface SessionMeta {
+  userAgent?: string;
+  ip?: string;
+}
+
 export class AuthenticationError extends Error {
   constructor(
     public readonly code: string,
@@ -47,7 +53,7 @@ export class AuthService {
   /**
    * Register a new user and establish a session
    */
-  async signup(input: SignupInput): Promise<AuthResult> {
+  async signup(input: SignupInput, meta: SessionMeta = {}): Promise<AuthResult> {
     // 1. Check for existing user with same email or username
     const existing = await prisma.user.findFirst({
       where: {
@@ -91,13 +97,13 @@ export class AuthService {
       await prisma.staffInvite.delete({ where: { id: invite.id } }).catch(() => undefined);
 
     // 4. Generate tokens and session
-    return this.createSession(user);
+    return this.createSession(user, meta);
   }
 
   /**
    * Authenticate an existing user with email and password
    */
-  async login(input: LoginInput): Promise<AuthResult> {
+  async login(input: LoginInput, meta: SessionMeta = {}): Promise<AuthResult> {
     const user = await prisma.user.findUnique({
       where: { email: input.email }
     });
@@ -133,7 +139,7 @@ export class AuthService {
       });
     }
 
-    return this.createSession(user);
+    return this.createSession(user, meta);
   }
 
   /** Statement of reasons for a suspended account (only after the password is verified). */
@@ -268,7 +274,10 @@ export class AuthService {
             userId: session.userId,
             hashedToken: newHashedToken,
             familyId: session.familyId,
-            expiresAt: newExpiresAt
+            expiresAt: newExpiresAt,
+            userAgent: session.userAgent,
+            ip: session.ip,
+            lastUsedAt: now
           }
         });
 
@@ -277,7 +286,8 @@ export class AuthService {
           {
             userId: session.user.id,
             email: session.user.email,
-            username: session.user.username
+            username: session.user.username,
+            sessionId: session.familyId
           },
           config.jwt
         );
@@ -319,7 +329,7 @@ export class AuthService {
   /**
    * Private helper to issue tokens and save a new refresh session
    */
-  async createSession(user: UserRow): Promise<AuthResult> {
+  async createSession(user: UserRow, meta: SessionMeta = {}): Promise<AuthResult> {
     const rawRefreshToken = generateRefreshToken();
     const hashedToken = hashRefreshToken(rawRefreshToken);
     const familyId = crypto.randomUUID();
@@ -333,7 +343,9 @@ export class AuthService {
         userId: user.id,
         hashedToken,
         familyId,
-        expiresAt
+        expiresAt,
+        userAgent: meta.userAgent?.slice(0, 400) ?? null,
+        ip: meta.ip ?? null
       }
     });
 
@@ -342,7 +354,8 @@ export class AuthService {
       {
         userId: user.id,
         email: user.email,
-        username: user.username
+        username: user.username,
+        sessionId: familyId
       },
       config.jwt
     );

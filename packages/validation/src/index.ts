@@ -311,7 +311,20 @@ export const changePasswordSchema = z.object({
 export const updateProfileSchema = z
   .object({
     displayName: z.string().trim().max(50).nullable(),
-    bio: z.string().trim().max(300).nullable()
+    bio: z.string().trim().max(300).nullable(),
+    links: z
+      .array(
+        z.object({
+          label: z.string().trim().min(1, 'Give the link a name').max(30),
+          url: z
+            .string()
+            .trim()
+            .max(300)
+            .url('Enter a full URL, e.g. https://example.com')
+            .refine((u) => /^https?:\/\//i.test(u), 'Links must start with http:// or https://')
+        })
+      )
+      .max(5, 'Up to 5 links')
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' });
@@ -488,3 +501,45 @@ export const auditQuerySchema = z.object({
   before: z.string().uuid().optional(),
   limit: z.coerce.number().int().min(1).max(500).default(50)
 });
+
+/**
+ * Settings
+ */
+export const changeUsernameSchema = z.object({ username: usernameSchema });
+
+export const changeEmailSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(1, 'Enter your password').max(200)
+});
+
+export const confirmEmailChangeSchema = z.object({ token: z.string().min(10).max(200) });
+
+export const deleteAccountSchema = z.object({
+  password: z.string().min(1, 'Enter your password').max(200)
+});
+
+const channelPrefs = z.object({ inApp: z.boolean(), email: z.boolean() }).partial();
+
+export const preferencesSchema = z
+  .object({
+    notifications: z
+      .object({
+        live: channelPrefs,
+        newFollower: channelPrefs,
+        recordingReady: channelPrefs,
+        productEmail: z.boolean()
+      })
+      .partial(),
+    playback: z
+      .object({
+        quality: z.enum(['auto', '1080p', '720p', '480p', '360p']),
+        autoplayNext: z.boolean()
+      })
+      .partial(),
+    privacy: z.object({ historyPaused: z.boolean() }).partial()
+  })
+  .partial()
+  .strict();
+export type PreferencesInput = z.infer<typeof preferencesSchema>;
+
+export const followNotifySchema = z.object({ notify: z.boolean() });
