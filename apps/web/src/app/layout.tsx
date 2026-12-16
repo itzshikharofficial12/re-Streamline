@@ -18,8 +18,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: 'Streamline',
-  description: 'Browser-based live video streaming platform',
+  title: 'StreamLine — live streaming from your browser',
+  description:
+    'Watch creators live, chat in real time, catch up on replays, and go live straight from your browser.',
   icons: {
     icon: '/favicon.svg'
   }

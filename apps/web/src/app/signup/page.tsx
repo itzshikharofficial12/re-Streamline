@@ -151,7 +151,7 @@ export default function SignupPage() {
         console.debug('[Signup] Registration succeeded. Redirecting to /dashboard...');
       }
 
-      router.push('/discover');
+      router.push('/');
     } catch (err: unknown) {
       if (process.env.NODE_ENV !== 'production') {
         console.error(

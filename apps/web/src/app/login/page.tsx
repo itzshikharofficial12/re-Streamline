@@ -81,7 +81,7 @@ export default function LoginPage() {
         console.debug('[Login] Login successful. Redirecting to /dashboard...');
       }
 
-      router.push('/discover');
+      router.push('/');
     } catch (err: unknown) {
       if (process.env.NODE_ENV !== 'production') {
         console.error('[Login] Authentication failure:', err instanceof Error ? err.message : err);

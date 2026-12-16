@@ -130,7 +130,7 @@ export function DocsShell({ children }: { children: ReactNode }) {
           >
             {navOpen ? <X size={18} /> : <Menu size={18} />}
           </button>
-          <Link href="/discover" className="sl-docs-back">
+          <Link href="/" className="sl-docs-back">
             <ArrowLeft size={16} />
             <span>Back to StreamLine</span>
           </Link>

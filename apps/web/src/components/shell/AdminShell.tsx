@@ -185,7 +185,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             <Clapperboard size={20} />
             Creator Studio
           </Link>
-          <Link href="/discover" className="sl-nav-item">
+          <Link href="/" className="sl-nav-item">
             <ArrowLeft size={20} />
             Back to StreamLine
           </Link>

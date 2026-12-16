@@ -196,7 +196,7 @@ export function ComingSoon({
         ))}
       </ul>
       <div>
-        <Link href="/discover" className="sl-btn">
+        <Link href="/" className="sl-btn">
           Back to Discover
         </Link>
       </div>
