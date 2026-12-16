@@ -15,9 +15,9 @@
 ![License](https://img.shields.io/badge/license-TBD-71717a?labelColor=1d1d20)
 
 <p>
-  <a href="#-quick-start"><b>Quick start</b></a> ·
-  <a href="#-features"><b>Features</b></a> ·
-  <a href="#-architecture"><b>Architecture</b></a> ·
+  <a href="#quick-start"><b>Quick start</b></a> ·
+  <a href="#features"><b>Features</b></a> ·
+  <a href="#architecture"><b>Architecture</b></a> ·
   <a href="docs/README.md"><b>Docs</b></a> ·
   <a href="CONTRIBUTING.md"><b>Contributing</b></a>
 </p>
@@ -26,7 +26,7 @@
 
 <br/>
 
-## ✨ Why StreamLine
+## Why StreamLine
 
 Most "streaming" demos stop at a video player. StreamLine covers the **whole path a live broadcast
 takes**: ingest, transcoding, delivery, chat, moderation, recording and analytics. It's built with
@@ -35,48 +35,48 @@ an afternoon.
 
 <br/>
 
-## 🎬 Features
+## Features
 
 <table>
   <tr>
     <td width="33%" valign="top">
-      <h4>📡 Go live in the browser</h4>
+      <h4>Go live in the browser</h4>
       Camera and mic over <b>WebRTC (WHIP)</b>, with nothing to install. OBS and other RTMP encoders work too.
     </td>
     <td width="33%" valign="top">
-      <h4>🎞️ Adaptive playback</h4>
+      <h4>Adaptive playback</h4>
       FFmpeg ladder (720p · 480p · 360p) as <b>HLS</b>, live rewind, signed live URLs, theatre mode.
     </td>
     <td width="33%" valign="top">
-      <h4>⏺️ Replays</h4>
+      <h4>Replays</h4>
       Every broadcast is recorded, with <b>chat replay</b>, resume, likes, views and up next.
     </td>
   </tr>
   <tr>
     <td valign="top">
-      <h4>💬 Real-time chat</h4>
+      <h4>Real-time chat</h4>
       Slow mode, followers-only, <b>AutoMod</b> review queue, Shield Mode, mods and VIPs, timeouts and bans with reasons.
     </td>
     <td valign="top">
-      <h4>📺 Channels &amp; discovery</h4>
+      <h4>Channels &amp; discovery</h4>
       Banners, tabs, liked replays (opt-in), follow with go-live alerts, categories, search, following feed.
     </td>
     <td valign="top">
-      <h4>🎛️ Creator Studio</h4>
+      <h4>Creator Studio</h4>
       Control-room stream manager, scheduling, thumbnails, <b>analytics</b>, recordings, a full moderation suite.
     </td>
   </tr>
   <tr>
     <td valign="top">
-      <h4>🛡️ Admin console</h4>
+      <h4>Admin console</h4>
       Report triage, suspensions and appeals, live oversight, staff roles, <b>audit log</b>, platform settings.
     </td>
     <td valign="top">
-      <h4>👤 Accounts</h4>
+      <h4>Accounts</h4>
       Email verification, sessions, notification preferences, privacy controls, data export, account deletion.
     </td>
     <td valign="top">
-      <h4>📚 Help centre</h4>
+      <h4>Help centre</h4>
       Built-in <code>/docs</code> with user guides, Terms, Privacy and Community Guidelines.
     </td>
   </tr>
@@ -86,7 +86,7 @@ an afternoon.
 
 <br/>
 
-## 🚀 Quick start
+## Quick start
 
 > **You need:** Node.js 24 · pnpm 9 (`corepack enable`) · Docker with Compose v2.
 > Details in [requirements](docs/getting-started/REQUIREMENTS.md).
@@ -113,7 +113,7 @@ pnpm create-admin you@example.com yourname --super
 pnpm dev                  # web :3000 · API :4000 · realtime :4002
 ```
 
-Open **http://localhost:3000**, log in and hit **Go live** 🎥
+Open **http://localhost:3000**, log in and hit **Go live**.
 
 | Where                | URL                        |
 | -------------------- | -------------------------- |
@@ -126,19 +126,19 @@ Open **http://localhost:3000**, log in and hit **Go live** 🎥
 
 <br/>
 
-## 🏗️ Architecture
+## Architecture
 
 **Live video**: from camera to viewers, and into replays
 
 ```mermaid
 flowchart LR
-  B["🎥 Browser<br/>Creator Studio"] -->|WebRTC / WHIP| M["MediaMTX<br/>ingest"]
-  O["🖥️ OBS"] -->|RTMP| M
+  B["Browser<br/>Creator Studio"] -->|WebRTC / WHIP| M["MediaMTX<br/>ingest"]
+  O["OBS"] -->|RTMP| M
   M -->|RTSP| T["Transcoder<br/>FFmpeg ladder"]
   T -->|live HLS| H["HLS origin<br/>nginx"]
   T -->|replay| S3[("MinIO / S3")]
   S3 --> H
-  H -->|720p · 480p · 360p| V["👀 Viewers"]
+  H -->|720p · 480p · 360p| V["Viewers"]
   classDef accent fill:#5fe0bf,stroke:#0f9f7f,color:#141416
   class M,T,H accent
 ```
@@ -147,7 +147,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  U["🧑 Browser"] <-->|pages| W["Web<br/>Next.js"]
+  U["Browser"] <-->|pages| W["Web<br/>Next.js"]
   W <-->|REST| A["API<br/>Express"]
   U <-->|chat · WebSocket| R["Realtime<br/>Socket.IO"]
   A --> P[("PostgreSQL")]
@@ -181,7 +181,7 @@ Deep dives: [services & ports](docs/architecture/SERVICES.md) ·
 
 <br/>
 
-## 🧰 Tech stack
+## Tech stack
 
 <p>
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white"/>
@@ -221,7 +221,7 @@ Deep dives: [services & ports](docs/architecture/SERVICES.md) ·
 
 <br/>
 
-## 📁 Repository
+## Repository
 
 ```text
 apps/
@@ -243,23 +243,23 @@ docker-compose.prod.yml      Production stack
 
 <br/>
 
-## 📖 Documentation
+## Documentation
 
-|     | Guide                                                      | For                                  |
-| --- | ---------------------------------------------------------- | ------------------------------------ |
-| 🧾  | [Requirements](docs/getting-started/REQUIREMENTS.md)       | What you need before installing      |
-| ⚙️  | [Installation](docs/getting-started/INSTALLATION.md)       | Local setup, first admin, going live |
-| 🩺  | [Troubleshooting](docs/getting-started/TROUBLESHOOTING.md) | Fixes for common problems            |
-| 🛠️  | [Development guide](docs/development/DEVELOPMENT.md)       | Repo layout, migrations, tests       |
-| 🧩  | [Services & ports](docs/architecture/SERVICES.md)          | What every container does            |
-| 🚢  | [Deployment](docs/deployment/DEPLOYMENT.md)                | Running it in production             |
-| 📝  | [Change log](docs/development/CHANGELOG.md)                | Every change, newest first           |
+| Guide                                                      | For                                  |
+| ---------------------------------------------------------- | ------------------------------------ |
+| [Requirements](docs/getting-started/REQUIREMENTS.md)       | What you need before installing      |
+| [Installation](docs/getting-started/INSTALLATION.md)       | Local setup, first admin, going live |
+| [Troubleshooting](docs/getting-started/TROUBLESHOOTING.md) | Fixes for common problems            |
+| [Development guide](docs/development/DEVELOPMENT.md)       | Repo layout, migrations, tests       |
+| [Services & ports](docs/architecture/SERVICES.md)          | What every container does            |
+| [Deployment](docs/deployment/DEPLOYMENT.md)                | Running it in production             |
+| [Change log](docs/development/CHANGELOG.md)                | Every change, newest first           |
 
 <sub>Full index: <a href="docs/README.md"><code>docs/README.md</code></a></sub>
 
 <br/>
 
-## 📊 Project status
+## Project status
 
 **Pre-launch.** Everything above is implemented and covered by automated tests (API, realtime,
 auth, transcoder, web) that run in CI on every pull request.
@@ -271,7 +271,7 @@ auth, transcoder, web) that run in CI on every pull request.
 
 <br/>
 
-## 🤝 Contributing
+## Contributing
 
 Contributions are welcome! Start with **[`CONTRIBUTING.md`](CONTRIBUTING.md)** for the workflow,
 checks and pull-request rules. If you use an AI coding agent, it must follow
@@ -281,11 +281,11 @@ checks and pull-request rules. If you use an AI coding agent, it must follow
 feat: add stream scheduling      fix: handle publisher reconnect      docs: document the HLS pipeline
 ```
 
-## 🔒 Security
+## Security
 
 Never commit secrets. Report vulnerabilities **privately** to the maintainers, not in a public issue.
 
-## 📄 License
+## License
 
 To be decided. Until a license is added, all rights are reserved by the authors.
 
