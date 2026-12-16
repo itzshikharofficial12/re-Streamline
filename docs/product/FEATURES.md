@@ -160,10 +160,25 @@ live, reconnecting, offline, ended) matter most on the Watch and Studio screens.
 
 ### 12. Channel page (`/channel/[username]`)
 
-- Avatar, **display name**, **@username** and **bio**.
-- Follower count, **Follow** button and **Report channel** button.
-- **Live now** (the current stream, if live) or **Offline**.
-- **Replays** list, or "No replays yet."
+- **Header:** a banner image (uploaded in Settings → Channel; otherwise a flat colour), the avatar with a red ring and a LIVE tag while streaming, display name, a "StreamLine team" badge for staff, and @username · followers · replays · views. Below that, the bio (two lines, click to expand) and up to 3 links (with "+N more").
+- **Actions for viewers:** Follow; a live-notification bell once you follow; Share (the native share sheet, or copy the link); and a ⋯ menu with Report channel and Block.
+- **Actions for the owner:** Edit channel, Creator Studio and Go live. Hovering the banner shows "Add/Change banner".
+- **Tabs** (kept in `?tab=`):
+  - **Home:**
+    - A featured hero: the live stream when live, otherwise the latest replay.
+    - Upcoming streams.
+    - "Latest replays".
+    - "Most watched", once the channel has more than 8 replays.
+    - An empty state with a Go-live call to action for the owner.
+  - **Replays:** Latest / Popular / Oldest, title search, and "Show more".
+  - **Upcoming:** shown only when streams are scheduled.
+  - **Liked:** the replays the owner liked. It is always visible to the owner (with a privacy note). Others see it only if the owner turns on Settings → Privacy → "Show liked replays on my channel" (off by default). Hidden or private replays never appear.
+  - **About:**
+    - The full description.
+    - "Streams about": the top categories.
+    - All links.
+    - A stats panel: joined date, followers, total views, likes received, replays and hours streamed.
+- **Replay cards** on a channel show views and date, with no repeated creator name.
 
 ### 13. Replay / VOD (`/vod/[id]`)
 

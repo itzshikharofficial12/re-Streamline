@@ -65,7 +65,7 @@ server {
   }
 
   # Avatars and stream thumbnails (public objects in MinIO).
-  location ~ "^/img/((avatars|thumbnails)/[A-Za-z0-9_.-]+\.(png|jpg|webp))$" {
+  location ~ "^/img/((avatars|banners|thumbnails)/[A-Za-z0-9_.-]+\.(png|jpg|webp))$" {
     resolver 127.0.0.11 valid=30s ipv6=off;
     set $minio http://minio:9000;
     proxy_pass $minio/streamline-media/$1;

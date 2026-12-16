@@ -14,6 +14,7 @@ export interface UserRow {
   updatedAt: Date;
   links?: unknown;
   usernameChangedAt?: Date | null;
+  bannerKey?: string | null;
 }
 
 /** Stored JSON -> clean list of links. */
@@ -46,6 +47,7 @@ export function toSafeUser(u: UserRow): SafeUser {
     createdAt: u.createdAt.toISOString(),
     updatedAt: u.updatedAt.toISOString(),
     links: toLinks(u.links),
+    bannerUrl: imageUrl(u.bannerKey ?? null),
     usernameChangedAt: u.usernameChangedAt?.toISOString() ?? null
   };
 }

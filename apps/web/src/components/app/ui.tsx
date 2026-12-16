@@ -137,7 +137,14 @@ export function StreamCard({ stream }: { stream: StreamDTO }) {
   );
 }
 
-export function RecordingCard({ recording }: { recording: RecordingDTO }) {
+export function RecordingCard({
+  recording,
+  hideCreator
+}: {
+  recording: RecordingDTO;
+  /** On a channel page the creator is obvious: show views and date only. */
+  hideCreator?: boolean;
+}) {
   return (
     <Link href={`/vod/${recording.id}`} className="sl-vcard">
       <div className="sl-thumb" style={thumbStyle(recording.streamId)}>
@@ -146,13 +153,19 @@ export function RecordingCard({ recording }: { recording: RecordingDTO }) {
         {recording.isMature && <span className="sl-badge sl-badge-mature sl-thumb-tr">18+</span>}
         <span className="sl-thumb-bl">{formatDuration(recording.durationSeconds)}</span>
       </div>
-      <div className="sl-vmeta">
-        <Avatar name={recording.creator.username} />
+      <div className={`sl-vmeta${hideCreator ? ' no-avatar' : ''}`}>
+        {!hideCreator && <Avatar name={recording.creator.username} />}
         <div>
           <b>{recording.title}</b>
           <small>
-            {recording.creator.username} · {new Date(recording.startedAt).toLocaleDateString()}
-            {recording.category ? ` · ${recording.category.name}` : ''}
+            {hideCreator ? '' : `${recording.creator.username} · `}
+            {formatViewers(recording.viewCount ?? 0)} view{recording.viewCount === 1 ? '' : 's'} ·{' '}
+            {new Date(recording.startedAt).toLocaleDateString(undefined, {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric'
+            })}
+            {recording.category && !hideCreator ? ` · ${recording.category.name}` : ''}
           </small>
         </div>
       </div>

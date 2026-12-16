@@ -368,6 +368,13 @@ export const api = {
       return res.data;
     },
 
+    likes: async (username: string, limit = 24): Promise<RecordingDTO[]> =>
+      (
+        await api.get<{ success: true; data: { recordings: RecordingDTO[] } }>(
+          `/users/${encodeURIComponent(username)}/likes?limit=${limit}`
+        )
+      ).data.recordings,
+
     setNotify: async (username: string, notify: boolean) =>
       (
         await api.patch<{ success: true; data: { notify: boolean } }>(
@@ -561,10 +568,13 @@ export const api = {
         category?: string;
         exclude?: string;
         limit?: number;
+        sort?: 'latest' | 'popular' | 'oldest';
+        q?: string;
       } = {}
     ) => {
       const params = new URLSearchParams();
-      for (const [k, v] of Object.entries(q)) if (v !== undefined) params.set(k, String(v));
+      for (const [k, v] of Object.entries(q))
+        if (v !== undefined && v !== '') params.set(k, String(v));
       const qs = params.toString();
       return (
         await api.get<{ success: true; data: RecordingListResponse }>(
@@ -841,6 +851,24 @@ export const api = {
         );
       return data.data.user;
     },
+    uploadBanner: async (file: File): Promise<SafeUser> => {
+      const res = await fetch(`${API_URL}/account/banner`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': file.type, 'X-Requested-With': 'XMLHttpRequest' },
+        body: file
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok)
+        throw new ApiError(
+          data?.error?.message ?? 'Upload failed',
+          data?.error?.code ?? 'UPLOAD_FAILED',
+          res.status
+        );
+      return data.data.user;
+    },
+    removeBanner: async () =>
+      (await api.delete<{ success: true; data: { user: SafeUser } }>('/account/banner')).data.user,
     removeAvatar: async () =>
       (await api.delete<{ success: true; data: { user: SafeUser } }>('/account/avatar')).data.user,
     deleteAccount: async (password: string) => {

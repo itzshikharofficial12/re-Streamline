@@ -55,6 +55,7 @@ async function consumeToken(token: string, type: TokenType) {
 }
 
 export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+export const BANNER_MAX_BYTES = 6 * 1024 * 1024;
 
 export class AccountService {
   async sendVerification(userId: string): Promise<void> {
@@ -477,7 +478,7 @@ export class AccountService {
     // Cascades to streams, chat, follows, recordings, history, notes and so on.
     await prisma.user.delete({ where: { id: userId } });
     // Best effort: files in object storage.
-    const keys = [user.avatarKey, ...streams.map((s) => s.thumbnailKey)].filter(
+    const keys = [user.avatarKey, user.bannerKey, ...streams.map((s) => s.thumbnailKey)].filter(
       (k): k is string => !!k
     );
     await Promise.all(keys.map((k) => deleteObject(k).catch(() => undefined)));
@@ -498,6 +499,28 @@ export class AccountService {
     const before = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
     const user = await prisma.user.update({ where: { id: userId }, data: { avatarKey: key } });
     if (before.avatarKey) await deleteObject(before.avatarKey).catch(() => undefined);
+    return toSafeUser(user);
+  }
+
+  /** Channel banner (wide image shown at the top of the channel page). */
+  async setBanner(userId: string, body: Uint8Array): Promise<SafeUser> {
+    if (body.byteLength === 0 || body.byteLength > BANNER_MAX_BYTES) {
+      throw new StreamError(400, 'INVALID_IMAGE', 'Banners must be an image up to 6 MB');
+    }
+    const type = imageType(body);
+    if (!type) throw new StreamError(400, 'INVALID_IMAGE', 'Use a PNG, JPEG or WebP image');
+    const key = `banners/${userId}-${Date.now()}.${type.ext}`;
+    await putObject(key, body, type.mime);
+    const before = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    const user = await prisma.user.update({ where: { id: userId }, data: { bannerKey: key } });
+    if (before.bannerKey) await deleteObject(before.bannerKey).catch(() => undefined);
+    return toSafeUser(user);
+  }
+
+  async removeBanner(userId: string): Promise<SafeUser> {
+    const before = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    const user = await prisma.user.update({ where: { id: userId }, data: { bannerKey: null } });
+    if (before.bannerKey) await deleteObject(before.bannerKey).catch(() => undefined);
     return toSafeUser(user);
   }
 

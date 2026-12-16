@@ -465,6 +465,37 @@ const paths: Record<string, Record<string, Op>> = {
       }
     })
   },
+  '/account/banner': {
+    put: op({
+      summary: 'Upload a channel banner (PNG/JPEG/WebP, up to 6 MB; raw image body)',
+      tags: ['Auth'],
+      security: auth,
+      responses: {
+        '200': ok(obj({ user: ref('User') })),
+        '400': err('Invalid image'),
+        ...unauthorized
+      }
+    }),
+    delete: op({
+      summary: 'Remove the channel banner',
+      tags: ['Auth'],
+      security: auth,
+      responses: { '200': ok(obj({ user: ref('User') })), ...unauthorized }
+    })
+  },
+  '/users/{username}/likes': {
+    get: op({
+      summary: 'Replays a channel liked (owner only, unless they made it public)',
+      tags: ['Channels'],
+      security: optionalAuth,
+      parameters: [username, query('limit', int({ minimum: 1, maximum: 60 }))],
+      responses: {
+        '200': ok(obj({ recordings: arr(ref('Recording')) })),
+        '403': err('Liked replays are private'),
+        '404': err('Not found')
+      }
+    })
+  },
   '/account/sessions': {
     get: op({
       summary: 'Signed-in devices (browser, OS, partly hidden IP, last active, current)',
@@ -1229,6 +1260,10 @@ const paths: Record<string, Record<string, Op>> = {
       parameters: [
         query('creator', str()),
         query('streamId', uuid),
+        query('category', str(), 'Category slug'),
+        query('exclude', uuid),
+        query('sort', { type: 'string', enum: ['latest', 'popular', 'oldest'] }),
+        query('q', str(), 'Title search'),
         query('limit', int({ minimum: 1, maximum: 50 }))
       ],
       responses: { '200': ok(obj({ recordings: arr(ref('Recording')), total: int() })) }

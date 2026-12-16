@@ -86,7 +86,7 @@ export async function ensurePublicMedia(): Promise<void> {
             Effect: 'Allow',
             Principal: { AWS: ['*'] },
             Action: ['s3:GetObject'],
-            Resource: ['recordings', 'avatars', 'thumbnails'].map(
+            Resource: ['recordings', 'avatars', 'banners', 'thumbnails'].map(
               (p) => `arn:aws:s3:::${bucket}/${p}/*`
             )
           }

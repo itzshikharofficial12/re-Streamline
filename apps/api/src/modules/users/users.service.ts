@@ -1,5 +1,12 @@
 import { prisma } from '@streamline/database';
-import type { ChannelProfile, FollowingEntry, FollowResult } from '@streamline/types';
+import {
+  mergePreferences,
+  type ChannelProfile,
+  type FollowingEntry,
+  type FollowResult,
+  type RecordingDTO
+} from '@streamline/types';
+import { recordingInclude, toRecordingDTO } from '../recordings/recordings.service.js';
 import { streamsService, StreamError } from '../streams/streams.service.js';
 import { imageUrl, toLinks } from '../../lib/user.js';
 import { onNewFollower } from '../notifications/notifications.service.js';
@@ -17,7 +24,10 @@ export class UsersService {
         displayName: true,
         bio: true,
         avatarKey: true,
-        links: true
+        bannerKey: true,
+        links: true,
+        role: true,
+        preferences: true
       }
     });
     if (!user) throw new StreamError(404, 'USER_NOT_FOUND', 'Channel not found');
@@ -27,6 +37,35 @@ export class UsersService {
   /** Public channel page data. */
   async getChannel(username: string, viewerId?: string): Promise<ChannelProfile> {
     const user = await this.findByUsername(username);
+    const publicReplay = {
+      userId: user.id,
+      status: 'READY' as const,
+      published: true,
+      stream: { visibility: 'PUBLIC' as const }
+    };
+    const [replays, views, likes, streamed, cats] = await Promise.all([
+      prisma.recording.count({ where: publicReplay }),
+      prisma.recording.aggregate({ where: publicReplay, _sum: { viewCount: true } }),
+      prisma.recordingLike.count({ where: { recording: publicReplay } }),
+      prisma.recording.aggregate({ where: publicReplay, _sum: { durationSeconds: true } }),
+      prisma.stream.groupBy({
+        by: ['categoryId'],
+        where: {
+          userId: user.id,
+          categoryId: { not: null },
+          startedAt: { not: null },
+          visibility: 'PUBLIC'
+        },
+        _count: { _all: true },
+        orderBy: { _count: { categoryId: 'desc' } },
+        take: 5
+      })
+    ]);
+    const catRows = await prisma.category.findMany({
+      where: { id: { in: cats.map((c) => c.categoryId!).filter(Boolean) } },
+      select: { id: true, slug: true, name: true }
+    });
+    const catById = new Map(catRows.map((c) => [c.id, c]));
     const [followerCount, followingCount, follow, live] = await Promise.all([
       prisma.follow.count({ where: { followingId: user.id } }),
       prisma.follow.count({ where: { followerId: user.id } }),
@@ -55,11 +94,45 @@ export class UsersService {
       followerCount,
       followingCount,
       isFollowing: !!follow,
+      notifyLive: follow ? follow.notify : null,
       isSelf: viewerId === user.id,
       liveStream: live ? await streamsService.getVisible(live.id, viewerId) : null,
       upcoming: await streamsService.listUpcoming(user.id),
-      links: toLinks(user.links)
+      links: toLinks(user.links),
+      bannerUrl: imageUrl(user.bannerKey),
+      stats: {
+        replays,
+        totalViews: views._sum.viewCount ?? 0,
+        totalLikes: likes,
+        streamedSeconds: streamed._sum.durationSeconds ?? 0
+      },
+      topCategories: cats
+        .map((c) => {
+          const cat = catById.get(c.categoryId!);
+          return cat ? { slug: cat.slug, name: cat.name, count: c._count._all } : null;
+        })
+        .filter((c): c is { slug: string; name: string; count: number } => !!c),
+      likesVisible: viewerId === user.id || mergePreferences(user.preferences).privacy.showLikes,
+      isStaff: user.role !== 'USER'
     };
+  }
+
+  /** Replays the channel owner liked (only if they made it public, or it's their own page). */
+  async likes(username: string, viewerId?: string, limit = 24): Promise<RecordingDTO[]> {
+    const user = await this.findByUsername(username);
+    if (viewerId !== user.id && !mergePreferences(user.preferences).privacy.showLikes) {
+      throw new StreamError(403, 'LIKES_PRIVATE', 'This channel keeps its liked replays private');
+    }
+    const rows = await prisma.recordingLike.findMany({
+      where: {
+        userId: user.id,
+        recording: { status: 'READY', published: true, stream: { visibility: { not: 'PRIVATE' } } }
+      },
+      orderBy: { createdAt: 'desc' },
+      take: Math.min(Math.max(limit, 1), 60),
+      include: { recording: { include: recordingInclude } }
+    });
+    return rows.map((r) => toRecordingDTO(r.recording));
   }
 
   /** Idempotent: following twice is not an error. */

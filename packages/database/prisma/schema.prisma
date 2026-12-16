@@ -25,6 +25,8 @@ model User {
   bio                String?
   /// Object-storage key of the current avatar image (avatars/...).
   avatarKey          String?   @map("avatar_key")
+  /// Object-storage key of the channel banner image (banners/...).
+  bannerKey          String?   @map("banner_key")
   /// Set by a platform admin: the account cannot sign in or broadcast.
   suspendedAt        DateTime? @map("suspended_at")
   suspendedUntil     DateTime? @map("suspended_until")
