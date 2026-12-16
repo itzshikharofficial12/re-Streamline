@@ -26,7 +26,8 @@ type HlsLike = {
 const SKIN_STYLE: CSSProperties = {
   width: '100%',
   aspectRatio: '16 / 9',
-  ['--media-accent-color' as string]: 'var(--primary)',
+  // Hover/highlight on buttons and menu rows: a subtle light wash, not a solid colour block.
+  ['--media-accent-color' as string]: 'rgba(255, 255, 255, 0.12)',
   ['--media-accent-text-color' as string]: '#fff',
   ['--media-border-radius' as string]: '0px',
   ['--media-font-family' as string]: 'var(--font-geist-sans), Inter, system-ui, sans-serif',

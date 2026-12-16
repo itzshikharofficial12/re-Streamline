@@ -14,6 +14,19 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-16 — Player settings menu polish
+
+- **Type:** Frontend / UX
+- **Status:** Validated locally. Branch `feat/vod-viewer`.
+- **Problem.** The player's settings menu (Quality / Speed) had collapsed rows about 20 px tall with no padding, the highlighted row was a solid mint block with white text, and the settings button turned into a mint square.
+  - Cause 1: the skin styles menus with zero-specificity `:where()` rules, which the global `* { padding: 0 }` reset in `globals.css` overrides.
+  - Cause 2: our skin variables set `--media-accent-color` to mint.
+- **Fix:**
+  - `VideoPlayer` uses a subtle white wash (`rgba(255,255,255,.12)`) as the accent.
+  - `app.css` restyles the player menus: frosted dark panel with a 14 px radius, 38 px rows with padding, icon sizing, muted values, a separator under the back row, a subtle highlight, mint for the selected option and its check, and a subtle state for open control buttons.
+  - The live rewind bar hides while a menu is open.
+- **Validation:** headless Chrome on a replay. Settings rows measure 38 px (Quality "Auto (720p)", Speed "1×"). The Quality submenu lists Auto/360p/480p/720p with Auto checked. Screenshots checked.
+
 ### 2026-12-16 — Live rewind (DVR) bar and a working "LIVE" jump
 
 - **Type:** Feature / Media / Frontend

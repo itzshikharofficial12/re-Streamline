@@ -7517,3 +7517,96 @@ a.sl-vod-chip:hover {
 .sl-vplayer.sl-dvr-on:not(.sl-at-live) .media-live-button {
   cursor: pointer;
 }
+
+/* ---------- Player menus (settings, quality, speed) ----------
+   The skin styles these with zero-specificity :where() rules, which the global `* { padding: 0 }`
+   reset overrides, so the rows collapsed. These rules restore and refine them. */
+.sl-vplayer .media-menu-popup {
+  min-width: 232px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(18, 18, 20, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: #fff;
+  overflow: hidden;
+}
+.sl-vplayer .media-menu-content {
+  padding: 6px;
+}
+.sl-vplayer .media-menu-item,
+.sl-vplayer .media-menu-trigger-item,
+.sl-vplayer .media-menu-radio-item,
+.sl-vplayer .media-menu-checkbox-item,
+.sl-vplayer .media-menu-back-item {
+  min-height: 38px;
+  padding: 8px 12px;
+  gap: 10px;
+  border-radius: 9px;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: #fff;
+}
+.sl-vplayer .media-menu-item:where(:focus-visible, [aria-expanded='true'], [data-highlighted]),
+.sl-vplayer
+  .media-menu-trigger-item:where(:focus-visible, [aria-expanded='true'], [data-highlighted]),
+.sl-vplayer .media-menu-radio-item:where(:focus-visible, [data-highlighted]),
+.sl-vplayer .media-menu-back-item:where(:focus-visible, [data-highlighted]) {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+  color: #fff !important;
+}
+.sl-vplayer .media-menu-trigger-item-icon,
+.sl-vplayer .media-menu-radio-item-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  opacity: 0.85;
+}
+.sl-vplayer .media-menu-hint,
+.sl-vplayer .media-menu-hint-label {
+  margin-left: auto;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.62);
+}
+.sl-vplayer .media-menu-forward-chevron,
+.sl-vplayer .media-menu-back-chevron {
+  flex: none;
+  opacity: 0.6;
+}
+.sl-vplayer .media-menu-back-item {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.sl-vplayer .media-menu-separator {
+  height: 1px;
+  margin: 4px 6px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.sl-vplayer .media-menu-radio-item[aria-checked='true'],
+.sl-vplayer .media-menu-radio-item[data-checked] {
+  color: var(--primary) !important;
+}
+.sl-vplayer .media-menu-item-indicator {
+  color: var(--primary);
+}
+.sl-vplayer .media-menu-badge {
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.14);
+}
+/* Control buttons: same subtle wash while a menu is open. */
+.sl-vplayer .media-button[aria-expanded='true'] {
+  background-color: rgba(255, 255, 255, 0.14) !important;
+  color: #fff !important;
+}
+/* Don't let the live rewind bar sit on top of an open menu. */
+.sl-vplayer .media-skin:has(.media-menu-popup) .sl-dvr {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+.sl-vplayer .media-menu-radio-item[aria-checked='true'] svg {
+  color: var(--primary);
+}
