@@ -1,204 +1,156 @@
-# Development Guide
+# Development guide
 
-## Goal
+Day-to-day work on StreamLine: where code lives, how to run parts of the system, change the
+database, test and check your work. First-time setup is in
+[`docs/getting-started/INSTALLATION.md`](../getting-started/INSTALLATION.md).
 
-Provide a predictable, reproducible development workflow for every Streamline contributor and AI agent.
-
-## Repository Layout
+## Repository layout
 
 ```text
 apps/
-  web/                 Next.js web application (port 3000)
-  api/                 Node.js / Express API server (port 4000)
+  web/                 Next.js 14 app (port 3000): viewer, Creator Studio, Admin, settings, /docs
+  api/                 Express REST API (port 4000): auth, streams, channels, moderation, admin
+    src/modules/       One folder per domain (routes → controller → service)
+    src/openapi.ts     OpenAPI spec; every route must be listed (a test enforces it)
+    src/cli/           Operator commands: create-admin, reset-password
+    tests/             node:test + supertest suites
 
 services/
-  media/               Ingestion, transcoding, recording (planned)
-  realtime/            WebSockets, chat, presence (planned)
-  analytics/           Analytics processing (planned)
+  realtime/            Socket.IO chat, presence, notification fan-out (port 4002)
+  media/transcoder/    FFmpeg ABR ladder, live HLS, thumbnails, recordings (runs in Docker)
+  media/ingest/        reserved (ingest is MediaMTX configuration)
+  media/recorder/      reserved (recording lives in the transcoder)
+  analytics/           reserved (analytics lives in the API)
 
 packages/
-  config/              Shared TypeScript and ESLint configurations
-  types/               Shared TypeScript contracts and response types
-  database/            Prisma and database layer (planned)
-  auth/                Authentication and authorization (planned)
-  validation/          Shared validation schemas (planned)
-  ui/                  Shared UI component library (planned)
-  utils/               Domain-agnostic utilities (planned)
+  database/            Prisma schema, migrations and client (@streamline/database)
+  auth/                Password hashing, JWT and publish tokens (@streamline/auth)
+  types/               Shared TypeScript contracts used by web, API and realtime
+  validation/          Shared Zod schemas
+  config/              Shared tsconfig and ESLint configuration
+  ui/, utils/          reserved
 
-infrastructure/        Docker and runtime infrastructure
-scripts/               Database, development, media, and testing helpers
-tests/                 Integration, e2e, load, and fixtures
-docs/                  Project architecture and development documentation
+infrastructure/        mediamtx.yml, nginx HLS origin template, Caddyfile, production Dockerfile
+scripts/media/         test-publish.sh (synthetic RTMP feed)
+tests/load/            Load-testing tools (see LOAD_TESTING.md)
+docs/                  This documentation (index: docs/README.md)
 ```
 
----
+Placeholders are documented in [`SERVICES.md`](../architecture/SERVICES.md#placeholder-folders).
+Don't add code to a reserved folder without discussing it first (see `AGENTS.md`).
 
-## Local Development Setup
+## Running things
 
-### 1. Prerequisites
+| What                            | Command                                              |
+| ------------------------------- | ---------------------------------------------------- |
+| Infrastructure (Docker)         | `docker compose up -d`                               |
+| Everything else                 | `pnpm dev` (web, API, realtime and package watchers) |
+| Only the API                    | `pnpm --filter @streamline/api dev`                  |
+| Only the web app                | `pnpm --filter @streamline/web dev`                  |
+| Only realtime                   | `pnpm --filter @streamline/realtime dev`             |
+| Transcoder after code changes   | `docker compose up -d --build transcoder`            |
+| HLS origin after config changes | `docker compose up -d --force-recreate hls-origin`   |
+| MediaMTX after config changes   | `docker compose up -d --force-recreate mediamtx`     |
 
-Ensure your host environment has:
+- The web dev server writes to `apps/web/.next-dev`. Delete that folder if routes behave oddly
+  after moving files.
+- Changes to `packages/*` are rebuilt by their watchers during `pnpm dev`. If the API can't see a
+  new export, run `pnpm build`.
+- Useful URLs: API docs http://localhost:4000/docs, Mailpit http://localhost:8025, MinIO console
+  http://localhost:9001.
 
-- **Node.js**: `v20.x` or `v24.x` (verified with `v24.9.0`)
-- **pnpm**: `v9.x` (verified with `v9.0.0`)
-- **Docker & Docker Compose**: Docker Desktop with Compose v2+ (verified with Docker `v29.9.1`, Compose `v5.6.0`)
+## Database changes
 
-### 2. Initial Setup
+1. Edit `packages/database/prisma/schema.prisma`.
+2. Create a migration:
+   ```bash
+   pnpm db:migrate:dev --name <short_description>
+   ```
+   This writes `packages/database/prisma/migrations/<timestamp>_<name>/migration.sql`, applies it
+   and regenerates the client.
+3. Rebuild the shared packages if types changed: `pnpm build`.
+4. Commit the schema and the migration folder together. Never edit a migration that is already on
+   `main`; add a new one.
 
-Clone the repository and copy the example environment file:
+The `db:*` scripts load the root `.env` for Prisma, which otherwise only looks for a `.env` in
+`packages/database`. For any other Prisma command, load it the same way:
 
 ```bash
-cp .env.example .env
+cd packages/database && node --env-file=../../.env node_modules/prisma/build/index.js <command>
 ```
 
-Install monorepo dependencies:
+If `migrate dev` reports drift and wants to reset your database, your local database differs from
+the migration history. Either reset it (`… migrate reset` with the command above, which deletes
+local data) or generate the SQL without touching your data:
 
 ```bash
-pnpm install
+cd packages/database && node --env-file=../../.env node_modules/prisma/build/index.js migrate diff \
+  --from-migrations prisma/migrations --to-schema-datamodel prisma/schema.prisma \
+  --shadow-database-url postgresql://postgres:postgres@localhost:5434/streamline_shadow \
+  --script > prisma/migrations/<timestamp>_<name>/migration.sql
 ```
 
----
+(Create the `streamline_shadow` database first and drop it afterwards.) Conventions:
+[`docs/database/DATABASE.md`](../database/DATABASE.md).
 
-## Local Infrastructure (Docker Compose)
+## Adding an API endpoint
 
-The local infrastructure is managed via Docker Compose:
+1. Validate input with a Zod schema in `packages/validation`; put response types in `packages/types`.
+2. Add the route, controller and service in the right `apps/api/src/modules/<domain>`.
+3. Add it to `apps/api/src/openapi.ts`. The OpenAPI coverage test fails otherwise.
+4. Add tests in `apps/api/tests`.
+5. Add the client call in `apps/web/src/lib/api.ts`.
 
-| Service    | Container               | Host port(s)                                       |
-| ---------- | ----------------------- | -------------------------------------------------- |
-| PostgreSQL | `streamline-postgres`   | 5434                                               |
-| Redis      | `streamline-redis`      | 6379                                               |
-| MinIO      | `streamline-minio`      | 9000 (S3 API), 9001 (console)                      |
-| MediaMTX   | `streamline-mediamtx`   | 1935 (RTMP), 8888 (HLS), 8889 + 8189 (WebRTC/WHIP) |
-| Transcoder | `streamline-transcoder` | none (builds `services/media/transcoder`)          |
-| HLS origin | `streamline-hls-origin` | 8080                                               |
-
-After changing transcoder code run `docker compose up -d --build transcoder`.
-
-Recordings: the transcoder uploads each broadcast's ladder to MinIO (`recordings/<id>/`) and the HLS origin serves replays at `http://localhost:8080/vod/<id>/master.m3u8`. Disable with `RECORDING_ENABLED=false`. After editing `infrastructure/nginx/hls-origin.conf.template` (rendered by the nginx entrypoint with `HLS_SIGNING_SECRET`), run `docker compose up -d --force-recreate hls-origin`. Live playback URLs are signed (`/hls/<expires>/<sig>/<user>/master.m3u8`, ADR-0009), so copy them from the API rather than building them by hand.
-
-### Start Infrastructure
-
-Start the containers in detached mode:
-
-```bash
-docker compose up -d
-```
-
-### Verify Service Health
-
-Check the status and health check state of all running containers:
-
-```bash
-docker compose ps
-```
-
-Both `streamline-postgres` and `streamline-redis` should report `(healthy)`.
-
-### View Logs
-
-Stream logs from all containers or a specific service:
-
-```bash
-# All containers
-docker compose logs -f
-
-# PostgreSQL only
-docker compose logs -f postgres
-
-# Redis only
-docker compose logs -f redis
-```
-
-### Stop Infrastructure
-
-Stop the containers while preserving volume data:
-
-```bash
-docker compose down
-```
-
-### Reset Database & Data Volumes
-
-If you need to wipe local database state and re-initialize volumes from scratch:
-
-```bash
-docker compose down -v
-```
-
----
-
-## Running Applications
-
-### Run Full Monorepo in Development Mode
-
-Starts both `@streamline/web` and `@streamline/api` concurrently via Turborepo:
-
-```bash
-pnpm dev
-```
-
-- **Frontend (Web):** `http://localhost:3000`
-- **Backend (API):** `http://localhost:4000` (`API_PORT`)
-- **Realtime (chat):** `http://localhost:4002` (`REALTIME_PORT`, health at `/health`)
-- **API Health Check:** `http://localhost:4000/health`
-
-### Run Applications Independently
-
-You can run individual applications in separate terminals:
-
-```bash
-# Start API only (port 4000)
-pnpm --filter @streamline/api dev
-
-# Start Web frontend only (port 3000)
-pnpm --filter @streamline/web dev
-```
-
----
+Conventions (response envelope, errors, auth, CSRF): [`docs/api/API_GUIDELINES.md`](../api/API_GUIDELINES.md).
 
 ## Tests
 
-- `pnpm test` runs every package's tests.
-- **API and realtime tests** use their own database (`<database>_test`, created and migrated automatically by `apps/api/scripts/run-tests.mjs`; override with `TEST_DATABASE_URL`), so they never touch your dev data.
-- **Web tests** call the running dev API (`NEXT_PUBLIC_API_URL`), so start `pnpm dev` first. Because `pnpm test` rebuilds shared packages, the dev API may restart at the start of a run; if web tests fail with connection errors, run `pnpm --filter @streamline/web test` again once the API is back up.
+| Suite      | Command                                     | Needs                                                                                    |
+| ---------- | ------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| All        | `pnpm test`                                 | Docker infrastructure; `pnpm dev` running for web tests                                  |
+| API        | `pnpm --filter @streamline/api test`        | Postgres + Redis. Uses its own `<db>_test` database, created and migrated automatically. |
+| Realtime   | `pnpm --filter @streamline/realtime test`   | Postgres + Redis (same test database)                                                    |
+| Auth       | `pnpm --filter @streamline/auth test`       | nothing                                                                                  |
+| Web        | `pnpm --filter @streamline/web test`        | `pnpm dev` running (calls the dev API)                                                   |
+| Transcoder | `pnpm --filter @streamline/transcoder test` | nothing (FFmpeg is mocked)                                                               |
 
-## Load tests and production
+Tips:
 
-- Load testing: `docs/development/LOAD_TESTING.md` (`tests/load`).
-- Production deployment and a local production smoke test: `docs/deployment/DEPLOYMENT.md`.
-- API reference: http://localhost:4000/docs (OpenAPI at `/openapi.json`).
+- Test suites run in parallel against one database. Create your own users with unique names, don't
+  change global settings, and poll for Redis events rather than sleeping.
+- If tests start hitting rate limits, clear them:
+  `docker exec streamline-redis sh -c "redis-cli --scan --pattern 'rl:*' | xargs -r redis-cli del"`.
+- For media changes, also test end to end: go live from the browser (or
+  `scripts/media/test-publish.sh`), watch in a second window, end the stream and play the replay.
 
-## Building and Code Quality Checks
-
-Execute validation checks across the workspace using Turborepo:
+## Code quality
 
 ```bash
-# Type check all packages and apps
+pnpm format          # Prettier (write)
+pnpm format:check    # Prettier (check, as in CI)
 pnpm typecheck
-
-# Lint all packages and apps
 pnpm lint
-
-# Check code formatting with Prettier
-pnpm format:check
-
-# Auto-format all files
-pnpm format
-
-# Build all packages and applications for production
 pnpm build
 ```
 
----
+CI (`.github/workflows/ci.yml`) runs on Node 24 for every pull request: install, Prisma generate
+and migrate, build, typecheck, lint, format check, all non-web tests, then the web tests against a
+running API.
 
-## Definition of Done
+## Styling (web)
 
-A meaningful task is complete only when:
+- The app uses its own CSS in `apps/web/src/styles/app.css`, scoped under `.sl-app` (ADR-0010).
+  Reuse existing `sl-*` classes before adding new ones.
+- Focused libraries: Radix primitives, lucide-react icons, sonner toasts, TanStack Query,
+  Video.js 10, recharts, next-themes. Don't add a UI framework.
+- Dark theme by default with a light theme; a single mint accent; no gradients or shadows.
 
-1. **Service Boundaries:** Implementation resides in the correct package or application.
-2. **Type Safety:** `pnpm typecheck` succeeds without compilation errors.
-3. **Linting & Formatting:** `pnpm lint` and `pnpm format:check` pass cleanly.
-4. **Build Verification:** `pnpm build` succeeds across the workspace.
-5. **Runtime Validation:** Health checks, endpoints, or services are verified with real commands.
-6. **Change Logging:** `docs/development/CHANGELOG.md` is updated in the same task per `AGENTS.md` Rule 4.
-7. **No Unrelated Changes:** Git diff contains only changes relevant to the task.
+## Definition of done
+
+1. The code lives in the package or app that owns it.
+2. `pnpm typecheck`, `pnpm lint`, `pnpm format:check` and `pnpm build` pass.
+3. Tests are added or updated and pass.
+4. The behaviour is checked for real (in the browser, with curl, or end to end for media).
+5. Docs are updated when behaviour, setup or architecture changes. Decisions get an ADR.
+6. `docs/development/CHANGELOG.md` has an entry (see `AGENTS.md` Rule 4).
+7. The diff contains nothing unrelated.

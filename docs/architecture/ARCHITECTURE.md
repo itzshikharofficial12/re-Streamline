@@ -2,7 +2,7 @@
 
 ## Architectural Goal
 
-Build a reliable, maintainable streaming platform while keeping the initial system understandable for a four-developer team.
+Build a reliable, maintainable streaming platform while keeping the system understandable for a small team of contributors.
 
 The architecture should support future scale without prematurely introducing unnecessary distributed-system complexity.
 
@@ -39,11 +39,14 @@ MediaMTX (Ingest & Routing Gateway)
 FFmpeg (Processing & Transcoding when required)
   │
   ▼ Multi-quality ABR HLS (.m3u8 playlists & media segments)
-Object Storage / Delivery (MinIO / S3)
+Live: shared disk → nginx HLS origin · Replays: MinIO / S3 → nginx HLS origin
   │
-  ▼ HTTP Delivery
-Viewer Page (hls.js + HTML5 <video> Element)
+  ▼ HTTP Delivery (signed live URLs)
+Viewer Page (Video.js + hls.js)
 ```
+
+What each process does and the ports involved: [`SERVICES.md`](SERVICES.md). Detailed request and
+media flows: [`SYSTEM_FLOWS.md`](SYSTEM_FLOWS.md) and [`docs/streaming/STREAMING.md`](../streaming/STREAMING.md).
 
 > **Signaling Note:** WebRTC signaling negotiates the peer connection session (exchanging SDP offers/answers and ICE network candidates) between the browser and the ingestion gateway. Signaling is control plane coordination, not the video stream itself. Once the connection is established, video and audio flow directly over secure media transport.
 
@@ -56,7 +59,8 @@ Owns user-facing experiences:
 - browser-based Creator Studio (camera/mic capture via `getUserMedia()`, planned screen share via `getDisplayMedia()`, WebRTC publishing)
 - authentication UI
 - stream discovery
-- stream viewing (`hls.js` + HTML5 video)
+- stream viewing (Video.js + `hls.js`)
+- Admin console and the `/docs` help centre
 - creator dashboard
 - chat UI
 - moderation UI
@@ -82,9 +86,11 @@ Owns core application/business operations:
 
 Own media infrastructure:
 
-- `ingest`: WebRTC ingestion & routing via MediaMTX (with optional RTMP fallback)
-- `transcoder`: FFmpeg processing and adaptive multi-quality HLS packaging when required
-- `recorder`: recording and VOD packaging
+- ingest: WebRTC/WHIP and RTMP ingestion by MediaMTX, configured in
+  `infrastructure/mediamtx/mediamtx.yml` (`services/media/ingest` is a reserved, empty folder)
+- `transcoder`: FFmpeg ABR ladder, live HLS with rewind, thumbnails, **and** recording uploads to
+  object storage (`services/media/recorder` is reserved; recording lives in the transcoder)
+- HLS origin: nginx serving live and replay HLS and images (`infrastructure/nginx`)
 
 ### Realtime
 
@@ -98,11 +104,9 @@ Own:
 
 ### Analytics
 
-Own:
-
-- event processing
-- aggregation
-- historical metrics
+Currently implemented inside the API (`apps/api/src/modules/analytics`): per-minute viewer
+buckets, peak viewers, chat activity and per-stream reports. `services/analytics` is reserved for
+when this needs its own process.
 
 ## Architectural Rules
 

@@ -6,7 +6,7 @@
     "dev": "next dev -p 3000",
     "build": "next build",
     "start": "next start -p 3000",
-    "test": "tsx --test tests/**/*.test.ts",
+    "test": "tsx --import ./tests/setup-env.ts --test tests/**/*.test.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint ."
   },

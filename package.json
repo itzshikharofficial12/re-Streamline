@@ -10,7 +10,11 @@
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "db:generate": "pnpm --filter @streamline/database exec prisma generate",
+    "db:migrate": "pnpm --filter @streamline/database run migrate:deploy",
+    "db:migrate:dev": "pnpm --filter @streamline/database run migrate:dev",
+    "create-admin": "pnpm --filter @streamline/api create-admin"
   },
   "devDependencies": {
     "@typescript-eslint/eslint-plugin": "^8.24.0",

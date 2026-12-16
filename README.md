@@ -1,23 +1,21 @@
 <div align="center">
 
-<img src="assets/streamline-banner.svg" alt="StreamLine — Open-source live video streaming infrastructure" width="100%"/>
+<img src="assets/streamline-banner.svg" alt="StreamLine — Open-source live video streaming platform" width="100%"/>
 
 <br/>
 
-[![Status](https://img.shields.io/badge/status-Phases%201--6%20complete-6ee7ff?style=for-the-badge)](#project-status)
-[![TypeScript](https://img.shields.io/badge/TypeScript-Ready-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](#technology)
-[![Next.js](https://img.shields.io/badge/Next.js-Ready-000000?style=for-the-badge&logo=next.js&logoColor=white)](#technology)
-[![License](https://img.shields.io/badge/license-TBD-lightgrey?style=for-the-badge)](#license)
+[![CI](https://github.com/itzshikharofficial12/re-Streamline/actions/workflows/ci.yml/badge.svg)](https://github.com/itzshikharofficial12/re-Streamline/actions/workflows/ci.yml)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](#tech-stack)
+[![Next.js](https://img.shields.io/badge/Next.js-000000?logo=next.js&logoColor=white)](#tech-stack)
+[![License](https://img.shields.io/badge/license-TBD-lightgrey)](#license)
 
 ### Broadcast. Process. Deliver. Interact. Analyze.
 
-**StreamLine is an open-source live video streaming infrastructure platform designed to demonstrate how modern streaming systems receive, process, distribute, and manage live experiences at scale.**
+**StreamLine is an open-source live streaming platform: go live from your browser, watch in
+adaptive HLS, chat in real time, and keep every broadcast as a replay.**
 
-[Getting Started](#-getting-started) ·
-[Architecture](#-architecture) ·
-[Development](#-development) ·
-[Contributing](CONTRIBUTING.md) ·
-[Documentation](#-documentation)
+[Quick start](#quick-start) · [Features](#features) · [Architecture](#architecture) ·
+[Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
@@ -25,509 +23,149 @@
 
 ## What is StreamLine?
 
-StreamLine aims to provide a complete live streaming experience — not just a video player.
+StreamLine is a complete streaming platform, not just a video player. It covers the whole path a
+live broadcast takes (ingest, transcoding, delivery, chat, moderation, recording and analytics)
+with the reliability and boundaries of a real service, in a codebase small enough to understand.
 
-Creators should be able to broadcast live content while the platform handles the complexity of:
+## Features
 
-- Stream ingestion
-- Live video processing
-- Adaptive HLS playback
-- Viewer experiences
-- Real-time chat
-- Community moderation
-- Stream discovery
-- Recording & VOD
-- Creator analytics
-- Notifications
+- **Go live from the browser.** Camera and microphone over WebRTC (WHIP), with no software to
+  install. OBS and other RTMP encoders also work.
+- **Adaptive playback.** An FFmpeg ladder (720p/480p/360p) as HLS, live rewind (DVR), signed live
+  URLs, theatre mode, quality menu.
+- **Replays.** Every broadcast is recorded, with chat replay, resume, likes and views.
+- **Real-time chat.** Slow mode, followers-only, AutoMod review queue, Shield Mode, moderators
+  and VIPs, timeouts and bans with reasons, unban requests.
+- **Channels.** Banner, bio, links, tabs for replays, upcoming streams, liked replays (opt-in) and
+  about/stats. Follow with go-live notifications.
+- **Discovery.** Home with live and recent streams, categories, search, following.
+- **Creator Studio.** A control-room stream manager, scheduling, thumbnails, analytics (viewers,
+  peaks, chat activity), recordings management, a full channel moderation suite.
+- **Admin console.** Report triage, user management with suspensions and appeals, live stream
+  oversight, staff roles, audit log, platform settings (sign-ups, maintenance, announcements).
+- **Accounts.** Email verification, password reset, sessions, notification preferences, privacy
+  controls, data export, account deletion.
+- **Help centre.** `/docs` with user guides and legal pages.
 
-The project is designed around the engineering challenges behind real streaming platforms: **reliability, performance, scalability, real-time communication, observability, and maintainability.**
+The full page-by-page list is in [`docs/product/FEATURES.md`](docs/product/FEATURES.md).
 
----
+## Quick start
 
-## Project Goals
-
-StreamLine is being built to demonstrate a production-quality streaming architecture that can evolve toward the scale described in the project requirements.
-
-| Area                      | Target direction             |
-| ------------------------- | ---------------------------- |
-| Registered users          | 100,000+                     |
-| Creators                  | 10,000+                      |
-| Simultaneous live streams | 500+                         |
-| Concurrent viewers        | 50,000+                      |
-| Viewers per stream        | 10,000+                      |
-| Chat                      | Millions of messages         |
-| Video processing          | Thousands of segments/minute |
-| Analytics                 | Millions of viewing events   |
-| Delivery                  | Real-time                    |
-
-> These are **engineering targets from the project PRD**, not claims about the current system's capacity.
-
----
-
-## Architecture
-
-### High-level view
-
-<img src="assets/architecture.svg" alt="StreamLine high-level architecture" width="100%"/>
-
-### Core streaming path
-
-Broadcasting in StreamLine is browser-based via our own Creator Studio. **OBS is not required** to broadcast (external software like OBS publishing via RTMP is supported only as an optional secondary ingest path).
-
-```text
-Browser Creator Studio
-(getUserMedia: camera/mic; planned getDisplayMedia: screen)
-      │
-      ├── WebRTC Signaling (SDP/ICE via API/MediaMTX) [Session negotiation only]
-      │
-      ▼ WebRTC Media Publishing (SRTP)
-  MediaMTX (Ingest & Routing Gateway)
-      │
-      ▼ Internal Media Route
-   FFmpeg (Transcoding when required)
-      │
-      ├── High quality
-      ├── Medium quality
-      └── Low quality
-      │
-      ▼
- HLS / Object Storage (MinIO / S3)
-      │
-      ▼ HTTP Delivery
- Browser Viewer (hls.js + HTML5 <video>)
-```
-
-> **Signaling Note:** WebRTC signaling negotiates the connection parameters (SDP offer/answer and ICE candidate exchange) between the Creator Studio and the ingestion server. Signaling is control plane communication, not the video stream itself. Audio and video flow over dedicated SRTP media channels once negotiated.
-
-### Application path
-
-```text
-                    ┌──────────────────┐
-                    │    Next.js Web   │
-                    │ Viewer + Creator │
-                    └────────┬─────────┘
-                             │
-                             ▼
-                    ┌──────────────────┐
-                    │       API        │
-                    │ Core application │
-                    └───────┬──────────┘
-                            │
-                ┌───────────┼───────────┐
-                ▼           ▼           ▼
-           PostgreSQL     Redis      Services
-             + Prisma                  │
-                                      ├─ Media
-                                      ├─ Realtime
-                                      └─ Analytics
-```
-
----
-
-## Main Components
-
-| Component                   | Responsibility                                                                                                    |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `apps/web`                  | Next.js web application, browser Creator Studio (`getUserMedia`), viewer experience (`hls.js`), creator dashboard |
-| `apps/api`                  | Core API, signaling negotiation, and application/domain logic                                                     |
-| `services/media/ingest`     | WebRTC stream ingestion and MediaMTX routing (optional RTMP)                                                      |
-| `services/media/transcoder` | FFmpeg processing and multi-quality HLS transcoding when required                                                 |
-| `services/media/recorder`   | Recording and VOD processing                                                                                      |
-| `services/realtime`         | Socket.io, WebSockets, chat and presence                                                                          |
-| `services/analytics`        | Viewing and engagement analytics                                                                                  |
-| `packages/database`         | Prisma schema/client and database access                                                                          |
-| `packages/auth`             | Authentication and authorization                                                                                  |
-| `packages/types`            | Shared TypeScript contracts                                                                                       |
-| `packages/validation`       | Shared request/data validation                                                                                    |
-| `packages/ui`               | Shared frontend UI components                                                                                     |
-| `infrastructure`            | PostgreSQL, Redis, MinIO, MediaMTX, FFmpeg and deployment infrastructure                                          |
-
----
-
-## ️ Technology
-
-The initial architecture is built around:
-
-### Web & Application
-
-- **Next.js**
-- **React**
-- **TypeScript**
-- **Node.js**
-- **Browser Media APIs (`getUserMedia()`, planned `getDisplayMedia()`)**
-
-### Data
-
-- **PostgreSQL**
-- **Prisma**
-- **Redis**
-
-### Media
-
-- **WebRTC (WHIP / WHEP)**
-- **MediaMTX**
-- **FFmpeg**
-- **HLS**
-- **hls.js (HTML5 Video)**
-- **MinIO / S3-compatible storage**
-
-### Realtime
-
-- **Socket.io**
-- **WebSockets**
-- **Redis Pub/Sub**
-
-### Repository
-
-- **pnpm**
-- **Turborepo-style monorepo**
-
-> Technology choices may evolve as implementation progresses. Significant architectural changes should be recorded through an ADR in `docs/decisions/`.
-
----
-
-## Repository Structure
-
-```text
-streamline/
-│
-├── apps/
-│   ├── web/                    # Next.js application
-│   └── api/                    # Core API
-│
-├── services/
-│   ├── media/
-│   │   ├── ingest/             # WebRTC / MediaMTX (optional RTMP)
-│   │   ├── transcoder/         # FFmpeg / HLS
-│   │   └── recorder/           # Recording / VOD
-│   ├── realtime/               # Socket.io / chat / presence
-│   └── analytics/              # Analytics processing
-│
-├── packages/
-│   ├── database/               # Prisma / PostgreSQL
-│   ├── auth/                   # Authentication / authorization
-│   ├── config/                 # Shared configuration
-│   ├── types/                  # Shared contracts
-│   ├── validation/             # Validation schemas
-│   ├── ui/                     # Shared UI
-│   └── utils/                  # Domain-agnostic utilities
-│
-├── infrastructure/             # Runtime infrastructure
-├── scripts/                    # Development/test/media/database scripts
-├── tests/                      # Integration/E2E/load tests
-├── docs/                       # Technical documentation
-├── .github/                    # GitHub workflows/templates
-│
-├── AGENTS.md                   # AI agent instructions
-├── CONTRIBUTING.md             # Contribution guidelines
-├── README.md                   # Project overview
-├── .env.example                # Environment variable template
-├── package.json
-├── pnpm-workspace.yaml
-└── turbo.json
-```
-
----
-
-## Project Status
-
-All six planned phases are implemented (see `docs/development/ROADMAP.md` and `docs/development/CHANGELOG.md`):
-
-| Phase                   | Delivered                                                                                             |
-| ----------------------- | ----------------------------------------------------------------------------------------------------- |
-| 1 Foundations           | Monorepo, auth, data model, Docker infrastructure, HLS proof of concept                               |
-| 2 Live pipeline         | Browser (WHIP) and OBS (RTMP) ingest, publish authorisation, live lifecycle, multi-quality HLS ladder |
-| 3 Viewer experience     | Viewer counts, follows, channel pages, trending discovery, reconnect handling                         |
-| 4 Chat & moderation     | Socket.IO chat service, moderators, timeouts/bans, slow mode, followers-only, link blocking           |
-| 5 Recordings & insights | Recordings/VOD with the same ladder, creator analytics, live notifications                            |
-| 6 Delivery              | CI, OpenAPI docs, production Docker images + Caddy edge, load testing                                 |
-
-Measured on a single laptop: 6 concurrent streams, 300 HLS viewers and 200 chat users (`docs/development/LOAD_TESTING.md`). The PRD scale targets remain design goals.
-
----
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js 20+ (24 recommended) and pnpm 9 (`corepack enable`)
-- Docker with Compose v2
-- A browser with camera access (or OBS) to go live
-
-### Run locally
+You need **Node.js 24**, **pnpm 9** (`corepack enable`) and **Docker** with Compose v2. Full
+details: [requirements](docs/getting-started/REQUIREMENTS.md).
 
 ```bash
 git clone https://github.com/itzshikharofficial12/re-Streamline.git
 cd re-Streamline
 cp .env.example .env
+
 pnpm install
-docker compose up -d                                   # Postgres, Redis, MinIO, MediaMTX, transcoder, HLS origin
-pnpm --filter @streamline/database exec prisma migrate deploy
-pnpm dev                                               # web :3000, API :4000, realtime :4002
+pnpm db:generate
+pnpm build                                                # build the shared packages once
+
+docker compose up -d                                      # Postgres, Redis, MinIO, MediaMTX, transcoder, HLS origin, Mailpit
+pnpm db:migrate
+pnpm create-admin you@example.com yourname --super
+
+pnpm dev                                                  # web :3000 · API :4000 · realtime :4002
 ```
 
-Open http://localhost:3000, sign up, then **Go live** from the Studio. API docs: http://localhost:4000/docs.
+Open http://localhost:3000, log in, and click **Go live**. Emails (verification, password reset)
+arrive in Mailpit at http://localhost:8025. API reference: http://localhost:4000/docs.
 
-More: `docs/development/DEVELOPMENT.md` (development), `docs/deployment/DEPLOYMENT.md` (production).
+Step-by-step guide with checks: [installation](docs/getting-started/INSTALLATION.md) · Problems:
+[troubleshooting](docs/getting-started/TROUBLESHOOTING.md).
 
----
+## Architecture
 
-## Team Ownership
+<img src="assets/architecture.svg" alt="StreamLine high-level architecture" width="100%"/>
 
-StreamLine is initially being developed by a four-developer team.
+```text
+Creator Studio (browser) ──WebRTC/WHIP──┐
+OBS / encoder ──────────────RTMP────────┴─► MediaMTX ──► transcoder (FFmpeg ABR ladder)
+                                                │                 ├─► live HLS ──► nginx origin ──► viewers
+                                   publish auth │                 └─► replays (MinIO/S3) ──► nginx origin
+                                                ▼
+Web (Next.js) ◄──REST──► API (Express) ◄──► PostgreSQL · Redis ◄──► Realtime (Socket.IO chat)
+```
 
-| Area                                        | Primary ownership |
-| ------------------------------------------- | ----------------- |
-| Core platform / backend / database          | Developer 1       |
-| Frontend / UI / viewer experience           | Developer 2       |
-| Media infrastructure / FFmpeg / MediaMTX    | Developer 3       |
-| Realtime / Redis / analytics / load testing | Developer 4       |
+| Process / container         | Role                                                                           |
+| --------------------------- | ------------------------------------------------------------------------------ |
+| `apps/web`                  | Next.js UI: viewer, Creator Studio, Admin console, settings, help centre       |
+| `apps/api`                  | REST API: auth, streams, channels, moderation, admin; authorises every publish |
+| `services/realtime`         | Socket.IO chat, presence, notifications                                        |
+| `services/media/transcoder` | FFmpeg ladder, live HLS with rewind, thumbnails, recordings                    |
+| MediaMTX                    | Ingest gateway for WebRTC/WHIP and RTMP                                        |
+| nginx HLS origin            | Serves live and replay video and images (signed live URLs)                     |
+| PostgreSQL · Redis · MinIO  | Data, cache/pub-sub, object storage                                            |
 
-Ownership indicates the primary maintainer of an area; it does **not** prevent other contributors from making necessary changes.
+More: [services, containers and ports](docs/architecture/SERVICES.md) ·
+[system flows](docs/architecture/SYSTEM_FLOWS.md) · [streaming](docs/streaming/STREAMING.md) ·
+[decisions (ADRs)](docs/decisions/).
 
-The detailed task breakdown and phase plan will live in the project documentation.
+## Tech stack
 
----
+| Area     | Technology                                                                           |
+| -------- | ------------------------------------------------------------------------------------ |
+| Web      | Next.js 14, React, TypeScript, TanStack Query, Radix, Video.js 10 + hls.js, recharts |
+| Backend  | Node.js 24, Express, Zod, custom JWT cookie auth, Pino, OpenAPI                      |
+| Realtime | Socket.IO, Redis pub/sub                                                             |
+| Data     | PostgreSQL 16 + Prisma, Redis 7, MinIO (any S3-compatible store)                     |
+| Media    | MediaMTX (WebRTC/WHIP, RTMP), FFmpeg, HLS, nginx                                     |
+| Ops      | Docker Compose, Caddy (automatic HTTPS), GitHub Actions, Sentry (optional)           |
+| Repo     | pnpm workspaces + Turborepo                                                          |
+
+## Repository structure
+
+```text
+apps/
+  web/                    Next.js app
+  api/                    Express API (+ operator CLIs: create-admin, reset-password)
+services/
+  realtime/               Socket.IO chat and presence
+  media/transcoder/       FFmpeg ladder, live HLS, recordings
+  media/ingest|recorder/, analytics/   reserved (see docs/architecture/SERVICES.md)
+packages/
+  database/               Prisma schema, migrations, client
+  auth/ types/ validation/ config/     shared code and configuration
+infrastructure/           MediaMTX, nginx, Caddy, production Dockerfile
+scripts/media/            test-publish.sh (synthetic RTMP feed)
+tests/load/               load-testing tools
+docs/                     documentation (start at docs/README.md)
+docker-compose.yml        local infrastructure
+docker-compose.prod.yml   production stack
+```
 
 ## Documentation
 
-The repository treats documentation as part of the engineering deliverable.
+Everything is indexed in **[`docs/README.md`](docs/README.md)**. The most used:
 
-| Document                                                                 | Purpose                                     |
-| ------------------------------------------------------------------------ | ------------------------------------------- |
-| [`AGENTS.md`](AGENTS.md)                                                 | Instructions and rules for AI coding agents |
-| [`CONTRIBUTING.md`](CONTRIBUTING.md)                                     | Human contributor workflow                  |
-| [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md) | System architecture and boundaries          |
-| [`docs/architecture/SYSTEM_FLOWS.md`](docs/architecture/SYSTEM_FLOWS.md) | System and data flows                       |
-| [`docs/development/DEVELOPMENT.md`](docs/development/DEVELOPMENT.md)     | Development practices                       |
-| [`docs/development/GIT_WORKFLOW.md`](docs/development/GIT_WORKFLOW.md)   | Branches, commits and PRs                   |
-| [`docs/development/CHANGELOG.md`](docs/development/CHANGELOG.md)         | Permanent development change log            |
-| [`docs/api/API_GUIDELINES.md`](docs/api/API_GUIDELINES.md)               | API conventions                             |
-| [`docs/database/DATABASE.md`](docs/database/DATABASE.md)                 | Database guidelines                         |
-| [`docs/streaming/STREAMING.md`](docs/streaming/STREAMING.md)             | Media and streaming architecture            |
-| [`docs/realtime/REALTIME.md`](docs/realtime/REALTIME.md)                 | WebSocket/chat/realtime architecture        |
-| [`docs/decisions/ADR_TEMPLATE.md`](docs/decisions/ADR_TEMPLATE.md)       | Architecture Decision Record template       |
+| Document                                                   | For                                    |
+| ---------------------------------------------------------- | -------------------------------------- |
+| [Requirements](docs/getting-started/REQUIREMENTS.md)       | What you need before installing        |
+| [Installation](docs/getting-started/INSTALLATION.md)       | Local setup, first admin, going live   |
+| [Troubleshooting](docs/getting-started/TROUBLESHOOTING.md) | Fixes for common problems              |
+| [Development guide](docs/development/DEVELOPMENT.md)       | Repo layout, migrations, tests, checks |
+| [Services & ports](docs/architecture/SERVICES.md)          | What every container does              |
+| [Deployment](docs/deployment/DEPLOYMENT.md)                | Running it in production               |
+| [Change log](docs/development/CHANGELOG.md)                | Every change, newest first             |
 
----
+## Project status
+
+Pre-launch. The platform described above is implemented and covered by automated tests (API,
+realtime, auth, transcoder, web) that run in CI. Measured on a single laptop: 6 concurrent streams,
+300 HLS viewers and 200 chat users ([load testing](docs/development/LOAD_TESTING.md)). What's still
+planned is listed at the end of [`FEATURES.md`](docs/product/FEATURES.md#not-built-yet).
 
 ## Contributing
 
-We want StreamLine to remain easy to understand and contribute to.
-
-Before contributing:
-
-1. Read [`CONTRIBUTING.md`](CONTRIBUTING.md).
-2. Read [`AGENTS.md`](AGENTS.md) if using an AI coding agent.
-3. Check the relevant documentation.
-4. Create a focused branch.
-5. Make a focused change.
-6. Add/update tests.
-7. Update documentation when necessary.
-8. Open a reviewable pull request.
-
-### Commit style
-
-```text
-feat: add stream creation
-fix: handle stream reconnect
-refactor: simplify viewer presence
-test: add chat fan-out tests
-docs: document HLS pipeline
-chore: update development tooling
-```
-
----
+Contributions are welcome. Read **[`CONTRIBUTING.md`](CONTRIBUTING.md)** for the workflow, checks
+and pull-request rules, and [`AGENTS.md`](AGENTS.md) if you use an AI coding agent.
 
 ## Security
 
-Security is a core engineering requirement.
-
-Never commit:
-
-- passwords
-- API keys
-- access tokens
-- private credentials
-- production secrets
-
-Server-side authorization must not trust client-provided:
-
-- roles
-- ownership
-- moderator permissions
-- stream status
-
-Security issues should be reported privately to the project maintainers rather than disclosed publicly in an issue.
-
----
-
-## Testing Philosophy
-
-StreamLine will eventually require testing at multiple levels:
-
-```text
-Unit
-  ↓
-Integration
-  ↓
-End-to-End
-  ↓
-Load / Performance
-```
-
-Particular attention will be given to failure scenarios in:
-
-- live stream ingestion
-- creator disconnect/reconnect
-- FFmpeg processing
-- HLS availability
-- WebSocket connections
-- chat fan-out
-- viewer presence
-- analytics ingestion
-
-A feature is not considered production-ready merely because it compiles.
-
----
-
-## Engineering Principles
-
-StreamLine follows a few simple principles:
-
-### 1. Correctness before complexity
-
-Build the correct system before optimizing it.
-
-### 2. Clear ownership
-
-Every feature should have an obvious home.
-
-### 3. Shared contracts
-
-Frontend, backend, and services should communicate through explicit contracts.
-
-### 4. Failure is normal
-
-Networks disconnect. Processes crash. Streams stop. Users reconnect.
-
-Design for it.
-
-### 5. Scale consciously
-
-The project has ambitious scale targets, but we should not introduce unnecessary distributed-system complexity before it is justified.
-
-### 6. Documentation is code
-
-If an architectural decision is important enough to affect other developers, document it.
-
-### 7. Small, reviewable changes
-
-Prefer focused PRs over massive changes that are difficult to review.
-
----
-
-## Roadmap
-
-### Phase 0 — Initialization
-
-- [x] Repository structure
-- [x] Documentation foundation
-- [x] Agent instructions
-- [ ] Final architecture decisions
-- [ ] Team ownership/task plan
-- [ ] Development environment
-
-### Phase 1 — Foundations & HLS POC
-
-- [ ] Next.js scaffolding
-- [ ] Prisma scaffolding
-- [ ] Authentication
-- [ ] `User` / `Stream` / `Follow` schema
-- [ ] PostgreSQL
-- [ ] Redis
-- [ ] MinIO
-- [ ] Docker Compose
-- [ ] Standalone FFmpeg HLS proof
-- [ ] Multi-quality playback with hls.js
-
-### Phase 2 — Live Ingest
-
-- [ ] MediaMTX WebRTC & routing setup
-- [ ] Browser Creator Studio camera & mic capture (`getUserMedia()`)
-- [ ] WebRTC publishing & signaling integration
-- [ ] FFmpeg worker pipeline for ABR HLS output
-- [ ] MinIO integration
-- [ ] Stream key & token generation
-- [ ] Stream page playback (`hls.js`)
-- [ ] End-to-end browser Creator Studio → viewer flow
-- [ ] Optional external RTMP publishing (e.g., OBS)
-
-### Phase 3 — Viewer & Creator
-
-- [ ] Live stream discovery
-- [ ] Viewer counting
-- [ ] Creator dashboard
-- [ ] Stream lifecycle handling
-- [ ] Disconnect/reconnect handling
-
-### Phase 4 — Realtime
-
-- [ ] Socket.io server
-- [ ] Redis Pub/Sub
-- [ ] Chat
-- [ ] Chat persistence
-- [ ] Moderation
-- [ ] Timeout
-- [ ] Moderator roles
-
-### Phase 5 — VOD, Analytics & Notifications
-
-- [ ] Recording
-- [ ] VOD manifests
-- [ ] Viewer analytics
-- [ ] Peak viewers
-- [ ] Chat activity analytics
-- [ ] Follow → go-live notifications
-
-### Phase 6 — Hardening & Deployment
-
-- [ ] Concurrent viewer testing
-- [ ] Stream simulation
-- [ ] Load testing
-- [ ] Production deployment
-- [ ] Architecture documentation
-- [ ] API documentation
-- [ ] Deployment documentation
-- [ ] Contribution hardening
-- [ ] Production fixes
-
----
-
-## What Success Looks Like
-
-StreamLine succeeds when:
-
-- creators can reliably broadcast content
-- viewers can watch streams smoothly
-- communities can interact in real time
-- stream history remains accessible
-- creators understand their audience
-- the architecture is production-quality
-- the codebase is easy to contribute to
-- the system can be tested under realistic load
-
----
+Never commit secrets. Report vulnerabilities privately to the maintainers, not in a public issue.
 
 ## License
 
-License: **TBD**
-
----
-
-<div align="center">
-
-### Built to understand streaming from the inside out.
-
-**StreamLine · Open Source · Live Video Infrastructure**
-
-</div>
+To be decided. Until a license is added, all rights are reserved by the authors.

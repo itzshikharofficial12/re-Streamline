@@ -1,6 +1,6 @@
 # Streamline Roadmap
 
-Status of the plan agreed on 2026-12-12 (see ADR-0002). Work focus: backend and streaming first; the current web UI is a placeholder and will be redesigned after the streaming and backend are working.
+Status of the plan agreed on 2026-12-12 (see ADR-0002). Phases 1–6 built the backend and streaming pipeline first; the UI was then redesigned page by page (see "After Phase 6"). Details of every change are in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Done
 
@@ -44,8 +44,28 @@ Status: done (ADR-0007). Ladder segments archived to MinIO with VOD playlists an
 
 Status: done (ADR-0008). CI on every PR; OpenAPI spec + docs page with a coverage test; production Docker images, Caddy edge and `docker-compose.prod.yml` smoke-tested end to end; load-test tooling with results in `LOAD_TESTING.md` (6 streams, 300 viewers, 200 chat users on one laptop). Not done: deployment to a public server (needs the owner's server and domain) and a multi-host load test.
 
-UI: the approved v2 design (app shell, light/dark) is implemented for all built features; unbuilt features show "coming soon" pages.
+## After Phase 6 — launch readiness and UI redesign
+
+Status: done.
+
+- Launch blockers: signed live playback (ADR-0009), email verification and password reset over
+  SMTP, legal pages, reporting.
+- UI foundation (ADR-0010) and the super admin / staff roles with audit log (ADR-0011).
+- Page-by-page redesign: viewer home at `/`, Following, watch page, Creator Studio (dashboard,
+  stream manager, analytics, recordings), settings, channel page v2.
+- Channel moderation suite with AutoMod, Shield Mode and unban requests (ADR-0012).
+- Admin console v2 with suspensions, appeals, platform settings and the `/docs` help centre (ADR-0013).
+- Replays: chat replay, resume, likes and views; live rewind (DVR).
+- Transcoder: pinned output frame rate; replay masters list only complete renditions.
+
+Not done: deployment to a public server.
+
+## Next
+
+See [`FEATURES.md` → Not built yet](../product/FEATURES.md#not-built-yet): trust & safety
+workflows, 2FA, Explore redesign, replay comments/clips/chapters, screen sharing, and a final
+mobile/accessibility pass.
 
 ## Deferred
 
-OAuth login, email/push notifications, dedicated analytics store.
+OAuth login, push notifications, a dedicated analytics store.
