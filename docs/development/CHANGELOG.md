@@ -76,6 +76,7 @@ This file records every meaningful technical and architectural change made to St
   - The stale `assets/architecture.svg` was removed. It showed analytics as a separate service and replays served directly from storage. It is replaced by two Mermaid diagrams (live video, application) that GitHub renders in light and dark mode.
   - The banner and both diagrams were rendered in headless Chrome (Mermaid 11, dark and light themes) and checked.
   - README links and anchors: 0 problems.
+  - Follow-up at the user's request: removed every emoji from the README (section headings, feature cards, diagram labels, docs table) for a plainer, less generated look. In-page anchors were updated to match.
 - **Known limitations:**
   - `docker-compose.yml` uses fixed container and volume names, so two checkouts can't run side by side.
   - The Prisma helper scripts need Node ≥ 20.6 (`--env-file`), and `process.loadEnvFile` needs ≥ 20.12. The docs recommend Node 24.
