@@ -152,6 +152,23 @@ export function VideoPlayer({
       const engine = (mediaRef.current as unknown as { engine?: HlsLike } | null)?.engine ?? null;
       if (engine && engine !== hooked && typeof engine.on === 'function') {
         hooked = engine;
+        // Default quality (Settings → Playback): lock to the closest rung once levels are known.
+        const want = typeof window !== 'undefined' ? localStorage.getItem('sl-quality') : null;
+        const h = want && want !== 'auto' ? Number.parseInt(want, 10) : 0;
+        if (h) {
+          const apply = () => {
+            const levels = (engine as { levels?: { height?: number }[] }).levels ?? [];
+            if (!levels.length) return false;
+            let best = 0;
+            levels.forEach((l, i) => {
+              if (Math.abs((l.height ?? 0) - h) < Math.abs((levels[best].height ?? 0) - h))
+                best = i;
+            });
+            (engine as { currentLevel?: number }).currentLevel = best;
+            return true;
+          };
+          if (!apply()) engine.on('hlsManifestParsed', () => void apply());
+        }
         engine.on('hlsError', (_e, data) => {
           const code = data?.response?.code;
           if (data?.fatal && (code === 403 || code === 410)) expiredCb.current?.();

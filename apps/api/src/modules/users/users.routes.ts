@@ -16,6 +16,9 @@ export function createUsersRouter(): Router {
   router.get('/me/following', requireAuth, (req, res) => c.following(req, res));
   router.get('/:username', optionalAuth, (req, res) => c.channel(req, res));
   router.put('/:username/follow', requireAuth, followLimiter, (req, res) => c.follow(req, res));
+  router.patch('/:username/follow', requireAuth, followLimiter, (req, res) =>
+    c.setNotify(req, res)
+  );
   router.delete('/:username/follow', requireAuth, followLimiter, (req, res) =>
     c.unfollow(req, res)
   );

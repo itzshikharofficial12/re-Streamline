@@ -14,6 +14,61 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-16 — Settings redesign: account, security, notifications, playback, privacy, channel
+
+- **Type:** Feature / Frontend / API / Auth
+- **Status:** Validated locally, awaiting owner review. Branch `feat/settings`.
+- **Research.** Compared YouTube, Twitch and Kick settings, then covered what applies to StreamLine:
+  - profile with links; username change with a cooldown; email change with confirmation;
+  - password and a per-device sessions list with sign-out;
+  - per-type in-app/email notifications and per-channel bells;
+  - theme, default quality, autoplay and shortcuts;
+  - pause/clear history, blocked users, data export;
+  - stream key; password-confirmed deletion.
+  - Not built: 2FA, connected accounts, captions/language, channel banner.
+- **Database** (migration `20261216140000_settings`):
+  - `users.preferences` (JSON), `users.links` (JSON), `users.username_changed_at`.
+  - `refresh_sessions.user_agent` and `ip`; `follows.notify`; table `user_blocks`.
+  - `AuthTokenType.EMAIL_CHANGE` plus `auth_tokens.payload`.
+- **Auth:**
+  - Access tokens carry `sid` (the session family), so the API knows "this device".
+  - Sessions store the user agent and IP, copied across refresh rotation.
+  - `createSession(user, meta)`; the login, signup and password-change controllers pass request metadata.
+- **API:**
+  - Sessions: `GET /account/sessions`, `DELETE /account/sessions/:id`, `POST /account/sessions/revoke-others`.
+  - Username and email: `PATCH /account/username` (30-day cooldown, not while live); `POST /account/email` (password) and `POST /auth/confirm-email-change`.
+  - Preferences: `GET` / `PATCH /account/preferences` (strict schema, merged with defaults).
+  - Blocks: `GET /account/blocks` and `PUT` / `DELETE /account/blocks/:username` (removes their follow; they get 403 if they try to follow).
+  - Export: `GET /account/export` (JSON attachment).
+  - Deletion: `DELETE /account` now **requires `{ password }`** and deletes the avatar, thumbnails and recording files.
+  - Bells: `PATCH /users/:username/follow { notify }`.
+  - Profile `links`. `ChannelProfile.links`; `SafeUser.links` and `usernameChangedAt`.
+  - OpenAPI updated.
+- **Preferences enforced:**
+  - Go-live notifications only go to followers with the bell on and live in-app enabled; optional emails.
+  - New-follower and replay-ready notices respect in-app/email.
+  - Paused history skips `watch_history`.
+- **Web:**
+  - `/settings/[[...section]]` with `components/settings/*` (Account, Security, Notifications, Playback, Privacy, Channel).
+  - Email-change confirmation on `/verify-email?change=`.
+  - The player applies the default quality (closest hls.js level); `PlatformRoot` syncs quality and autoplay to `localStorage` on sign-in.
+  - Chat hides blocked users and adds "Block @user" to the message menu.
+  - The channel page shows the display name, bio and links.
+- **Validation:**
+  - API: 163 passed, 0 failed. `settings.test.ts` adds 10 tests: sessions and device sign-out, username cooldown, email change, preferences, bells/live preferences, blocks, paused history, links, export, deletion.
+  - Web typecheck and lint pass.
+  - Headless Chrome, with a second "iPhone" sign-in:
+    - Links saved and shown on the channel.
+    - Sessions listed "Chrome on macOS · This device", "Safari on iOS"; "Sign out all others" left 1.
+    - Live email preference saved; the channel bell turned off in the database. Quality saved to `localStorage`.
+    - Block listed the user.
+    - All six sections plus mobile screenshot-checked. No page errors.
+- **Known limitations:**
+  - No 2FA.
+  - Product-news emails aren't sent yet (only the preference exists).
+  - Live-notification emails go out one by one (fine at this scale; a queue later).
+  - IPs shown as localhost in dev.
+
 ### 2026-12-16 — Player settings menu polish
 
 - **Type:** Frontend / UX

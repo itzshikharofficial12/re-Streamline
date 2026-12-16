@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { api } from '@/lib/api';
 import { useRouter } from 'next/navigation';
 import { Toaster, toast } from 'sonner';
 import { useTheme } from 'next-themes';
@@ -18,6 +19,18 @@ function Root({ children }: { children: ReactNode }) {
   const { resolvedTheme } = useTheme();
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const notifications = useNotifications(loading ? undefined : (user?.id ?? null));
+
+  // Account preferences that the player and pages read locally (default quality, autoplay).
+  useEffect(() => {
+    if (!user) return;
+    api.account
+      .preferences()
+      .then((p) => {
+        localStorage.setItem('sl-quality', p.playback.quality);
+        localStorage.setItem('sl-autoplay-next', p.playback.autoplayNext ? '1' : '0');
+      })
+      .catch(() => undefined);
+  }, [user?.id]); // eslint-disable-line
 
   // Real-time notifications ("X is live", new follower, recording ready) as toasts.
   const { toast: incoming, dismissToast } = notifications;

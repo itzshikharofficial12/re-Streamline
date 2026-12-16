@@ -13,6 +13,10 @@ import type {
   FollowingEntry,
   ViewerHeartbeatResponse,
   ModeratorEntry,
+  ProfileLink,
+  SessionDTO,
+  UserPreferences,
+  BlockedUserDTO,
   ChatReplayPage,
   RecordingViewerState,
   AdminDashboard,
@@ -165,6 +169,8 @@ async function request<T>(
 }
 
 /** `?channel=` for moderating a channel you don't own. */
+type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : T[K] };
+
 /** `?a=1&b=2` from defined, non-empty values. */
 const qs = (q: Record<string, string | number | undefined>) => {
   const p = new URLSearchParams();
@@ -363,6 +369,14 @@ export const api = {
       );
       return res.data;
     },
+
+    setNotify: async (username: string, notify: boolean) =>
+      (
+        await api.patch<{ success: true; data: { notify: boolean } }>(
+          `/users/${encodeURIComponent(username)}/follow`,
+          { notify }
+        )
+      ).data.notify,
 
     unfollow: async (username: string): Promise<FollowResult> => {
       const res = await api.delete<{ success: true; data: FollowResult }>(
@@ -806,7 +820,11 @@ export const api = {
     logoutAll: async () => {
       await api.post('/auth/logout-all');
     },
-    updateProfile: async (patch: { displayName?: string | null; bio?: string | null }) =>
+    updateProfile: async (patch: {
+      displayName?: string | null;
+      bio?: string | null;
+      links?: ProfileLink[];
+    }) =>
       (await api.patch<{ success: true; data: { user: SafeUser } }>('/account/profile', patch)).data
         .user,
     uploadAvatar: async (file: File): Promise<SafeUser> => {
@@ -827,9 +845,62 @@ export const api = {
     },
     removeAvatar: async () =>
       (await api.delete<{ success: true; data: { user: SafeUser } }>('/account/avatar')).data.user,
-    deleteAccount: async () => {
-      await api.delete('/account');
-    }
+    deleteAccount: async (password: string) => {
+      await request('/account', { method: 'DELETE', body: JSON.stringify({ password }) });
+    },
+    sessions: async () =>
+      (await api.get<{ success: true; data: { sessions: SessionDTO[] } }>('/account/sessions')).data
+        .sessions,
+    revokeSession: async (id: string) =>
+      (
+        await api.delete<{ success: true; data: { revoked: boolean; current: boolean } }>(
+          `/account/sessions/${id}`
+        )
+      ).data,
+    revokeOtherSessions: async () =>
+      (
+        await api.post<{ success: true; data: { revoked: number } }>(
+          '/account/sessions/revoke-others'
+        )
+      ).data.revoked,
+    changeUsername: async (username: string) =>
+      (
+        await api.patch<{ success: true; data: { user: SafeUser } }>('/account/username', {
+          username
+        })
+      ).data.user,
+    requestEmailChange: async (email: string, password: string) =>
+      (
+        await api.post<{ success: true; data: { message: string } }>('/account/email', {
+          email,
+          password
+        })
+      ).data.message,
+    confirmEmailChange: async (token: string) => {
+      await api.post('/auth/confirm-email-change', { token });
+    },
+    preferences: async () =>
+      (await api.get<{ success: true; data: UserPreferences }>('/account/preferences')).data,
+    updatePreferences: async (patch: DeepPartial<UserPreferences>) =>
+      (await api.patch<{ success: true; data: UserPreferences }>('/account/preferences', patch))
+        .data,
+    blocks: async () =>
+      (await api.get<{ success: true; data: { blocks: BlockedUserDTO[] } }>('/account/blocks')).data
+        .blocks,
+    block: async (username: string) =>
+      (
+        await request<{ success: true; data: { blocks: BlockedUserDTO[] } }>(
+          `/account/blocks/${encodeURIComponent(username)}`,
+          { method: 'PUT' }
+        )
+      ).data.blocks,
+    unblock: async (username: string) =>
+      (
+        await api.delete<{ success: true; data: { blocks: BlockedUserDTO[] } }>(
+          `/account/blocks/${encodeURIComponent(username)}`
+        )
+      ).data.blocks,
+    exportUrl: () => `${API_URL}/account/export`
   },
 
   waitlist: {
