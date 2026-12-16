@@ -15,6 +15,7 @@ export function createUsersRouter(): Router {
   // Registered before '/:username' ("me" is shorter than the 3-character username minimum).
   router.get('/me/following', requireAuth, (req, res) => c.following(req, res));
   router.get('/:username', optionalAuth, (req, res) => c.channel(req, res));
+  router.get('/:username/likes', optionalAuth, (req, res) => c.likes(req, res));
   router.put('/:username/follow', requireAuth, followLimiter, (req, res) => c.follow(req, res));
   router.patch('/:username/follow', requireAuth, followLimiter, (req, res) =>
     c.setNotify(req, res)

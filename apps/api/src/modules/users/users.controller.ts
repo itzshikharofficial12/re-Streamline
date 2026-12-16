@@ -52,6 +52,20 @@ export class UsersController {
     }
   }
 
+  async likes(req: Request, res: Response): Promise<void> {
+    const name = username(req, res);
+    if (!name) return;
+    try {
+      const limit = Number(req.query.limit) || 24;
+      res.json({
+        success: true,
+        data: { recordings: await usersService.likes(name, req.user?.id, limit) }
+      });
+    } catch (err) {
+      fail(res, err, 'likes');
+    }
+  }
+
   async setNotify(req: Request, res: Response): Promise<void> {
     const name = username(req, res);
     if (!name) return;

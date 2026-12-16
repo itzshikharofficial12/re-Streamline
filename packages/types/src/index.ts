@@ -47,6 +47,7 @@ export interface SafeUser {
   updatedAt: string;
   /** Links shown on the channel page (max 5). */
   links: ProfileLink[];
+  bannerUrl: string | null;
   /** When the username was last changed (changes allowed every 30 days). */
   usernameChangedAt: string | null;
 }
@@ -75,6 +76,8 @@ export interface UserPreferences {
   privacy: {
     /** Stop adding replays to "Recently watched". */
     historyPaused: boolean;
+    /** Show the replays you liked on your channel page (always visible to you). */
+    showLikes: boolean;
   };
 }
 
@@ -86,7 +89,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
     productEmail: false
   },
   playback: { quality: 'auto', autoplayNext: true },
-  privacy: { historyPaused: false }
+  privacy: { historyPaused: false, showLikes: false }
 };
 
 /** Fills missing keys with defaults (stored JSON may be partial or older). */
@@ -245,11 +248,22 @@ export interface ChannelProfile {
   followingCount: number;
   /** Whether the signed-in viewer follows this channel (false when signed out). */
   isFollowing: boolean;
+  /** When following: whether go-live notifications (the bell) are on. */
+  notifyLive: boolean | null;
   isSelf: boolean;
   liveStream: StreamDTO | null;
   /** Public streams scheduled for the future, soonest first (up to 6). */
   upcoming: StreamDTO[];
   links: ProfileLink[];
+  bannerUrl: string | null;
+  /** Totals across the channel's public replays and broadcasts. */
+  stats: { replays: number; totalViews: number; totalLikes: number; streamedSeconds: number };
+  /** Categories the channel streams in most, most used first (up to 5). */
+  topCategories: { slug: string; name: string; count: number }[];
+  /** Whether the Liked tab can be shown to this viewer (owner, or the owner made it public). */
+  likesVisible: boolean;
+  /** The channel owner is StreamLine staff. */
+  isStaff: boolean;
 }
 
 export interface FollowResult {

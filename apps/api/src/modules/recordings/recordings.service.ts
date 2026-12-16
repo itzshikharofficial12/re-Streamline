@@ -15,7 +15,7 @@ import { imageUrl } from '../../lib/user.js';
 import { StreamError } from '../streams/streams.service.js';
 import { reportError } from '../../lib/monitoring.js';
 
-const include = {
+export const recordingInclude = {
   stream: {
     select: {
       thumbnailKey: true,
@@ -34,7 +34,7 @@ const include = {
   _count: { select: { likes: true } }
 } satisfies Prisma.RecordingInclude;
 
-type Row = Prisma.RecordingGetPayload<{ include: typeof include }>;
+type Row = Prisma.RecordingGetPayload<{ include: typeof recordingInclude }>;
 
 /** Recordings of PUBLIC/UNLISTED streams are viewable when published; owners see everything. */
 const canView = (r: Row, viewerId?: string) =>
@@ -76,19 +76,25 @@ export class RecordingsService {
     const where: Prisma.RecordingWhereInput = {
       status: 'READY',
       published: true,
-      stream: { visibility: 'PUBLIC' },
+      stream: {
+        visibility: 'PUBLIC',
+        ...(query.category ? { category: { slug: query.category } } : {}),
+        ...(query.q ? { title: { contains: query.q, mode: 'insensitive' } } : {})
+      },
       ...(query.creator ? { user: { username: query.creator } } : {}),
       ...(query.streamId ? { streamId: query.streamId } : {}),
-      ...(query.category
-        ? { stream: { visibility: 'PUBLIC', category: { slug: query.category } } }
-        : {}),
       ...(query.exclude ? { id: { not: query.exclude } } : {})
     };
     const [rows, total] = await prisma.$transaction([
       prisma.recording.findMany({
         where,
-        include,
-        orderBy: { startedAt: 'desc' },
+        include: recordingInclude,
+        orderBy:
+          query.sort === 'popular'
+            ? [{ viewCount: 'desc' }, { startedAt: 'desc' }]
+            : query.sort === 'oldest'
+              ? { startedAt: 'asc' }
+              : { startedAt: 'desc' },
         take: query.limit
       }),
       prisma.recording.count({ where })
@@ -99,7 +105,7 @@ export class RecordingsService {
   async listMine(userId: string): Promise<RecordingDTO[]> {
     const rows = await prisma.recording.findMany({
       where: { userId },
-      include,
+      include: recordingInclude,
       orderBy: { startedAt: 'desc' }
     });
     return rows.map(toRecordingDTO);
@@ -111,7 +117,7 @@ export class RecordingsService {
       where: { userId },
       orderBy: { lastWatchedAt: 'desc' },
       take: limit * 2,
-      include: { recording: { include } }
+      include: { recording: { include: recordingInclude } }
     });
     return rows
       .map((r) => r.recording)
@@ -121,7 +127,7 @@ export class RecordingsService {
   }
 
   private async viewable(id: string, viewerId?: string) {
-    const row = await prisma.recording.findUnique({ where: { id }, include });
+    const row = await prisma.recording.findUnique({ where: { id }, include: recordingInclude });
     if (!row || !canView(row, viewerId)) {
       throw new StreamError(404, 'RECORDING_NOT_FOUND', 'Recording not found');
     }
@@ -283,7 +289,7 @@ export class RecordingsService {
   }
 
   async get(id: string, viewerId?: string): Promise<RecordingDTO> {
-    const row = await prisma.recording.findUnique({ where: { id }, include });
+    const row = await prisma.recording.findUnique({ where: { id }, include: recordingInclude });
     if (!row || !canView(row, viewerId)) {
       throw new StreamError(404, 'RECORDING_NOT_FOUND', 'Recording not found');
     }
@@ -299,7 +305,11 @@ export class RecordingsService {
 
   async setPublished(id: string, userId: string, published: boolean): Promise<RecordingDTO> {
     await this.owned(id, userId);
-    const row = await prisma.recording.update({ where: { id }, data: { published }, include });
+    const row = await prisma.recording.update({
+      where: { id },
+      data: { published },
+      include: recordingInclude
+    });
     return toRecordingDTO(row);
   }
 
@@ -367,7 +377,7 @@ export class RecordingsService {
         renditions: stats.renditions,
         endedAt: rec.stream.endedAt ?? new Date()
       },
-      include
+      include: recordingInclude
     });
     return { result: 'done', recording: toRecordingDTO(row) };
   }

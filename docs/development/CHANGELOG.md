@@ -14,6 +14,90 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-16 — Channel page v2 (banner, tabs, liked replays, stats)
+
+- **Type:** Feature / UI (web, API, database)
+- **Status:**
+  - Implemented and tested locally; awaiting the user's review.
+  - Migration `20261216160000_channel_banner` is applied to the local dev and test databases.
+  - Before banners load in production, `prisma migrate deploy` must run, the `hls-origin` container must be recreated, and the transcoder rebuilt.
+- **What changed:**
+  - **Channel page** (`apps/web/src/app/(platform)/(viewer)/channel/[username]/page.tsx`, rewritten), modelled on YouTube, Twitch and Kick channel pages:
+    - **Header:**
+      - A banner, or a flat colour if none is uploaded.
+      - The avatar shows a live ring and a LIVE tag while streaming.
+      - A "StreamLine team" badge for staff.
+      - A line with @username · followers · replays · views.
+      - The bio is clamped to two lines (click to expand); up to 3 links show, with "+N more".
+    - **Actions:**
+      - Viewers: Follow, a bell toggle (`follows.notify`), Share, and a ⋯ menu with Report and Block.
+      - The owner: Edit channel, Creator Studio and Go live.
+    - **Tabs in `?tab=`:**
+      - Home: a featured live stream or latest replay, Upcoming, Latest replays, and Most watched (only when there are more than 8 replays).
+      - Replays: sort, search and "Show more".
+      - Upcoming: only when streams are scheduled.
+      - Liked.
+      - About: description, top categories, links and a stats panel.
+    - Data is loaded with TanStack Query and the channel query polls every 15 s.
+  - **Liked replays (the user's request):**
+    - New `GET /users/:username/likes`, which returns READY, published, non-private replays the user liked.
+    - It is allowed for the owner, or for anyone once the owner turns on `preferences.privacy.showLikes`. That setting is off by default and controlled by the new Settings → Privacy → "Show liked replays on my channel" switch. Otherwise the route returns 403 `LIKES_PRIVATE`.
+    - The owner always sees the Liked tab, with a note explaining who else can see it.
+  - **Channel banner:**
+    - New `users.banner_key` column.
+    - `PUT /account/banner` takes PNG, JPEG or WebP up to 6 MB, checked by magic bytes; `DELETE /account/banner` removes it.
+    - The replaced image is deleted from storage, and so is the banner when the account is deleted.
+    - `SafeUser.bannerUrl` and `ChannelProfile.bannerUrl` were added.
+    - Settings → Channel gained a "Banner" row with a preview, Upload/Change and Remove.
+    - The `banners/*` prefix was added to the public bucket policy in both the API (`apps/api/src/lib/storage.ts`) and the transcoder (`services/media/transcoder/src/storage.ts`), and to the nginx `/img` route (`infrastructure/nginx/hls-origin.conf.template`).
+  - **`ChannelProfile` additions:**
+    - `stats` (public replays, total views, likes received, seconds streamed)
+    - `topCategories` (up to 5, by number of public broadcasts)
+    - `likesVisible`, `isStaff`, `notifyLive`
+  - **`GET /recordings` additions:**
+    - `sort=latest|popular|oldest`
+    - `q`: case-insensitive title search
+    - The category and title filters now combine. Previously, two `stream` keys would have overwritten each other.
+    - `recordingInclude` and `toRecordingDTO` are exported for reuse.
+  - **`RecordingCard`** now shows view counts, and gained a `hideCreator` option that channel pages use.
+- **Files:**
+  - `packages/database/prisma/schema.prisma`
+  - `packages/database/prisma/migrations/20261216160000_channel_banner/migration.sql`
+  - `packages/types/src/index.ts`
+  - `packages/validation/src/index.ts`
+  - `apps/api/src/lib/{user,storage}.ts`
+  - `apps/api/src/modules/account/account.{routes,service}.ts`
+  - `apps/api/src/modules/users/users.{routes,controller,service}.ts`
+  - `apps/api/src/modules/recordings/recordings.service.ts`
+  - `apps/api/src/openapi.ts`
+  - `apps/api/tests/channel-page.test.ts` (new)
+  - `apps/web/src/lib/api.ts`
+  - `apps/web/src/components/app/ui.tsx`
+  - `apps/web/src/components/settings/{ChannelSection,PrivacySection}.tsx`
+  - `apps/web/src/app/(platform)/(viewer)/channel/[username]/page.tsx`
+  - `apps/web/src/styles/app.css`
+  - `services/media/transcoder/src/storage.ts` (bucket policy only)
+  - `infrastructure/nginx/hls-origin.conf.template`
+  - `docs/product/FEATURES.md`
+  - `docs/deployment/AZURE.md`
+- **Validation:**
+  - Prettier check passed on the changed files.
+  - `pnpm -r typecheck`, `pnpm -r lint` and `pnpm build` (7/7 tasks) passed.
+  - Tests:
+    - API: 167 passed, 0 failed, including 4 new channel-page tests (stats and categories, liked-replay privacy, sort and search, banner upload).
+    - Realtime: 20 passed.
+    - Auth: 13 passed.
+    - Web: 12 passed.
+    - Transcoder: 24 passed.
+  - Puppeteer (`/tmp/uitest/ch.mjs`) checked:
+    - Signed out: header and tabs, the Replays sort and empty search, the About stats, and that `?tab=liked` falls back to Home while likes are private.
+    - Signed in: Follow shows the bell, Share and ⋯; your own Liked tab shows 2 cards and the note; banner upload and preview work; after the privacy switch is turned on, a signed-out visitor sees the Liked tab and the banner.
+    - No page errors. Desktop and 390 px mobile screenshots were reviewed.
+- **Known limitations:**
+  - No banner cropping or positioning; images are cover-fitted.
+  - Liked replays are limited to the 48 most recent, with no paging.
+  - "Most watched" uses lifetime replay views.
+
 ### 2026-12-16 — Home at "/", pre-launch landing removed
 
 - **Type:** Frontend / Routing / Cleanup

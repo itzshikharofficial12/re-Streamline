@@ -19,7 +19,7 @@ import { authService } from '../auth/auth.service.js';
 import { clearAuthCookies, sessionMeta, setAuthCookies } from '../auth/auth.controller.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-import { AVATAR_MAX_BYTES, accountService as svc } from './account.service.js';
+import { AVATAR_MAX_BYTES, BANNER_MAX_BYTES, accountService as svc } from './account.service.js';
 import { reportError } from '../../lib/monitoring.js';
 
 type Schema<T> = {
@@ -173,6 +173,20 @@ export function createAccountRouter(): Router {
         throw new StreamError(415, 'INVALID_IMAGE', 'Send a PNG, JPEG or WebP image');
       return { user: await svc.setAvatar(req.user!.id, new Uint8Array(req.body)) };
     })
+  );
+  router.put(
+    '/banner',
+    createRateLimiter({ windowMs: 60 * 60 * 1000, max: 20, message: 'Too many banner uploads.' }),
+    express.raw({ type: ['image/png', 'image/jpeg', 'image/webp'], limit: BANNER_MAX_BYTES }),
+    handle(null, async (req) => {
+      if (!Buffer.isBuffer(req.body))
+        throw new StreamError(415, 'INVALID_IMAGE', 'Send a PNG, JPEG or WebP image');
+      return { user: await svc.setBanner(req.user!.id, new Uint8Array(req.body)) };
+    })
+  );
+  router.delete(
+    '/banner',
+    handle(null, async (req) => ({ user: await svc.removeBanner(req.user!.id) }))
   );
   router.delete(
     '/avatar',

@@ -281,6 +281,9 @@ export const listRecordingsQuerySchema = z.object({
   category: z.string().trim().max(60).optional(),
   /** Leave this recording out (e.g. the one being watched). */
   exclude: z.string().uuid().optional(),
+  sort: z.enum(['latest', 'popular', 'oldest']).default('latest'),
+  /** Title search. */
+  q: z.string().trim().max(100).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(24)
 });
 export type ListRecordingsQuery = z.infer<typeof listRecordingsQuerySchema>;
@@ -536,7 +539,7 @@ export const preferencesSchema = z
         autoplayNext: z.boolean()
       })
       .partial(),
-    privacy: z.object({ historyPaused: z.boolean() }).partial()
+    privacy: z.object({ historyPaused: z.boolean(), showLikes: z.boolean() }).partial()
   })
   .partial()
   .strict();

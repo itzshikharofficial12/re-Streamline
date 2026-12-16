@@ -7,6 +7,7 @@ import {
   ChartNoAxesColumn,
   Clapperboard,
   Copy,
+  ImageUp,
   KeyRound,
   LayoutDashboard,
   ShieldCheck,
@@ -20,7 +21,8 @@ import { Card, Row, errText } from './shared';
 export function ChannelSection() {
   const qc = useQueryClient();
   const confirm = useConfirm();
-  const { user } = useSession();
+  const { user, setUser } = useSession();
+  const [uploading, setUploading] = useState(false);
   const { data: key, isLoading } = useQuery({
     queryKey: ['stream-key'],
     queryFn: api.streamKey.get
@@ -51,6 +53,19 @@ export function ChannelSection() {
     }
   };
 
+  const onBanner = async (f: File | undefined) => {
+    if (!f) return;
+    setUploading(true);
+    try {
+      setUser(await api.account.uploadBanner(f));
+      toast.success('Banner updated.');
+    } catch (err) {
+      toast.error(errText(err));
+    } finally {
+      setUploading(false);
+    }
+  };
+
   return (
     <>
       <Card title="Your channel">
@@ -67,6 +82,52 @@ export function ChannelSection() {
             >
               <Copy size={14} /> Copy
             </button>
+          </div>
+        </Row>
+        <Row
+          title="Banner"
+          desc="Shown across the top of your channel. Wide images work best (2560 × 420); PNG, JPEG or WebP up to 6 MB."
+        >
+          <div className="sl-set-banner">
+            <div className="sl-set-banner-preview">
+              {user.bannerUrl ? (
+                <img src={user.bannerUrl} alt="Current banner" />
+              ) : (
+                <span>No banner</span>
+              )}
+            </div>
+            <div className="sl-row" style={{ gap: 8 }}>
+              <label className={`sl-btn sl-btn-sm${uploading ? ' is-disabled' : ''}`}>
+                <ImageUp size={14} />{' '}
+                {uploading ? 'Uploading…' : user.bannerUrl ? 'Change' : 'Upload'}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  hidden
+                  disabled={uploading}
+                  onChange={(e) => {
+                    void onBanner(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+              {user.bannerUrl && (
+                <button
+                  type="button"
+                  className="sl-btn sl-btn-sm"
+                  onClick={async () => {
+                    try {
+                      setUser(await api.account.removeBanner());
+                      toast.success('Banner removed.');
+                    } catch (err) {
+                      toast.error(errText(err));
+                    }
+                  }}
+                >
+                  Remove
+                </button>
+              )}
+            </div>
           </div>
         </Row>
         <div className="sl-set-tiles">

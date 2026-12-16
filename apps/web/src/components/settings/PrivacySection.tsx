@@ -93,6 +93,27 @@ export function PrivacySection() {
 
   return (
     <>
+      <Card title="Your channel" desc="What other people can see on your channel page.">
+        {!prefs ? (
+          <Skeleton height={48} radius={12} />
+        ) : (
+          <Row
+            title="Show liked replays on my channel"
+            desc="Adds a “Liked” tab to your channel listing the replays you've liked. You always see it yourself."
+          >
+            <Switch
+              label="Show liked replays on my channel"
+              checked={prefs.privacy.showLikes}
+              onChange={(v) =>
+                void update(
+                  { privacy: { showLikes: v } },
+                  v ? 'Liked replays are now public on your channel.' : 'Liked replays are private.'
+                )
+              }
+            />
+          </Row>
+        )}
+      </Card>
       <Card
         title="Watch history"
         desc="Used for “Recently watched” and to resume replays where you stopped."

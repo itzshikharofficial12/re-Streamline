@@ -17,7 +17,7 @@ The setup follows `docker-compose.prod.yml` (see [DEPLOYMENT.md](DEPLOYMENT.md))
 | Ingest (going live)            | MediaMTX: WebRTC/WHIP from the browser (primary), RTMP from OBS (optional)                 |
 | Transcoding                    | FFmpeg worker: 720p / 480p / 360p adaptive HLS ladder, thumbnails, recordings              |
 | Video delivery                 | nginx HLS origin with signed, expiring links (`secure_link`)                               |
-| Object storage                 | MinIO (S3-compatible): recordings (VOD), avatars, thumbnails                               |
+| Object storage                 | MinIO (S3-compatible): recordings (VOD), avatars, banners, thumbnails                      |
 | Edge / HTTPS                   | Caddy: single public origin, automatic TLS (Let's Encrypt)                                 |
 | Email                          | SMTP via nodemailer (password reset, email verification)                                   |
 | Observability                  | Pino structured logs, request IDs, optional Sentry                                         |
