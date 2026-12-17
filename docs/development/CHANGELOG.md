@@ -14,6 +14,52 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-17 — Studio: keep 720p and recover when the browser stops sending video
+
+- **Type:** Bug fix / Media (web publisher, MediaMTX config)
+- **Status:**
+  - Implemented and tested locally; awaiting the user's check with a real camera.
+  - The `streamline-transcoder` image was rebuilt, picking up the PR #21 frame-rate fix that the running container had been missing. `streamline-mediamtx` was recreated with the new config.
+- **Symptom (user):** Creator Studio showed 180p, and viewers saw no video.
+- **Investigation (real logs and reproductions):**
+  - **Two of three real go-live attempts reached MediaMTX audio-only.** At 06:04 and 06:15 UTC the log reads "stream is available and online, 1 track (Opus)", exactly 10 s (`webrtcTrackGatherTimeout`) after the peer connection was established. The video track never delivered a packet in time, so MediaMTX published audio only for the whole session.
+  - **The transcoder then failed.** It logged "source has no video track" or "Could not find codec parameters … unspecified size". No HLS was produced, so viewers had nothing to play, while Studio still looked live.
+  - **The one attempt that worked (06:05) arrived at 540p**, and 180p was seen later. These are the steps of the browser's resolution downscaling.
+  - **Reproduced in Chrome with a camera-like source and the software H.264 encoder:**
+    - The encoder sent 320×180, then 480×270, with `qualityLimitationReason: bandwidth` under the 2.5 Mbps cap, even though about 5.5 Mbps was available. The viewer played 180p.
+    - With `degradationPreference: 'maintain-resolution'`, the same setup held 1280×720 at about 25 fps, and the viewer played 720p.
+  - **Hardware encoder stall:** with Chrome's file-based fake camera, the VideoToolbox encoder stopped after the first frame (`framesEncoded` stayed at 1).
+    - This could not be confirmed for real cameras.
+    - A slow or stalled encoder start explains the late video.
+- **Changes:**
+  - `apps/web/src/lib/whip.ts`:
+    - `configureVideoSender` sets `degradationPreference: 'maintain-resolution'`, keeping the 2.5 Mbps cap, and falls back gracefully where unsupported.
+    - New video **watchdog**:
+      - While connected with an enabled, live camera track, if `framesEncoded` doesn't advance for 8 s, it closes the stalled connection.
+      - It then calls `onVideoStall` and reports `failed`, so the existing reconnect loop restarts the broadcast with a fresh encoder.
+      - A camera the creator switched off is not a stall.
+  - `apps/web/src/app/(platform)/studio/[id]/page.tsx`:
+    - The reconnect banner says "Your browser stopped sending video." for watchdog reconnects.
+    - When all attempts fail, the error points at the camera.
+    - The flag resets once connected or when the stream ends (read through a ref, so the reconnect effect isn't re-triggered).
+  - `infrastructure/mediamtx/mediamtx.yml`: `webrtcTrackGatherTimeout` raised from 10s to 20s, giving slow first video packets more time before an audio-only fallback.
+- **Validation (headless Chrome against the local stack after the rebuild):**
+  - **Healthy fake camera:**
+    - `degradationPreference` = maintain-resolution; the stream stayed at 1280×720.
+    - The transcoder started "720p/480p/360p (source 720p @ 20 fps)".
+    - The viewer played 1280×720 for 45 s.
+    - There was exactly one WebRTC session, so no false watchdog trigger.
+  - **Stalling camera:**
+    - The watchdog fired 8–10 s after encoding stopped, and the banner showed "Your browser stopped sending video. Reconnecting automatically (attempt 1 of 5)…".
+    - Reconnects happened.
+    - With a dead camera the server ended the stream after its 15 s grace, as designed. After the fix every WebRTC session was closed. Before it, the last connection stayed open publishing audio-only.
+  - **Checks:** `pnpm build` (7/7), `typecheck` and `lint` (13/13) passed; Prettier is clean; web tests 12/12.
+  - All temporary accounts, their streams and their recordings (134 + 149 objects across both investigations) were deleted.
+- **Known limitations:**
+  - The root cause on the user's real camera (camera start vs. encoder) is not proven; `chrome://webrtc-internals` during a real attempt would confirm it.
+  - A reconnect cannot fix a camera whose track has stopped producing frames. The creator must use "Reconnect camera".
+  - Server-side detection of audio-only streams (MediaMTX path tracks) was not added.
+
 ### 2026-12-16 — Accurate setup, contributing and architecture docs (+ root .env everywhere)
 
 - **Type:** Documentation / Developer experience

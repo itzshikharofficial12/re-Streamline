@@ -31,7 +31,10 @@ webrtcAllowOrigins: ['*']
 # encoders (e.g. VideoToolbox) can take several seconds to emit the first keyframe while
 # congestion control ramps up; with the 2s default the video track was silently dropped and
 # only audio was published. The path still becomes ready as soon as all tracks arrive.
-webrtcTrackGatherTimeout: 10s
+# Raised again from 10s to 20s: with real cameras the first video packet sometimes arrived after
+# 10s, MediaMTX published the stream audio-only for the whole session and viewers got no video.
+# The Studio also reconnects by itself if the browser stops producing video (whip.ts watchdog).
+webrtcTrackGatherTimeout: 20s
 webrtcLocalUDPAddress: :8189
 # TCP fallback for networks/Docker setups where UDP is unreliable
 webrtcLocalTCPAddress: :8189
