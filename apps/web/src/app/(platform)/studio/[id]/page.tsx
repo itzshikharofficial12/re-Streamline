@@ -51,9 +51,13 @@ export default function StudioPage() {
   const endingRef = useRef(false);
   const attemptsRef = useRef(0);
   const [reconnectAttempt, setReconnectAttempt] = useState(0);
+  const [videoStalled, setVideoStalled] = useState(false);
+  const videoStalledRef = useRef(false);
+  videoStalledRef.current = videoStalled;
   const [stats, setStats] = useState<PublisherStats | null>(null);
   const publisherRef = useRef<WhipPublisher | null>(null);
-  if (!publisherRef.current) publisherRef.current = new WhipPublisher(setPubState);
+  if (!publisherRef.current)
+    publisherRef.current = new WhipPublisher(setPubState, () => setVideoStalled(true));
 
   const [keyInfo, setKeyInfo] = useState<StreamKeyInfo | null>(null);
   const [revealedKey, setRevealedKey] = useState<string | null>(null);
@@ -195,13 +199,16 @@ export default function StudioPage() {
     if (pubState === 'connected') {
       attemptsRef.current = 0;
       setReconnectAttempt(0);
+      setVideoStalled(false);
       return;
     }
     if (pubState !== 'failed' || endingRef.current || !broadcasting) return;
     if (mode !== 'browser' || !mediaRef.current) return;
     if (attemptsRef.current >= 5) {
       setError(
-        'Lost the connection to the media server. Check your network and press Reconnect camera.'
+        videoStalledRef.current
+          ? 'Your browser keeps failing to send video. Close other apps using the camera, then press Reconnect camera.'
+          : 'Lost the connection to the media server. Check your network and press Reconnect camera.'
       );
       setReconnectAttempt(0);
       return;
@@ -217,6 +224,7 @@ export default function StudioPage() {
     endingRef.current = true;
     attemptsRef.current = 0;
     setReconnectAttempt(0);
+    setVideoStalled(false);
     setError(null);
     setBusy(true);
     try {
@@ -387,8 +395,9 @@ export default function StudioPage() {
       {error && <Alert kind="error">{error}</Alert>}
       {reconnectAttempt > 0 && (
         <Alert kind="error">
-          Connection lost. Reconnecting automatically (attempt {reconnectAttempt} of 5)… Viewers see
-          “reconnecting” for up to 15 seconds before the stream ends.
+          {videoStalled ? 'Your browser stopped sending video.' : 'Connection lost.'} Reconnecting
+          automatically (attempt {reconnectAttempt} of 5)… Viewers see “reconnecting” for up to 15
+          seconds before the stream ends.
         </Alert>
       )}
       {stream.reconnecting && reconnectAttempt === 0 && mode === 'obs' && (

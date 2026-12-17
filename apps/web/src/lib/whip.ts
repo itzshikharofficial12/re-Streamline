@@ -20,6 +20,12 @@ export interface PublisherStats {
 
 const PREFERRED_VIDEO = 'video/h264'; // HLS delivery needs H.264 (VP8 cannot be packaged)
 
+/** Upper bound for the outgoing camera bitrate. */
+const MAX_VIDEO_BITRATE = 2_500_000;
+/** How often the watchdog samples outgoing video, and how long encoding may stall. */
+const WATCHDOG_INTERVAL_MS = 2000;
+const VIDEO_STALL_MS = 8000;
+
 function preferH264(transceiver: RTCRtpTransceiver): void {
   const caps =
     typeof RTCRtpSender !== 'undefined' && RTCRtpSender.getCapabilities
@@ -54,13 +60,39 @@ function waitForIceGathering(pc: RTCPeerConnection, timeoutMs: number): Promise<
   });
 }
 
+/**
+ * Caps the bitrate and asks the encoder to keep the camera's resolution when bandwidth or CPU
+ * is short (lowering frame rate/quality instead). Browsers default to shrinking the picture,
+ * which sent 180p to the media server; the transcoder never upscales, so viewers got 180p.
+ */
+async function configureVideoSender(sender: RTCRtpSender): Promise<void> {
+  const params = sender.getParameters();
+  params.encodings = [{ ...(params.encodings?.[0] ?? {}), maxBitrate: MAX_VIDEO_BITRATE }];
+  try {
+    await sender.setParameters({ ...params, degradationPreference: 'maintain-resolution' });
+  } catch {
+    // Browsers without degradationPreference support: keep the bitrate cap at least.
+    await sender.setParameters(params).catch(() => undefined);
+  }
+}
+
 export class WhipPublisher {
   private pc: RTCPeerConnection | null = null;
   private resourceUrl: string | null = null;
   private token = '';
   private lastSample: { bytes: number; at: number } | null = null;
 
-  constructor(private readonly onState: (state: PublisherState) => void = () => undefined) {}
+  private watchdog: ReturnType<typeof setInterval> | null = null;
+
+  /**
+   * @param onState connection state changes.
+   * @param onVideoStall called when the browser stops producing video while connected; the
+   *   publisher then reports `failed` so the caller's reconnect logic restarts the broadcast.
+   */
+  constructor(
+    private readonly onState: (state: PublisherState) => void = () => undefined,
+    private readonly onVideoStall: () => void = () => undefined
+  ) {}
 
   async start(stream: MediaStream, whipUrl: string, token: string): Promise<void> {
     await this.stop();
@@ -90,9 +122,7 @@ export class WhipPublisher {
       const transceiver = pc.addTransceiver(track, { direction: 'sendonly', streams: [stream] });
       if (track.kind === 'video') {
         preferH264(transceiver);
-        const params = transceiver.sender.getParameters();
-        params.encodings = [{ ...(params.encodings?.[0] ?? {}), maxBitrate: 2_500_000 }];
-        await transceiver.sender.setParameters(params).catch(() => undefined);
+        await configureVideoSender(transceiver.sender);
       }
     }
 
@@ -117,6 +147,63 @@ export class WhipPublisher {
     const location = res.headers.get('Location');
     this.resourceUrl = location ? new URL(location, whipUrl).toString() : null;
     await pc.setRemoteDescription({ type: 'answer', sdp: await res.text() });
+    this.startWatchdog(pc, stream);
+  }
+
+  /**
+   * Watches that the browser keeps encoding video while connected. If the camera or the
+   * encoder stalls (no new frames for VIDEO_STALL_MS), the media server would receive no
+   * video and viewers would see nothing, so report `failed` and let the caller reconnect.
+   * A camera the creator switched off (track disabled) is not a stall.
+   */
+  private startWatchdog(pc: RTCPeerConnection, stream: MediaStream): void {
+    this.stopWatchdog();
+    let lastFrames = -1;
+    let lastProgress = Date.now();
+    this.watchdog = setInterval(() => {
+      void (async () => {
+        if (this.pc !== pc) return this.stopWatchdog();
+        const video = stream.getVideoTracks()[0];
+        if (
+          pc.connectionState !== 'connected' ||
+          !video ||
+          !video.enabled ||
+          video.readyState !== 'live'
+        ) {
+          lastProgress = Date.now();
+          return;
+        }
+        let frames = 0;
+        (await pc.getStats()).forEach((r) => {
+          if (
+            r.type === 'outbound-rtp' &&
+            r.kind === 'video' &&
+            typeof r.framesEncoded === 'number'
+          ) {
+            frames = Math.max(frames, r.framesEncoded);
+          }
+        });
+        if (frames > lastFrames) {
+          lastFrames = frames;
+          lastProgress = Date.now();
+          return;
+        }
+        if (Date.now() - lastProgress >= VIDEO_STALL_MS && this.pc === pc) {
+          // Close the stalled connection now: if no reconnect follows (the stream ended in
+          // the meantime), it must not keep publishing audio-only to the media server.
+          this.stopWatchdog();
+          this.pc = null;
+          pc.close();
+          this.onVideoStall();
+          this.onState('failed');
+        }
+      })();
+    }, WATCHDOG_INTERVAL_MS);
+  }
+
+  private stopWatchdog(): void {
+    if (this.watchdog) clearInterval(this.watchdog);
+    this.watchdog = null;
   }
 
   /** Outgoing video statistics, computed from RTCPeerConnection.getStats(). */
@@ -161,6 +248,7 @@ export class WhipPublisher {
     this.pc = null;
     this.resourceUrl = null;
     this.lastSample = null;
+    this.stopWatchdog();
     if (pc) {
       pc.close();
       this.onState('closed');
