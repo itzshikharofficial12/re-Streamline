@@ -7414,82 +7414,74 @@ a.sl-vod-chip:hover {
   }
 }
 
-/* ---------- Live rewind (DVR) bar ---------- */
+/* ---------- Live progress / rewind bar (LiveDvr.tsx) ----------
+   Sits just above the control row and fades in and out with the controls. Red up to the
+   playback position, a lighter rail from there to the live edge. */
 .sl-vplayer .sl-dvr {
   position: absolute;
-  left: 16px;
-  right: 16px;
-  bottom: 54px;
-  z-index: 3;
-  height: auto;
-  display: flex;
-  align-items: center;
-  gap: 12px;
+  left: 14px;
+  right: 14px;
+  bottom: 46px;
+  /* Above the skin's control backdrop gradient (10), below its buttons (30) and badges (20). */
+  z-index: 12;
+  height: 16px;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s ease;
 }
 .sl-vplayer .media-skin[data-controls-visible] .sl-dvr,
-.sl-vplayer .sl-dvr:hover,
 .sl-vplayer .sl-dvr.dragging {
   opacity: 1;
   pointer-events: auto;
 }
-.sl-dvr-label {
-  flex: none;
-  min-width: 48px;
-  padding: 2px 8px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  color: #fff;
-  background: rgba(0, 0, 0, 0.55);
-}
-.sl-dvr-label.live {
-  background: var(--live);
-}
 .sl-dvr-track {
   position: relative;
-  flex: 1;
-  height: 20px;
+  height: 100%;
   cursor: pointer;
   touch-action: none;
   outline: none;
 }
+.sl-dvr.fixed .sl-dvr-track {
+  cursor: default;
+}
 .sl-dvr-rail,
+.sl-dvr-hover,
 .sl-dvr-fill {
   position: absolute;
   top: 50%;
   left: 0;
-  height: 5px;
+  height: 4px;
   border-radius: 99px;
   transform: translateY(-50%);
   transition: height 0.12s ease;
 }
 .sl-dvr-rail {
   right: 0;
-  background: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.28);
+}
+.sl-dvr-hover {
+  background: rgba(255, 255, 255, 0.42);
 }
 .sl-dvr-fill {
   background: var(--live);
 }
-.sl-dvr-track:hover .sl-dvr-rail,
-.sl-dvr-track:hover .sl-dvr-fill,
-.sl-dvr.dragging .sl-dvr-rail,
-.sl-dvr.dragging .sl-dvr-fill {
-  height: 8px;
+.sl-dvr:not(.fixed) .sl-dvr-track:hover :is(.sl-dvr-rail, .sl-dvr-hover, .sl-dvr-fill),
+.sl-dvr.dragging :is(.sl-dvr-rail, .sl-dvr-hover, .sl-dvr-fill) {
+  height: 6px;
 }
 .sl-dvr-thumb {
   position: absolute;
   top: 50%;
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   background: var(--live);
-  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.25);
   transform: translate(-50%, -50%);
+  transition: transform 0.12s ease;
+}
+.sl-dvr:not(.fixed) .sl-dvr-track:hover .sl-dvr-thumb,
+.sl-dvr.dragging .sl-dvr-thumb {
+  transform: translate(-50%, -50%) scale(1.3);
 }
 .sl-dvr-track:focus-visible .sl-dvr-thumb {
   outline: 2px solid #fff;
@@ -7497,13 +7489,14 @@ a.sl-vod-chip:hover {
 }
 .sl-dvr-tip {
   position: absolute;
-  bottom: 22px;
-  padding: 2px 8px;
+  bottom: 18px;
+  padding: 3px 8px;
   border-radius: 6px;
   font-size: 12px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: #fff;
-  background: rgba(0, 0, 0, 0.8);
+  background: rgba(20, 20, 22, 0.9);
   transform: translateX(-50%);
   white-space: nowrap;
   pointer-events: none;
@@ -7602,8 +7595,9 @@ a.sl-vod-chip:hover {
   background-color: rgba(255, 255, 255, 0.14) !important;
   color: #fff !important;
 }
-/* Don't let the live rewind bar sit on top of an open menu. */
-.sl-vplayer .media-skin:has(.media-menu-popup) .sl-dvr {
+/* Don't let the live bar sit on top of an open menu. The skin keeps its (closed) menu popups
+   in the DOM, so key off the expanded menu button (settings) rather than the popup's presence. */
+.sl-vplayer .media-skin:has(.media-button[aria-haspopup='menu'][aria-expanded='true']) .sl-dvr {
   opacity: 0 !important;
   pointer-events: none !important;
 }

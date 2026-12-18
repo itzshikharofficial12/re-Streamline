@@ -14,6 +14,73 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-17 — Live progress bar visible again, redesigned
+
+- **Type:** Bug fix / UI (player)
+- **Status:** Implemented and browser-tested locally; awaiting the user's review.
+- **Symptom (user screenshot):** live streams had no progress or rewind bar, even with the controls showing.
+- **Root cause (checked in the browser):** the bar was rendered (718×20 px), but its computed opacity was 0.
+  - The rule that hides it while a player menu is open, `.media-skin:has(.media-menu-popup) .sl-dvr`, matched permanently, because the Video.js skin keeps its two (closed) menu popups in the DOM.
+  - It also sat at `z-index: 3`, under the skin's control-backdrop gradient (`z-index: 10`), which made it look dull when it did show.
+- **Changes:**
+  - `apps/web/src/components/app/LiveDvr.tsx` (rewritten):
+    - **YouTube-style bar:** red up to the playback position, a lighter rail to the live edge, a hover preview segment, and a tooltip ("−1:23" / "Live") while hovering or dragging, clamped inside the player.
+    - **Interaction:** click or drag to rewind; releasing near the end, pressing End, or the LIVE button returns to live.
+    - **Early streams:** shown from the first seconds of a stream. Under 10 s of rewind it is a full, non-draggable bar, where the old version hid itself below 30 s.
+    - The separate "−time" pill was removed.
+  - `apps/web/src/styles/app.css`:
+    - The DVR block was rewritten: full width just above the control row, 4 px rail growing to 6 px on hover, a 12 px red handle, and `z-index: 12`.
+    - The menu rule now matches only an open settings menu: `.media-button[aria-haspopup='menu'][aria-expanded='true']`.
+- **Validation (headless Chrome, fake camera, local stack):**
+  - 8 s into the stream: a full fixed bar, opacity 1.
+  - 50 s in, hovering the video: the bar at live (fill about 99.6 %).
+  - Hovering at 40 %: tooltip "−0:27".
+  - Click: rewound to 19.6 s, fill 42 %, LIVE dot grey.
+  - Settings menu open: bar opacity 0.
+  - LIVE button: back to the edge (49 s of 54 s).
+  - Screenshots were reviewed.
+  - Web typecheck and lint passed, `next build` compiled, Prettier is clean.
+  - Test accounts, their streams and their recordings (395 objects) were deleted.
+- **Known limitations:**
+  - No thumbnail preview on hover.
+  - Only tested in Chrome. If a browser plays live HLS natively without a seekable window, the bar stays hidden.
+
+### 2026-12-17 — LAN mode: one Mac serves StreamLine to other devices on the same Wi-Fi
+
+- **Type:** Developer tooling / Infrastructure (local)
+- **Status:**
+  - The edge proxy was tested on this Mac.
+  - Not yet tried from a second Mac.
+  - `scripts/lan.sh dev` and the MediaMTX WebRTC override were not run end to end; see Limits.
+- **Changes made in this task:**
+  - `docker-compose.lan.yml` (new overlay):
+    - New `lan-edge` service: Caddy on `streamline_network`, HTTPS on 8443, CA download on 8091.
+    - Reads `PORT`, `API_PORT` and `REALTIME_PORT` from `.env`. On this Mac the API is on 4001, because 4000 is used by another project.
+    - Sets `MTX_WEBRTCADDITIONALHOSTS=127.0.0.1,<LAN IP>` on `mediamtx`.
+  - `infrastructure/caddy/Caddyfile.lan` (new):
+    - Same routes as the production Caddyfile, with upstreams on the host. `/api/internal/*` is blocked.
+    - Uses `tls internal` and `default_sni`, because IP clients send no SNI.
+    - Serves only the CA's `root.crt` over plain HTTP.
+  - `scripts/lan.sh` (new):
+    - `up` detects the IP, starts the overlay and prints the address plus trust instructions; `down` reverts.
+    - `dev` refuses to start if the dev ports are busy, then runs `pnpm turbo run dev --env-mode=loose` with LAN URLs. Strict mode would drop `NEXT_PUBLIC_*`, `API_PUBLIC_PATH` and `COOKIE_SECURE`.
+    - `env` prints the exports. `.env` is untouched.
+  - `docs/development/LAN_MODE.md` (new): setup for the server and client Macs, and limits.
+  - No ADR: this reuses the Caddy edge pattern from ADR-0008 for local use only, and adds no new component to production.
+- **Validation:**
+  - `caddy validate` → "Valid configuration". `docker compose … config -q` OK. `sh -n scripts/lan.sh` OK.
+  - Turbo 2.11.10 accepts `--env-mode=loose` (dry run).
+  - Through `https://10.7.1.208:8443`, verified with the downloaded CA (`/CN=Caddy Local Authority - 2026 ECC Root`):
+    - `/` 200; `/api/health` 200; `/api/streams` 200; `/socket.io` polling 200; `/api/internal/media/auth` 404.
+    - A live stream's signed master, its 720p playlist and a 238 KB segment all returned 200.
+    - Without the CA, curl rejects the certificate as expected.
+    - Port 8091 returns 404 for `root.key`.
+- **Limits / not done:**
+  - `scripts/lan.sh up` recreates `mediamtx`. It was not run here because a browser stream was live. Only `lan-edge` was started (`--no-deps`), so the WebRTC host override is unverified.
+  - `scripts/lan.sh dev` was not run, because the user's own `pnpm dev` was using the ports. Until it runs, the API still returns `localhost` playback URLs.
+  - Docker Desktop on macOS hides client IPs: every LAN device reaches Caddy as `192.168.65.1`, so all devices share per-IP rate limits.
+  - `lan-edge` is still running on this Mac. `scripts/lan.sh down` removes it.
+
 ### 2026-12-17 — Studio: keep 720p and recover when the browser stops sending video
 
 - **Type:** Bug fix / Media (web publisher, MediaMTX config)
