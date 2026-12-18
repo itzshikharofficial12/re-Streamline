@@ -14,13 +14,28 @@ import {
   Radio,
   Trash2,
   Video,
-  X
+  X,
+  Images
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { StreamDTO, StreamVisibility } from '@streamline/types';
 import { api, ApiError } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { Alert, Avatar } from '@/components/app/ui';
+import { PresetPicker } from '@/components/app/PresetPicker';
+import { THUMBNAIL_PRESETS } from '@/lib/presets';
+
+/** The ready-made thumbnail that fits each category (preselected in the gallery). */
+const CATEGORY_THUMB: Record<string, string> = {
+  art: 'art',
+  education: 'study',
+  gaming: 'gaming',
+  music: 'music',
+  science: 'science',
+  sports: 'sports',
+  talk: 'talk-show',
+  tech: 'coding'
+};
 
 const LANGUAGES: [string, string][] = [
   ['en', 'English'],
@@ -116,6 +131,7 @@ export function StreamDetailsForm({ stream }: { stream?: StreamDTO }) {
   const [recordReplay, setRecordReplay] = useState(stream?.recordReplay ?? true);
   const [thumb, setThumb] = useState<File | null>(null);
   const [thumbUrl, setThumbUrl] = useState<string | null>(null);
+  const [gallery, setGallery] = useState(false);
   // Edit mode: the stream's current custom thumbnail (removed on save if cleared).
   const [existingThumb, setExistingThumb] = useState<string | null>(
     stream?.hasCustomThumbnail ? stream.thumbnailUrl : null
@@ -351,6 +367,24 @@ export function StreamDetailsForm({ stream }: { stream?: StreamDTO }) {
                   }}
                 />
               </div>
+              <button
+                type="button"
+                className="sl-btn sl-btn-sm sl-thumb-gallery-btn"
+                onClick={() => setGallery(true)}
+              >
+                <Images size={14} /> Choose a ready-made thumbnail
+              </button>
+              <PresetPicker
+                open={gallery}
+                onOpenChange={setGallery}
+                title="Choose a thumbnail"
+                description="Ready-made thumbnails for common streams. It's saved with the stream."
+                presets={THUMBNAIL_PRESETS}
+                shape="thumbnail"
+                initial={category ? (CATEGORY_THUMB[category.slug] ?? null) : null}
+                confirmLabel="Use thumbnail"
+                onPick={(file) => pickThumb(file)}
+              />
             </div>
 
             <div className="sl-field-row">

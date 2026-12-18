@@ -8579,3 +8579,111 @@ a.sl-vod-chip:hover {
 .sl-ch-empty-cta {
   margin-top: 16px;
 }
+
+/* ---------- Built-in image presets (PresetPicker.tsx) ---------- */
+.sl-presets {
+  display: grid;
+  gap: 10px;
+  max-height: min(62vh, 580px);
+  overflow: auto;
+  padding: 2px;
+  margin: 0 -2px;
+}
+.sl-presets-avatar {
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+}
+.sl-presets-thumbnail {
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+}
+.sl-presets-banner {
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+}
+.sl-preset {
+  display: grid;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1.5px solid transparent;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    border-color 0.12s ease;
+}
+.sl-preset:hover {
+  background: var(--hover);
+}
+.sl-preset:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.sl-preset.on {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--text);
+}
+.sl-preset-img {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--panel);
+}
+.sl-presets-avatar .sl-preset-img {
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.sl-presets-thumbnail .sl-preset-img {
+  aspect-ratio: 16 / 9;
+}
+.sl-presets-banner .sl-preset-img {
+  aspect-ratio: 6.1 / 1;
+}
+.sl-preset-img img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.2s ease;
+}
+.sl-preset:hover .sl-preset-img img {
+  transform: scale(1.03);
+}
+.sl-preset-check {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #111113;
+}
+.sl-presets-avatar .sl-preset-check {
+  top: auto;
+  right: 4px;
+  bottom: 4px;
+}
+.sl-preset-label {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.sl-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+.sl-thumb-gallery-btn {
+  justify-self: start;
+  margin-top: 10px;
+}
+/* Thumbnails carry their name in the artwork; the tile keeps it as its accessible name. */
+.sl-presets-thumbnail .sl-preset-label {
+  display: none;
+}

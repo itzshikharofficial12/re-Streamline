@@ -2,13 +2,15 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { Camera, ExternalLink, Link2, Plus, Trash2 } from 'lucide-react';
+import { Camera, ExternalLink, Link2, Plus, Smile, Trash2 } from 'lucide-react';
 import type { ProfileLink } from '@streamline/types';
 import { api, ApiError } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { Avatar } from '@/components/app/ui';
 import { toast } from '@/components/app/primitives';
 import { VerifyBanner } from '@/components/app/VerifyBanner';
+import { PresetPicker } from '@/components/app/PresetPicker';
+import { AVATAR_PRESETS } from '@/lib/presets';
 import { Card, errText } from './shared';
 
 const COOLDOWN_DAYS = 30;
@@ -18,6 +20,7 @@ function ProfileCard() {
   const [displayName, setDisplayName] = useState('');
   const [bio, setBio] = useState('');
   const [links, setLinks] = useState<ProfileLink[]>([]);
+  const [gallery, setGallery] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
 
@@ -85,7 +88,9 @@ function ProfileCard() {
           <Avatar name={user.username} size={84} src={user.avatarUrl} />
           <div>
             <b>Profile photo</b>
-            <p>PNG, JPEG or WebP, up to 2 MB. Square images look best.</p>
+            <p>
+              Pick one of ours, or upload a PNG, JPEG or WebP up to 2 MB. Square images look best.
+            </p>
             <div className="sl-row" style={{ gap: 8 }}>
               <input
                 ref={file}
@@ -100,7 +105,15 @@ function ProfileCard() {
                 onClick={() => file.current?.click()}
                 disabled={busy === 'avatar'}
               >
-                <Camera size={14} /> {busy === 'avatar' ? 'Uploading…' : 'Change photo'}
+                <Camera size={14} /> {busy === 'avatar' ? 'Uploading…' : 'Upload photo'}
+              </button>
+              <button
+                type="button"
+                className="sl-btn sl-btn-sm"
+                onClick={() => setGallery(true)}
+                disabled={busy === 'avatar'}
+              >
+                <Smile size={14} /> Choose an avatar
               </button>
               {user.avatarUrl && (
                 <button
@@ -121,6 +134,16 @@ function ProfileCard() {
             </div>
           </div>
         </div>
+
+        <PresetPicker
+          open={gallery}
+          onOpenChange={setGallery}
+          title="Choose an avatar"
+          description="Pick a profile picture. You can switch or upload your own any time."
+          presets={AVATAR_PRESETS}
+          shape="avatar"
+          onPick={(file) => onAvatar(file)}
+        />
 
         <label className="sl-field">
           <span>Display name</span>
