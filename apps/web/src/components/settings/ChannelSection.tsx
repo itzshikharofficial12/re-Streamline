@@ -8,6 +8,7 @@ import {
   Clapperboard,
   Copy,
   ImageUp,
+  Images,
   KeyRound,
   LayoutDashboard,
   ShieldCheck,
@@ -16,6 +17,8 @@ import {
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { Skeleton, toast, useConfirm } from '@/components/app/primitives';
+import { PresetPicker } from '@/components/app/PresetPicker';
+import { BANNER_PRESETS } from '@/lib/presets';
 import { Card, Row, errText } from './shared';
 
 export function ChannelSection() {
@@ -23,6 +26,7 @@ export function ChannelSection() {
   const confirm = useConfirm();
   const { user, setUser } = useSession();
   const [uploading, setUploading] = useState(false);
+  const [gallery, setGallery] = useState(false);
   const { data: key, isLoading } = useQuery({
     queryKey: ['stream-key'],
     queryFn: api.streamKey.get
@@ -86,7 +90,7 @@ export function ChannelSection() {
         </Row>
         <Row
           title="Banner"
-          desc="Shown across the top of your channel. Wide images work best (2560 × 420); PNG, JPEG or WebP up to 6 MB."
+          desc="Shown across the top of your channel. Pick one of ours, or upload a wide image (2560 × 420 works best; PNG, JPEG or WebP up to 6 MB)."
         >
           <div className="sl-set-banner">
             <div className="sl-set-banner-preview">
@@ -111,6 +115,14 @@ export function ChannelSection() {
                   }}
                 />
               </label>
+              <button
+                type="button"
+                className="sl-btn sl-btn-sm"
+                onClick={() => setGallery(true)}
+                disabled={uploading}
+              >
+                <Images size={14} /> Choose a banner
+              </button>
               {user.bannerUrl && (
                 <button
                   type="button"
@@ -130,6 +142,15 @@ export function ChannelSection() {
             </div>
           </div>
         </Row>
+        <PresetPicker
+          open={gallery}
+          onOpenChange={setGallery}
+          title="Choose a banner"
+          description="Shown across the top of your channel page."
+          presets={BANNER_PRESETS}
+          shape="banner"
+          onPick={(file) => onBanner(file)}
+        />
         <div className="sl-set-tiles">
           {(
             [

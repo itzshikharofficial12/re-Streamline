@@ -14,6 +14,43 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-18 — Built-in avatars, banners and thumbnails to pick from
+
+- **Type:** Feature / UI (web)
+- **Status:** Implemented and browser-tested locally; awaiting the user's review.
+- **What changed:**
+  - **Galleries of original built-in images,** opened with a "Choose …" button next to every upload control:
+    - **16 profile pictures:** cute "mochi" characters with ears, faces and accessories. Settings → Account, "Choose an avatar".
+    - **10 channel banners:** aurora, sunset dunes, night city, ocean, mountains, synthwave, confetti, pastel blobs, low poly, deep space. Settings → Channel, "Choose a banner".
+    - **12 stream thumbnails:** Gaming, Music, Coding, Just chatting, Art & design, Study with me, Sports, Science, Talk show, Q&A, Starting soon, Chill stream. Stream create/edit form, "Choose a ready-made thumbnail". The one for the stream's category is preselected.
+  - **How picking works:**
+    - `apps/web/src/components/app/PresetPicker.tsx` is a modal radio-grid with round, wide or 16:9 tiles, a selected ring and check, and "Use this".
+    - Picking fetches the preset and passes it on as a normal `File`, so it goes through the existing upload endpoints and server-side checks (magic bytes, size).
+    - **No API, schema or storage changes.**
+  - **Art pipeline:**
+    - `apps/web/scripts/presets/generate.mjs` (`pnpm --filter @streamline/web presets`) draws every image as seeded SVG, using shapes, lucide icons (ISC licence) and the Outfit font (SIL OFL 1.1; `scripts/presets/OFL.txt`).
+    - It renders them to WebP with headless Chrome through `puppeteer-core` (new web devDependency), writing `public/presets/**` and `src/lib/presets.ts`.
+    - Original art was chosen over stock photos so the open-source repo carries no third-party photo licences.
+    - The assets total about 650 KB: avatars 512², banners 2560×420, thumbnails 1280×720.
+  - **Docs:** `docs/product/FEATURES.md` (profile photo, banner, stream thumbnail).
+- **Validation:**
+  - Contact sheets of all 38 images were reviewed. Two banners were fixed: the night-city moon and the synthwave sun stripes, which became a mask.
+  - Headless Chrome against the user's running LAN dev stack (`https://10.7.1.208:8443`):
+    - The avatar gallery showed 16 tiles; choosing Boba uploaded `/img/avatars/…webp` and closed the dialog.
+    - Choosing Aurora set the banner.
+    - On a new Gaming stream, the Gaming thumbnail was preselected and used; the saved stream has `hasCustomThumbnail: true`.
+    - The channel page showed the chosen avatar and banner.
+    - No page errors.
+  - Web typecheck and lint passed, `next build` compiled, and `pnpm format:check` passed.
+  - The test accounts and their 3 uploaded objects were deleted.
+- **Incident during testing (fixed):**
+  - The user's own LAN dev run was already serving port 3000. Starting a second `pnpm dev` and clearing `apps/web/.next-dev` broke that web server's assets, and stopping the second run also stopped the user's API and realtime children.
+  - Both were restored without changing any files: the timestamps of the API and realtime entry files and of `next.config.mjs` were updated, so the user's own watchers restarted them.
+  - Lesson: check for an existing dev run before starting one, and never delete `.next-dev` while one is running.
+- **Known limitations:**
+  - Re-running the generator needs a local Chrome (`CHROME_PATH`).
+  - Picking a preset stores a copy per user. The images are small, so no shared-preset storage was added.
+
 ### 2026-12-17 — Live progress bar visible again, redesigned
 
 - **Type:** Bug fix / UI (player)

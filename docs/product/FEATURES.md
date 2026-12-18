@@ -160,7 +160,7 @@ live, reconnecting, offline, ended) matter most on the Watch and Studio screens.
 
 ### 12. Channel page (`/channel/[username]`)
 
-- **Header:** a banner image (uploaded in Settings → Channel; otherwise a flat colour), the avatar with a red ring and a LIVE tag while streaming, display name, a "StreamLine team" badge for staff, and @username · followers · replays · views. Below that, the bio (two lines, click to expand) and up to 3 links (with "+N more").
+- **Header:** a banner image (uploaded in Settings → Channel or **picked from 10 built-in banners**; otherwise a flat colour), the avatar with a red ring and a LIVE tag while streaming, display name, a "StreamLine team" badge for staff, and @username · followers · replays · views. Below that, the bio (two lines, click to expand) and up to 3 links (with "+N more").
 - **Actions for viewers:** Follow; a live-notification bell once you follow; Share (the native share sheet, or copy the link); and a ⋯ menu with Report channel and Block.
 - **Actions for the owner:** Edit channel, Creator Studio and Go live. Hovering the banner shows "Add/Change banner".
 - **Tabs** (kept in `?tab=`):
@@ -212,7 +212,7 @@ live, reconnecting, offline, ended) matter most on the Watch and Studio screens.
 A left section nav (horizontal tabs on mobile) with six sections:
 
 - **Account:**
-  - Profile: photo (upload/remove), display name, bio and up to 5 links shown on the channel page; a "Save" with unsaved-changes state.
+  - Profile: photo (upload your own, **choose one of 16 built-in avatars**, or remove), display name, bio and up to 5 links shown on the channel page; a "Save" with unsaved-changes state.
   - Username: change every 30 days, not while live; warns that the OBS path changes.
   - Email: verified state; change by password, with a confirmation link to the new address and a warning to the old one.
   - Member since.
@@ -242,6 +242,7 @@ The account preferences sync across devices. The channel page shows the display 
 - **Stats:** followers, peak viewers, stream key status ("Not set" or "Set").
 - **Create a stream** button and form
   - Title, category, tags.
+  - **Thumbnail:** upload your own, or choose from 12 built-in thumbnails (one per category plus Just chatting, Q&A, Starting soon, Chill stream, Study with me); the one matching the category is preselected.
   - **Visibility:** Public / Unlisted (link only) / Private (only you).
   - "Create and open Studio" button.
 - **Your streams** table: stream, status, actions (open Studio, analytics, delete).
