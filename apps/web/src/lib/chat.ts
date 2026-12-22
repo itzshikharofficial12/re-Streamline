@@ -46,6 +46,12 @@ export function getSocket(): ChatSocket {
           .finally(() => cb({}));
       }
     });
+    // The server closes a socket when the account's standing changes (e.g. a suspension).
+    // Socket.IO does not reconnect after a server-side close, so do it once: the handshake
+    // then reflects the current account (a suspended user comes back as a guest).
+    shared.on('disconnect', (reason) => {
+      if (reason === 'io server disconnect') shared?.connect();
+    });
   }
   return shared;
 }

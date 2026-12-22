@@ -54,6 +54,25 @@ export interface AppConfig {
     /** Path of the refresh cookie: `${API_PUBLIC_PATH}/auth` (the API may sit behind /api). */
     refreshPath: string;
   };
+  /**
+   * Express `trust proxy`: which hops may set X-Forwarded-For. Client IPs (rate limits,
+   * session list) come from `req.ip`, which only honours the header from these addresses.
+   */
+  trustProxy: boolean | number | string;
+}
+
+/**
+ * TRUST_PROXY: "false" (direct connections only), "true" (any; never on a public port),
+ * a hop count ("1"), or addresses/subnets, e.g. "loopback, uniquelocal" or "10.0.0.0/8".
+ * Default: loopback, link-local and private networks, where Caddy, the LAN edge or a
+ * platform's load balancer sit. A client on the internet can then not spoof its IP.
+ */
+function parseTrustProxy(value: string | undefined): boolean | number | string {
+  const v = (value ?? '').trim();
+  if (!v) return 'loopback, linklocal, uniquelocal';
+  if (v === 'true' || v === 'false') return v === 'true';
+  if (/^\d+$/.test(v)) return Number(v);
+  return v;
 }
 
 const jwtSecret =
@@ -119,5 +138,6 @@ export const config: AppConfig = {
     secure: process.env.COOKIE_SECURE === 'true' || process.env.NODE_ENV === 'production',
     sameSite: (process.env.COOKIE_SAME_SITE as 'lax' | 'strict' | 'none') || 'lax',
     refreshPath: `${(process.env.API_PUBLIC_PATH || '').replace(/\/+$/, '')}/auth`
-  }
+  },
+  trustProxy: parseTrustProxy(process.env.TRUST_PROXY)
 };

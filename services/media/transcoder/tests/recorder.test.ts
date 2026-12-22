@@ -2,6 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   Recorder,
+  type RecorderDeps,
+  type SavedRecording,
   buildVodPlaylist,
   completeRenditions,
   parseMediaPlaylist
@@ -239,5 +241,68 @@ describe('recorder', () => {
     const finalMaster = h.puts.get('recordings/rec-1/master.m3u8')!;
     assert.ok(!finalMaster.includes('720p/index.m3u8'), finalMaster);
     assert.ok(finalMaster.indexOf('480p/index.m3u8') < finalMaster.indexOf('360p/index.m3u8'));
+  });
+
+  it('resumes a recording after a transcoder restart instead of overwriting it', async () => {
+    // Shared "object storage" and "Redis", like in production.
+    const puts = new Map<string, string>();
+    const saved = new Map<string, SavedRecording>();
+    let files: [string, number][] = [];
+    const completes: { durationSeconds: number; renditions: string[] }[] = [];
+    let clock = 0;
+    const make = (): Recorder => {
+      const deps: RecorderDeps = {
+        readPlaylist: async () => (files.length ? playlist(files) : null),
+        readMaster: async () => masterFor(['480p']),
+        readSegment: async (_u, _r, f) => new TextEncoder().encode(`data:${f}`),
+        put: async (key, body) =>
+          void puts.set(key, typeof body === 'string' ? body : new TextDecoder().decode(body)),
+        api: {
+          start: async () => 'rec-1', // the API returns the same, still-open recording
+          complete: async (_id, stats) => (completes.push(stats), 'done')
+        },
+        store: {
+          load: async (id) => saved.get(id) ?? null,
+          save: async (id, st) => void saved.set(id, structuredClone(st)),
+          remove: async (id) => void saved.delete(id)
+        },
+        now: () => clock
+      };
+      return new Recorder(deps);
+    };
+
+    // First transcoder process: three segments uploaded.
+    const first = make();
+    files = [
+      ['seg_00000.ts', 2],
+      ['seg_00001.ts', 2],
+      ['seg_00002.ts', 2]
+    ];
+    await first.capture('ana', ['480p'], 1);
+    assert.equal(puts.get('recordings/rec-1/480p/000000.ts'), 'data:seg_00000.ts');
+
+    // The transcoder restarts: a new process, new FFmpeg run, fresh files from seg_00000 again.
+    const second = make();
+    files = [
+      ['seg_00000.ts', 2],
+      ['seg_00001.ts', 2]
+    ];
+    await second.capture('ana', ['480p'], 2);
+
+    // The first part of the replay is untouched and the new segments come after it.
+    assert.equal(puts.get('recordings/rec-1/480p/000000.ts'), 'data:seg_00000.ts');
+    assert.equal(puts.get('recordings/rec-1/480p/000002.ts'), 'data:seg_00002.ts');
+    assert.equal(puts.get('recordings/rec-1/480p/000003.ts'), 'data:seg_00000.ts');
+    assert.equal(puts.get('recordings/rec-1/480p/000004.ts'), 'data:seg_00001.ts');
+
+    // Finalised as one 10 s replay with a discontinuity at the restart; saved state is cleared.
+    clock += 30_000; // the stream has been gone for longer than the grace period
+    await second.sweep(new Set());
+    const vod = puts.get('recordings/rec-1/480p/index.m3u8')!;
+    assert.equal(parseMediaPlaylist(vod).length, 5);
+    assert.equal(vod.split('#EXT-X-DISCONTINUITY').length - 1, 1);
+    assert.match(vod, /#EXT-X-ENDLIST/);
+    assert.equal(completes.at(-1)?.durationSeconds, 10);
+    assert.equal(saved.has('rec-1'), false);
   });
 });

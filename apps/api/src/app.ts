@@ -30,6 +30,8 @@ import { createWaitlistRouter } from './modules/waitlist/waitlist.routes.js';
 export function createApp(): express.Application {
   const app = express();
   app.disable('x-powered-by');
+  // Client IP (`req.ip`) honours X-Forwarded-For only from trusted proxies (config.trustProxy).
+  app.set('trust proxy', config.trustProxy);
   app.use(requestLogger);
 
   // Configure strict CORS with credentials

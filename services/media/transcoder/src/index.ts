@@ -6,7 +6,7 @@ import { config } from './config.ts';
 import { buildFfmpegArgs, countSegments, type Rendition } from './ladder.ts';
 import { probeSource } from './probe.ts';
 import { createWorker, type RunningProcess } from './worker.ts';
-import { Recorder } from './recorder.ts';
+import { Recorder, type SavedRecording } from './recorder.ts';
 import { createStorage } from './storage.ts';
 import { ThumbnailMaker } from './thumbnails.ts';
 
@@ -14,6 +14,9 @@ const log = (msg: string) => console.log(`${new Date().toISOString()} ${msg}`);
 const dirFor = (username: string) => path.join(config.hlsDir, username);
 const inputFor = (username: string) => `${config.rtspUrl}/live/${username}`;
 const stateKey = (username: string) => `ladder:${username}`;
+const recordingKey = (id: string) => `recording:${id}`;
+/** Kept well past the longest broadcast; removed as soon as a recording is finalised. */
+const RECORDING_STATE_TTL_S = 3 * 24 * 3600;
 
 const redis = new Redis(config.redisUrl, { maxRetriesPerRequest: 1 });
 redis.on('error', (err) => log(`[redis] ${err.message}`));
@@ -103,6 +106,19 @@ const recorder = new Recorder({
       if (res.ok) return 'done';
       if (res.status === 404) return 'gone';
       return 'still-live';
+    }
+  },
+  // Progress survives a transcoder restart, so a resumed recording never overwrites itself.
+  store: {
+    load: async (id) => {
+      const raw = await redis.get(recordingKey(id));
+      return raw ? (JSON.parse(raw) as SavedRecording) : null;
+    },
+    save: async (id, state) => {
+      await redis.set(recordingKey(id), JSON.stringify(state), 'EX', RECORDING_STATE_TTL_S);
+    },
+    remove: async (id) => {
+      await redis.del(recordingKey(id));
     }
   },
   log

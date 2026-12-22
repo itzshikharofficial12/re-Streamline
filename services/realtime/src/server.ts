@@ -122,6 +122,12 @@ export async function createRealtimeServer(httpServer: HttpServer, opts: Realtim
   // Cross-instance events: invalidate caches, then emit to this instance's sockets only.
   await bus.start((event: ChatEvent) => {
     void (async () => {
+      if (event.type === 'user-suspended') {
+        // Open sockets still carry the user captured at connect time: drop them. The web
+        // client reconnects once and, being suspended, comes back as a guest.
+        io.local.in(userRoom(event.userId)).disconnectSockets(true);
+        return;
+      }
       if (event.type === 'settings' || event.type === 'moderators') {
         invalidateChannel(event.channelId);
         if (event.type === 'settings') {

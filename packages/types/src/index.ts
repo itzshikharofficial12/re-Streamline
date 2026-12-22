@@ -659,6 +659,8 @@ export type ChatBusEvent =
   | { type: 'warning'; channelId: string; userId: string }
   | { type: 'held-resolved'; streamId: string; messageId: string; approved: boolean }
   | { type: 'message-deleted'; streamId: string; messageId: string }
+  /** Platform suspension: disconnect the user's sockets (they reconnect as a guest). */
+  | { type: 'user-suspended'; userId: string }
   | {
       type: 'restriction';
       channelId: string;

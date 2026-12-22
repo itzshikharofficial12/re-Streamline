@@ -23,12 +23,31 @@ export interface RecorderApi {
   ): Promise<'done' | 'still-live' | 'gone'>;
 }
 
+/**
+ * Progress of a recording that must survive a transcoder restart: which segments are already
+ * in object storage (so numbering continues instead of overwriting `000000.ts`), the variant
+ * lines for the final master playlist, and the byte count.
+ */
+export interface SavedRecording {
+  renditions: Record<string, { entries: SegmentEntry[]; nextSeq: number }>;
+  variants: Record<string, string>;
+  bytes: number;
+}
+
+export interface RecorderStore {
+  load(recordingId: string): Promise<SavedRecording | null>;
+  save(recordingId: string, state: SavedRecording): Promise<void>;
+  remove(recordingId: string): Promise<void>;
+}
+
 export interface RecorderDeps {
   readPlaylist(username: string, rendition: string): Promise<string | null>;
   readMaster(username: string): Promise<string | null>;
   readSegment(username: string, rendition: string, file: string): Promise<Uint8Array>;
   put(key: string, body: Uint8Array | string, contentType: string): Promise<void>;
   api: RecorderApi;
+  /** Persists progress so a restarted transcoder resumes a recording (Redis in production). */
+  store?: RecorderStore;
   now?: () => number;
   log?: (msg: string) => void;
   graceMs?: number;
@@ -179,8 +198,28 @@ export class Recorder {
           variants: new Map(),
           nextCompleteAttempt: 0
         };
+        // A recording that is already under way (the transcoder restarted mid-broadcast):
+        // continue after the segments already uploaded, with a discontinuity, instead of
+        // numbering from 0 again and overwriting the start of the replay.
+        const saved = await this.deps.store?.load(recordingId).catch(() => null);
+        if (saved) {
+          for (const [name, r] of Object.entries(saved.renditions)) {
+            state.renditions.set(name, {
+              entries: r.entries,
+              seen: new Set(),
+              nextSeq: r.nextSeq,
+              pendingDiscontinuity: r.entries.length > 0
+            });
+          }
+          state.variants = new Map(Object.entries(saved.variants));
+          state.bytes = saved.bytes;
+        }
         this.states.set(username, state);
-        this.log(`[record] ${username}: recording ${recordingId}`);
+        this.log(
+          saved
+            ? `[record] ${username}: resuming recording ${recordingId} after ${Math.max(0, ...Object.values(saved.renditions).map((r) => r.nextSeq))} segments`
+            : `[record] ${username}: recording ${recordingId}`
+        );
       } else {
         state.epoch = epoch;
         state.masterUploaded = false; // the new run may have a different set of rungs
@@ -191,6 +230,7 @@ export class Recorder {
       }
     }
 
+    let changed = false;
     for (const name of renditions) {
       let r = state.renditions.get(name);
       if (!r) {
@@ -218,6 +258,7 @@ export class Recorder {
         r.nextSeq += 1;
         r.seen.add(file);
         state.bytes += data.byteLength;
+        changed = true;
       }
     }
 
@@ -227,6 +268,7 @@ export class Recorder {
         const variants = parseMasterVariants(master);
         const added = [...variants].filter(([n]) => !state.variants.has(n));
         for (const [n, v] of added) state.variants.set(n, v);
+        if (added.length > 0) changed = true;
         // First run: upload as is (or rebuilt). Later runs: only if they add a rung.
         if (state.variants.size === 0 || added.length > 0) {
           await this.deps.put(
@@ -241,6 +283,7 @@ export class Recorder {
       }
     }
 
+    if (changed) await this.persist(state);
     state.lastActive = this.now();
     if (this.now() - state.lastPlaylistUpload >= this.playlistEveryMs) {
       await this.uploadPlaylists(state, false);
@@ -300,6 +343,21 @@ export class Recorder {
       return;
     }
     this.states.delete(state.username);
+    await this.deps.store?.remove(state.recordingId).catch(() => undefined);
     this.log(`[record] ${state.username}: recording ${state.recordingId} finalised (${result})`);
+  }
+
+  private async persist(state: RecordingState): Promise<void> {
+    if (!this.deps.store) return;
+    const saved: SavedRecording = {
+      renditions: Object.fromEntries(
+        [...state.renditions].map(([n, r]) => [n, { entries: r.entries, nextSeq: r.nextSeq }])
+      ),
+      variants: Object.fromEntries(state.variants),
+      bytes: state.bytes
+    };
+    await this.deps.store
+      .save(state.recordingId, saved)
+      .catch((err) => this.log(`[record] ${state.username}: could not save progress: ${err}`));
   }
 }

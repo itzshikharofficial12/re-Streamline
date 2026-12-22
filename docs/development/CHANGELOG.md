@@ -14,6 +14,52 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-22 — Critical fixes, batch 1: replay overwrite, rate-limit spoofing, suspended users in chat
+
+- **Type:** Bug fix / Security (transcoder, API, realtime, web)
+- **Status:** Implemented and tested locally; awaiting the user's review. These are the three most serious findings of the 2026-12-18 system audit (S1, F1, F2).
+- **S1 — a transcoder restart mid-broadcast overwrote the start of the replay:**
+  - **Cause:** the recorder kept its progress (next segment number, uploaded entries, variants) only in memory. After a restart (crash, deploy, `docker compose up --build`), `POST /internal/media/recordings/start` returns the same open recording, and numbering restarted at `000000.ts`, overwriting the first segments in object storage.
+  - **Fix:** `services/media/transcoder/src/recorder.ts` saves each recording's progress through a new `RecorderStore`, which is Redis (`recording:<id>`, 3-day TTL) in `src/index.ts`.
+    - Progress is saved whenever new segments or variants are uploaded.
+    - A new recorder instance loads it, continues numbering after the stored segments, and marks a discontinuity.
+    - The saved state is removed when the recording is finalised.
+- **F1 — rate limits could be bypassed with a forged `X-Forwarded-For`:**
+  - **Cause:** `apps/api/src/middleware/rateLimit.ts` used the first `X-Forwarded-For` entry, which the client controls.
+  - **Fix:**
+    - The limiter uses Express's `req.ip`.
+    - `app.set('trust proxy', config.trustProxy)` sets which proxies may set the header, through a new `TRUST_PROXY` setting. The default is loopback, link-local and private networks, where the Caddy edge or a platform load balancer sits.
+    - The sessions list now records the real client IP behind the edge rather than the proxy's.
+  - **Docs:** `TRUST_PROXY` added to `.env.example`, `.env.production.example` and `docs/deployment/DEPLOYMENT.md`.
+- **F2 — suspended users could keep chatting:**
+  - **Cause:** the realtime service authenticated sockets only at connect and never checked suspension, and open sockets were never re-checked.
+  - **Fix:**
+    - `services/realtime/src/auth.ts` treats suspended accounts as guests, using the same expiry rule as the API.
+    - The API publishes a new `user-suspended` chat-bus event on suspension (`packages/types` `ChatBusEvent`, `admin.service.ts`).
+    - The realtime server disconnects that user's sockets.
+    - The web chat client (`apps/web/src/lib/chat.ts`) reconnects once after a server-side close, so the user comes back as a read-only guest.
+- **Files:**
+  - `services/media/transcoder/src/{recorder,index}.ts`, `tests/recorder.test.ts`
+  - `apps/api/src/{app.ts,config/env.ts,middleware/rateLimit.ts,modules/admin/admin.service.ts}`, `tests/client-ip.test.ts` (new), `tests/admin-console.test.ts`
+  - `services/realtime/src/{auth,server}.ts`, `tests/chat.test.ts`
+  - `packages/types/src/index.ts`
+  - `apps/web/src/lib/chat.ts`
+  - `.env.example`, `.env.production.example`, `docs/deployment/DEPLOYMENT.md`
+- **Validation:**
+  - **New tests:**
+    - Transcoder: a fresh recorder continues `rec-1` at `000003.ts` with one discontinuity, finalises as one 10 s replay and clears the saved state. Before the fix, nothing would ever be written as `000003`/`000004`.
+    - API `client-ip.test.ts`: 12 logins with rotating forged `X-Forwarded-For` give 10×401 then 429. Behind a trusted proxy the limiter keys on the real (right-most untrusted) client.
+    - API `admin-console.test.ts`: suspension publishes `user-suspended`.
+    - Realtime: an open socket is closed with `io server disconnect`; on reconnect the same token joins as a guest (`signedIn: false`, send → `UNAUTHENTICATED`); an expired temporary suspension restores chat.
+  - **Suites:** API 170, realtime 21, auth 13, transcoder 25, web 12 — all pass.
+  - **Checks:** `pnpm typecheck`, `lint` and `build` pass, and Prettier is clean on all changed files (the `.env` examples have no parser).
+  - **Through the running LAN edge (Caddy):** 14 logins with forged `X-Forwarded-For` gave 10×401 then 429. The limiter key was the connecting address (`rl:/auth/login:172.22.0.1`), so Caddy replaced the forged header.
+- **Known limitations:**
+  - With the default `TRUST_PROXY`, a client that reaches the API port directly from a private network can still choose its IP. Production keeps the API port internal; narrow `TRUST_PROXY` to the edge address if needed.
+  - On Docker Desktop all LAN-mode clients arrive through the Docker gateway (172.22.0.1) and share one rate-limit budget. This is a networking artefact, not present on Linux servers.
+  - Recordings whose saved state expired (a transcoder down for more than 3 days mid-broadcast) still restart numbering.
+  - Audit items S2–S13, F3–F4 and X1–X5 are not addressed here.
+
 ### 2026-12-18 — Built-in avatars, banners and thumbnails to pick from
 
 - **Type:** Feature / UI (web)

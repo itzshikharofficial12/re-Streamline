@@ -676,6 +676,12 @@ export class AdminService {
         data: { revokedAt: new Date() }
       })
     ]);
+    // Chat sockets authenticate once, at connect: disconnect the user's open ones now.
+    if (redisReady()) {
+      await getRedis()
+        .publish(CHAT_EVENTS_CHANNEL, JSON.stringify({ type: 'user-suspended', userId }))
+        .catch(() => undefined);
+    }
     const live = await prisma.stream.findMany({
       where: { userId, status: { in: ['STARTING', 'LIVE'] } },
       select: { id: true }

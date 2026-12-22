@@ -57,11 +57,9 @@ export function createRateLimiter(options: RateLimitOptions) {
   };
 
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    // Identify client by IP (or forwarded IP from the edge proxy)
-    const ip =
-      (req.headers['x-forwarded-for'] as string)?.split(',')[0].trim() ||
-      req.socket.remoteAddress ||
-      'unknown';
+    // Client IP as resolved by Express: X-Forwarded-For is only honoured from trusted proxies
+    // (TRUST_PROXY), so a client cannot dodge limits by sending its own header.
+    const ip = req.ip || req.socket.remoteAddress || 'unknown';
     const key = `${req.baseUrl || ''}${req.path}:${ip}`;
     const now = Date.now();
 

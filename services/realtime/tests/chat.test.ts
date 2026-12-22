@@ -13,9 +13,18 @@ import { CHAT_EVENTS_CHANNEL } from '../src/bus.js';
 import { NOTIFICATIONS_CHANNEL } from '@streamline/types';
 
 const sfx = Date.now().toString().slice(-8);
-const names = ['owner', 'mod', 'viewer', 'other', 'fan', 'vip', 'newbie', 'warned', 'held'].map(
-  (n) => `rt_${n}_${sfx}`
-);
+const names = [
+  'owner',
+  'mod',
+  'viewer',
+  'other',
+  'fan',
+  'vip',
+  'newbie',
+  'warned',
+  'held',
+  'susp'
+].map((n) => `rt_${n}_${sfx}`);
 type U = { id: string; username: string; token: string };
 
 describe('Realtime chat and moderation', () => {
@@ -129,6 +138,36 @@ describe('Realtime chat and moderation', () => {
     assert.equal('blockedTerms' in res.data!.settings, false, 'term lists stay private');
     const send = await emit(anon, 'chat:send', { streamId, body: 'hi' });
     assert.equal(send.error?.code, 'UNAUTHENTICATED');
+  });
+
+  it('a platform suspension disconnects open chat sockets; the user returns as a guest', async () => {
+    const s = await client(users.susp);
+    assert.equal((await join(s)).ok, true);
+    assert.equal((await emit(s, 'chat:send', { streamId, body: 'before suspension' })).ok, true);
+
+    // What the API does on suspend: mark the account, then publish the event.
+    await prisma.user.update({ where: { id: users.susp.id }, data: { suspendedAt: new Date() } });
+    const closed = next<string>(s, 'disconnect');
+    await publish({ type: 'user-suspended', userId: users.susp.id });
+    assert.equal(await closed, 'io server disconnect');
+
+    // Reconnecting with the same (still unexpired) access token: read-only guest.
+    const again = await client(users.susp);
+    const joined = await join(again);
+    assert.equal(joined.ok, true);
+    assert.equal(joined.data?.me.signedIn, false);
+    const sent = await emit(again, 'chat:send', { streamId, body: 'after suspension' });
+    assert.equal(sent.ok, false);
+    assert.equal(sent.error?.code, 'UNAUTHENTICATED');
+
+    // A temporary suspension that has expired restores chat.
+    await prisma.user.update({
+      where: { id: users.susp.id },
+      data: { suspendedUntil: new Date(Date.now() - 1000) }
+    });
+    const back = await client(users.susp);
+    await join(back);
+    assert.equal((await emit(back, 'chat:send', { streamId, body: 'after it expired' })).ok, true);
   });
 
   it('hides private streams and validates ids', async () => {

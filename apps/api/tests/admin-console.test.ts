@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import request from 'supertest';
 import { prisma } from '@streamline/database';
 import { createApp } from '../src/app.js';
-import { closeRedis } from '../src/lib/redis.js';
+import { Redis } from 'ioredis';
+import { CHAT_EVENTS_CHANNEL, type ChatBusEvent } from '@streamline/types';
+import { config } from '../src/config/env.js';
+import { closeRedis, waitForRedis } from '../src/lib/redis.js';
 import { invalidatePlatformSettings, primePlatformSettings } from '../src/lib/platform.js';
 
 const ORIGIN = 'http://localhost:3000';
@@ -25,6 +28,13 @@ describe('Admin console: dashboard, triage, users, suspensions, appeals, setting
   const r2 = mk('rep2');
   const r3 = mk('rep3');
   const all = [boss, admin, target, r1, r2, r3];
+  const sub = new Redis(config.redisUrl);
+  const events: ChatBusEvent[] = [];
+  /** Waits (up to 2 s) for a chat bus event, like the moderation suites. */
+  const waitForEvent = async (match: (e: ChatBusEvent) => boolean) => {
+    for (let i = 0; i < 40 && !events.some(match); i++) await new Promise((r) => setTimeout(r, 50));
+    return events.some(match);
+  };
   const send = (
     a: request.Agent | ReturnType<typeof request>,
     method: 'post' | 'patch' | 'put' | 'delete',
@@ -35,6 +45,9 @@ describe('Admin console: dashboard, triage, users, suspensions, appeals, setting
     send(request(app), 'post', '/auth/login', { email: u.email, password: PASSWORD });
 
   before(async () => {
+    assert.ok(await waitForRedis());
+    await sub.subscribe(CHAT_EVENTS_CHANNEL);
+    sub.on('message', (_c, raw) => events.push(JSON.parse(raw)));
     for (const u of all) {
       const res = await send(u.agent, 'post', '/auth/signup', {
         email: u.email,
@@ -52,6 +65,7 @@ describe('Admin console: dashboard, triage, users, suspensions, appeals, setting
   after(async () => {
     invalidatePlatformSettings();
     await prisma.user.deleteMany({ where: { username: { in: all.map((u) => u.name) } } });
+    sub.disconnect();
     await closeRedis();
   });
 
@@ -143,6 +157,10 @@ describe('Admin console: dashboard, triage, users, suspensions, appeals, setting
       resolveReportIds: open.map((r: { id: string }) => r.id)
     });
     assert.equal(res.status, 200);
+    assert.ok(
+      await waitForEvent((e) => e.type === 'user-suspended' && e.userId === target.id),
+      'chat is told to disconnect the suspended user'
+    );
     assert.equal(
       await prisma.report.count({ where: { targetUserId: target.id, status: 'OPEN' } }),
       0
