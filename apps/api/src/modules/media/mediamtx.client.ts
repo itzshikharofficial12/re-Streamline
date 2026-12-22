@@ -3,7 +3,15 @@ import { config } from '../../config/env.js';
 export interface MediaPath {
   name: string;
   ready: boolean;
+  /** Codecs of the published tracks, e.g. ['Opus', 'H264']. */
+  tracks?: string[];
 }
+
+const VIDEO_CODECS = new Set(['H264', 'H265', 'VP8', 'VP9', 'AV1', 'MPEG-4 Video', 'M-JPEG']);
+
+/** True when a ready path carries at least one video track (unknown track list = assume yes). */
+export const hasVideo = (p: MediaPath): boolean =>
+  !p.tracks || p.tracks.some((t) => VIDEO_CODECS.has(t));
 
 /** Minimal client for the MediaMTX control API (v3). */
 export class MediaMtxClient {
@@ -20,14 +28,20 @@ export class MediaMtxClient {
   }
 
   /** All paths known to the media server (follows pagination). */
+  /** True if someone is publishing to `path` right now (the path is ready). */
+  async isPublishing(path: string): Promise<boolean> {
+    const paths = await this.listPaths();
+    return paths.some((p) => p.name === path && p.ready);
+  }
+
   async listPaths(): Promise<MediaPath[]> {
     const out: MediaPath[] = [];
     for (let page = 0; ; page++) {
       const data = await this.request<{
         pageCount: number;
-        items: { name: string; ready: boolean }[];
+        items: { name: string; ready: boolean; tracks?: string[] }[];
       }>(`/v3/paths/list?page=${page}&itemsPerPage=200`);
-      out.push(...data.items.map((i) => ({ name: i.name, ready: i.ready })));
+      out.push(...data.items.map((i) => ({ name: i.name, ready: i.ready, tracks: i.tracks })));
       if (page + 1 >= data.pageCount) break;
     }
     return out;

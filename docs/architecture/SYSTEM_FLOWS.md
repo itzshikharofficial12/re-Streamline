@@ -23,7 +23,9 @@ Browser ──POST /auth/refresh──► api (rotates the refresh token; reuse 
 
 ```text
 1. Creator ──POST /streams──► api                        stream created (OFFLINE, or a scheduled time)
-2. Creator ──POST /streams/:id/go-live──► api            status STARTING; returns a short-lived publish token
+2. Creator ──POST /streams/:id/go-live──► api            status STARTING; returns a publish token and a
+                                                            publish session (one owner per broadcast;
+                                                            see docs/streaming/STREAMING.md)
 3a. Browser ──WHIP (WebRTC) /live/<username>/whip──► mediamtx      token in the request
 3b. OBS ────RTMP rtmp://host:1935/live/<username>?user=publisher&pass=<stream key>──► mediamtx
 4. mediamtx ──POST /internal/media/auth──► api

@@ -1,6 +1,6 @@
 import { prisma } from '@streamline/database';
 import { config } from '../../config/env.js';
-import { mediaMtx, type MediaPath } from './mediamtx.client.js';
+import { hasVideo, mediaMtx, type MediaPath } from './mediamtx.client.js';
 import { clearViewers, getViewerCounts } from '../viewers/viewers.service.js';
 import { onStreamLive } from '../notifications/notifications.service.js';
 import { recordingsService } from '../recordings/recordings.service.js';
@@ -43,10 +43,11 @@ export async function syncStreams(deps: SyncDeps): Promise<SyncResult> {
   const reconnects = new Map<string, number>();
 
   const paths = await deps.listPaths();
-  const readyUsers = new Set(
+  // username -> whether the media server receives video for that path
+  const readyUsers = new Map(
     paths
       .filter((p) => p.ready && p.name.startsWith('live/'))
-      .map((p) => p.name.slice('live/'.length))
+      .map((p) => [p.name.slice('live/'.length), hasVideo(p)] as const)
   );
 
   const active = await prisma.stream.findMany({
@@ -59,16 +60,27 @@ export async function syncStreams(deps: SyncDeps): Promise<SyncResult> {
 
   for (const s of active) {
     const receiving = readyUsers.has(s.user.username);
+    // Audio-only: the publisher is connected but no video track reached the media server.
+    const videoMissing = receiving && !readyUsers.get(s.user.username);
 
     if (s.status === 'STARTING') {
       if (receiving) {
         await prisma.stream.update({
           where: { id: s.id },
-          data: { status: 'LIVE', startedAt: now, endedAt: null, disconnectedAt: null }
+          data: {
+            status: 'LIVE',
+            startedAt: now,
+            endedAt: null,
+            disconnectedAt: null,
+            videoMissing
+          }
         });
         result.wentLive.push(s.id);
       } else if (now.getTime() - s.updatedAt.getTime() > startTimeoutMs) {
-        await prisma.stream.update({ where: { id: s.id }, data: { status: 'OFFLINE' } });
+        await prisma.stream.update({
+          where: { id: s.id },
+          data: { status: 'OFFLINE', publishSession: null, videoMissing: false }
+        });
         result.expired.push(s.id);
       }
       continue;
@@ -76,8 +88,11 @@ export async function syncStreams(deps: SyncDeps): Promise<SyncResult> {
 
     // LIVE
     if (receiving) {
-      if (s.disconnectedAt) {
-        await prisma.stream.update({ where: { id: s.id }, data: { disconnectedAt: null } });
+      if (s.disconnectedAt || s.videoMissing !== videoMissing) {
+        await prisma.stream.update({
+          where: { id: s.id },
+          data: { disconnectedAt: null, videoMissing }
+        });
       }
     } else if (!s.disconnectedAt) {
       await prisma.stream.update({ where: { id: s.id }, data: { disconnectedAt: now } });
@@ -85,7 +100,13 @@ export async function syncStreams(deps: SyncDeps): Promise<SyncResult> {
     } else if (now.getTime() - s.disconnectedAt.getTime() >= graceMs) {
       await prisma.stream.update({
         where: { id: s.id },
-        data: { status: 'ENDED', endedAt: now, disconnectedAt: null }
+        data: {
+          status: 'ENDED',
+          endedAt: now,
+          disconnectedAt: null,
+          publishSession: null,
+          videoMissing: false
+        }
       });
       result.ended.push(s.id);
       await clearViewers(s.id);

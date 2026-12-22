@@ -156,6 +156,11 @@ model Stream {
   endedAt        DateTime?        @map("ended_at")
   /// Set while a LIVE stream's publisher is gone; cleared on reconnect, ends the stream after a grace period.
   disconnectedAt DateTime?        @map("disconnected_at")
+  /// Live, but the media server is receiving no video track (audio only). Set by the media sync.
+  videoMissing   Boolean          @default(false) @map("video_missing")
+  /// Which tab/device owns the broadcast: a browser publish session id, or "key" for an
+  /// encoder (OBS). Lets a tab resume its own broadcast and stops two publishers fighting.
+  publishSession String?          @map("publish_session")
   /// Highest concurrent viewer count seen during the latest broadcast.
   peakViewers    Int              @default(0) @map("peak_viewers")
   /// Custom thumbnail uploaded by the creator (object key); shown instead of the live frame.

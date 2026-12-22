@@ -36,6 +36,34 @@ OBS / encoder ──────────────RTMP :1935────�
 Either way the publish is allowed only if the credential belongs to `<username>` and that user has
 a stream in `STARTING` or `LIVE` state, and isn't suspended (`apps/api/src/modules/media/media.auth.ts`).
 
+### One publisher per broadcast (publish sessions)
+
+MediaMTX lets a new publisher replace the current one on a path (needed so a creator can
+reconnect after a network blip). To stop two tabs, or a tab and OBS, from replacing each other
+forever, each broadcast has an owner in `streams.publish_session`:
+
+- **Browser:** `go-live` returns a `session`, and Studio keeps it in `sessionStorage`.
+  Reconnects and page reloads send it back as `resume`, so the same tab can always continue.
+- **Second tab:** without the session, while someone is publishing, it gets
+  `409 PUBLISHING_ELSEWHERE`. Studio offers **Take over here**, which sends `takeover: true`.
+- **Replaced tab:** its `resume` gets `409 SESSION_REPLACED`, and the media server refuses its
+  old token. Studio also notices from the owner-only `publishSession` field on the stream, then
+  stops publishing and shows "this one stopped" instead of reconnecting.
+- **Encoder (stream key):** it cannot knock a live browser broadcast off. When it connects to
+  an idle broadcast it becomes the owner (`publish_session = 'key'`).
+
+### Audio-only broadcasts
+
+The media sync reads each path's track list from MediaMTX. A live stream without a video track
+gets `videoMissing: true`:
+
+- Viewers see "The creator's video isn't coming through" instead of a black player.
+- Studio warns the creator. In browser mode it republishes the camera automatically (at most
+  twice); for an encoder it points at the OBS video source.
+
+`webrtcTrackGatherTimeout` (20 s) is how long MediaMTX waits for every track before starting a
+path with whatever arrived.
+
 ## Stream lifecycle
 
 `StreamStatus` in `schema.prisma`: `OFFLINE → STARTING → LIVE → ENDED`.

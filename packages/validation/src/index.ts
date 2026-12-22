@@ -150,6 +150,19 @@ export const viewerHeartbeatSchema = z.object({
 export type ViewerHeartbeatInput = z.infer<typeof viewerHeartbeatSchema>;
 
 /**
+ * POST /streams/:id/go-live. `browser`: publish from this tab (WHIP); `encoder`: arm for OBS.
+ * `resume`: the session this tab already owns (reconnect / reload). `takeover`: replace a
+ * publisher that is live from another tab or device.
+ */
+export const goLiveSchema = z.object({
+  mode: z.enum(['browser', 'encoder']).default('browser'),
+  resume: z.string().uuid().optional(),
+  takeover: z.boolean().optional()
+});
+
+export type GoLiveInput = z.infer<typeof goLiveSchema>;
+
+/**
  * Chat & moderation
  */
 export const CHAT_MESSAGE_MAX_LENGTH = 500;

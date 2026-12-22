@@ -300,8 +300,18 @@ export const api = {
       return res.data;
     },
 
-    goLive: async (id: string): Promise<GoLiveResponse> => {
-      const res = await api.post<{ success: true; data: GoLiveResponse }>(`/streams/${id}/go-live`);
+    /**
+     * Arms the stream. Browser publishing passes the session it owns as `resume` (reconnect,
+     * reload); `takeover` replaces a publisher that is live from another tab or device.
+     */
+    goLive: async (
+      id: string,
+      body: { mode?: 'browser' | 'encoder'; resume?: string; takeover?: boolean } = {}
+    ): Promise<GoLiveResponse> => {
+      const res = await api.post<{ success: true; data: GoLiveResponse }>(
+        `/streams/${id}/go-live`,
+        body
+      );
       return res.data;
     },
 

@@ -105,6 +105,13 @@ describe('Media: go-live, publish auth and stream sync', () => {
   });
 
   it('media auth — accepts the publish token (browser/WHIP)', async () => {
+    // The stream key was just used, so the encoder owns the broadcast and the earlier tab
+    // token is stale (publish sessions). Going live from the tab again issues a fresh one.
+    const stale = await mediaAuth({ action: 'publish', path: `live/${ownerName}`, token });
+    assert.equal(stale.status, 401);
+    const live = await post(owner, `/streams/${streamId}/go-live`);
+    assert.equal(live.status, 200);
+    token = live.body.data.publish.token;
     const res = await mediaAuth({ action: 'publish', path: `live/${ownerName}`, token });
     assert.equal(res.status, 200);
   });

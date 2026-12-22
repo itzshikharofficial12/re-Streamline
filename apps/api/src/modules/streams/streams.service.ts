@@ -11,6 +11,7 @@ import { getLadderStates, type LadderState } from '../media/ladder.state.js';
 import { clearViewers, getViewerCounts, recordHeartbeat } from '../viewers/viewers.service.js';
 import type {
   CreateStreamInput,
+  GoLiveInput,
   ListStreamsQuery,
   UpdateStreamInput
 } from '@streamline/validation';
@@ -97,6 +98,7 @@ function toDTO(s: StreamRow, ladder?: LadderState, viewerCount = 0): StreamDTO {
     viewerCount: live ? viewerCount : 0,
     peakViewers: Math.max(s.peakViewers, live ? viewerCount : 0),
     reconnecting: live && s.disconnectedAt !== null,
+    videoMissing: live && s.videoMissing,
     startedAt: s.startedAt?.toISOString() ?? null,
     endedAt: s.endedAt?.toISOString() ?? null,
     createdAt: s.createdAt.toISOString(),
@@ -233,7 +235,9 @@ export class StreamsService {
     if (!stream || (stream.visibility === 'PRIVATE' && stream.userId !== viewerId)) {
       throw new StreamError(404, 'STREAM_NOT_FOUND', 'Stream not found');
     }
-    return toOneDTO(stream);
+    const dto = await toOneDTO(stream);
+    // The owner's Studio tabs use it to notice that another tab or device took over.
+    return stream.userId === viewerId ? { ...dto, publishSession: stream.publishSession } : dto;
   }
 
   private async getOwned(id: string, userId: string) {
@@ -314,8 +318,13 @@ export class StreamsService {
    * publisher needs: a short-lived WHIP token (browser) and the RTMP URL (OBS).
    * Calling it again while STARTING/LIVE simply re-issues a token (e.g. after a page reload).
    */
-  async goLive(id: string, userId: string): Promise<GoLiveResponse> {
+  async goLive(
+    id: string,
+    userId: string,
+    input: Partial<GoLiveInput> = {}
+  ): Promise<GoLiveResponse> {
     const stream = await this.getOwned(id, userId);
+    const mode = input.mode ?? 'browser';
 
     const other = await prisma.stream.findFirst({
       where: { userId, id: { not: id }, status: { in: ['STARTING', 'LIVE'] } },
@@ -329,27 +338,59 @@ export class StreamsService {
       );
     }
 
-    const updated =
-      stream.status === 'STARTING' || stream.status === 'LIVE'
-        ? stream
-        : await prisma.stream.update({
-            where: { id },
-            data: {
-              status: 'STARTING',
-              startedAt: null,
-              endedAt: null,
-              disconnectedAt: null,
-              peakViewers: 0
-            }
-          });
-
     const user = await prisma.user.findUniqueOrThrow({
       where: { id: userId },
       select: { username: true }
     });
     const path = `live/${user.username}`;
+    const armed = stream.status === 'STARTING' || stream.status === 'LIVE';
+
+    // Publish sessions: one tab/device owns a broadcast. A tab may always resume its own
+    // session (reconnect, page reload); another tab must ask to take over, and a replaced tab
+    // is told so instead of reconnecting and kicking the new publisher off (they would fight).
+    let session: string | null = null;
+    if (mode === 'browser') {
+      const current = armed ? stream.publishSession : null;
+      if (input.resume && current && input.resume === current) {
+        session = current;
+      } else if (input.resume && current && input.resume !== current) {
+        throw new StreamError(
+          409,
+          'SESSION_REPLACED',
+          'You started broadcasting from another tab or device, so this one stopped.'
+        );
+      } else {
+        const publishing = armed && (await mediaMtx.isPublishing(path).catch(() => false));
+        if (publishing && !input.takeover) {
+          throw new StreamError(
+            409,
+            'PUBLISHING_ELSEWHERE',
+            'You are already live from another tab or device.'
+          );
+        }
+        session = crypto.randomUUID();
+      }
+    }
+
+    const updated = !armed
+      ? await prisma.stream.update({
+          where: { id },
+          data: {
+            status: 'STARTING',
+            startedAt: null,
+            endedAt: null,
+            disconnectedAt: null,
+            peakViewers: 0,
+            videoMissing: false,
+            publishSession: session
+          }
+        })
+      : session && session !== stream.publishSession
+        ? await prisma.stream.update({ where: { id }, data: { publishSession: session } })
+        : stream;
+
     const token = await signPublishToken(
-      { userId, streamId: updated.id },
+      { userId, streamId: updated.id, ...(session ? { session } : {}) },
       { secret: config.jwt.secret, issuer: config.jwt.issuer }
     );
     const dto = await this.getVisible(updated.id, userId);
@@ -359,7 +400,8 @@ export class StreamsService {
         path,
         token,
         whipUrl: `${config.media.webrtcUrl}/${path}/whip`,
-        rtmpUrl: `${config.media.rtmpUrl}/${path}`
+        rtmpUrl: `${config.media.rtmpUrl}/${path}`,
+        session
       }
     };
   }
@@ -411,7 +453,9 @@ export class StreamsService {
       data: {
         status: wasLive ? 'ENDED' : 'OFFLINE',
         endedAt: wasLive ? new Date() : null,
-        disconnectedAt: null
+        disconnectedAt: null,
+        publishSession: null,
+        videoMissing: false
       },
       include: streamInclude
     });

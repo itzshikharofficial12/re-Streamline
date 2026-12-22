@@ -121,6 +121,8 @@ export interface PublishTokenPayload extends JWTPayload {
   sub: string;
   streamId: string;
   tokenPurpose: 'publish';
+  /** Browser publish session the token belongs to (see streams.publishSession). */
+  session?: string;
 }
 
 /**
@@ -128,11 +130,15 @@ export interface PublishTokenPayload extends JWTPayload {
  * stream to the media server (WHIP) without ever holding the long-lived stream key.
  */
 export async function signPublishToken(
-  claims: { userId: string; streamId: string },
+  claims: { userId: string; streamId: string; session?: string },
   options: SignTokenOptions
 ): Promise<string> {
   const secretKey = new TextEncoder().encode(options.secret);
-  return new SignJWT({ streamId: claims.streamId, tokenPurpose: 'publish' })
+  return new SignJWT({
+    streamId: claims.streamId,
+    tokenPurpose: 'publish',
+    ...(claims.session ? { session: claims.session } : {})
+  })
     .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
     .setSubject(claims.userId)
     .setIssuedAt()

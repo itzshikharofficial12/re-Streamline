@@ -164,6 +164,14 @@ export default function WatchPage() {
                 The stream will resume automatically.
               </div>
             </div>
+          ) : live && stream.videoMissing ? (
+            <div className="sl-player-state">
+              <div>
+                <b>The creator’s video isn’t coming through</b>
+                They are live, but no picture is reaching StreamLine right now. This page updates on
+                its own as soon as it does.
+              </div>
+            </div>
           ) : live && playbackKey && latestUrl.current ? (
             <VideoPlayer
               key={`${playbackKey}#${playerEpoch}`}

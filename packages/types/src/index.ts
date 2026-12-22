@@ -188,6 +188,13 @@ export interface StreamDTO {
   peakViewers: number;
   /** LIVE, but the creator's connection dropped and the reconnect grace period is running. */
   reconnecting: boolean;
+  /** LIVE, but the media server receives no video track (audio only): show a notice. */
+  videoMissing: boolean;
+  /**
+   * Owner only (absent for everyone else): the publish session that currently owns the
+   * broadcast, or "key" for an encoder. A Studio tab whose session differs was replaced.
+   */
+  publishSession?: string | null;
   /** The creator uploaded a custom thumbnail (thumbnailUrl then points at it). */
   hasCustomThumbnail: boolean;
   language: string | null;
@@ -231,6 +238,11 @@ export interface GoLiveResponse {
     whipUrl: string;
     /** RTMP server URL for OBS; use the stream key (`?pass=<key>`) as the password. */
     rtmpUrl: string;
+    /**
+     * Browser publish session that owns this broadcast. Pass it back as `resume` when
+     * reconnecting (or after a page reload). Null when arming for an encoder.
+     */
+    session: string | null;
   };
 }
 

@@ -55,6 +55,22 @@ export default function StudioPage() {
   const videoStalledRef = useRef(false);
   videoStalledRef.current = videoStalled;
   const [stats, setStats] = useState<PublisherStats | null>(null);
+  // Publish session this tab owns (survives a reload, so the tab can resume its broadcast).
+  const sessionKey = `sl-publish-session:${id}`;
+  const sessionRef = useRef<string | null>(null);
+  if (sessionRef.current === null && typeof window !== 'undefined')
+    sessionRef.current = sessionStorage.getItem(sessionKey);
+  const rememberSession = (s: string | null) => {
+    sessionRef.current = s;
+    if (s) sessionStorage.setItem(sessionKey, s);
+    else sessionStorage.removeItem(sessionKey);
+  };
+  // 'elsewhere': live from another tab/device (offer to take over). 'replaced': another tab
+  // or device took this broadcast over, so this one stopped (and must not reconnect).
+  const [conflict, setConflict] = useState<'elsewhere' | 'replaced' | null>(null);
+  const replacedRef = useRef(false);
+  // Audio-only reconnects (the server got no video track), at most 2 per broadcast.
+  const videoFixesRef = useRef(0);
   const publisherRef = useRef<WhipPublisher | null>(null);
   if (!publisherRef.current)
     publisherRef.current = new WhipPublisher(setPubState, () => setVideoStalled(true));
@@ -169,29 +185,62 @@ export default function StudioPage() {
     else setCamOn(next);
   };
 
-  const goLive = useCallback(async () => {
-    endingRef.current = false;
-    setError(null);
-    if (mode === 'browser' && !mediaRef.current) {
-      setError('Enable your camera first.');
-      return;
-    }
-    setBusy(true);
-    try {
-      const res = await api.streams.goLive(id);
-      setStream(res.stream);
-      if (mode === 'browser' && mediaRef.current) {
-        await publisherRef.current!.start(mediaRef.current, res.publish.whipUrl, res.publish.token);
-        toast.success('Connected. You will be live in a few seconds.');
-      } else {
-        toast.success('Ready. Press “Start Streaming” in OBS now.');
+  const goLive = useCallback(
+    async (opts: { takeover?: boolean } = {}) => {
+      endingRef.current = false;
+      setError(null);
+      if (mode === 'browser' && !mediaRef.current) {
+        setError('Enable your camera first.');
+        return;
       }
-    } catch (err) {
-      setError(errorText(err, 'Could not go live'));
-    } finally {
-      setBusy(false);
-    }
-  }, [id, mode]);
+      setBusy(true);
+      try {
+        const res = await api.streams.goLive(
+          id,
+          mode === 'browser'
+            ? {
+                mode: 'browser',
+                resume: opts.takeover ? undefined : (sessionRef.current ?? undefined),
+                takeover: opts.takeover
+              }
+            : { mode: 'encoder' }
+        );
+        setStream(res.stream);
+        setConflict(null);
+        replacedRef.current = false;
+        if (mode === 'browser' && mediaRef.current) {
+          rememberSession(res.publish.session);
+          await publisherRef.current!.start(
+            mediaRef.current,
+            res.publish.whipUrl,
+            res.publish.token
+          );
+          toast.success('Connected. You will be live in a few seconds.');
+        } else {
+          toast.success('Ready. Press “Start Streaming” in OBS now.');
+        }
+      } catch (err) {
+        const code = err instanceof ApiError ? err.code : '';
+        if (code === 'PUBLISHING_ELSEWHERE') {
+          setConflict('elsewhere');
+        } else if (code === 'SESSION_REPLACED') {
+          // Another tab or device owns the broadcast now: stop here, don't fight it.
+          replacedRef.current = true;
+          attemptsRef.current = 0;
+          setReconnectAttempt(0);
+          rememberSession(null);
+          await publisherRef.current?.stop();
+          setConflict('replaced');
+        } else {
+          setError(errorText(err, 'Could not go live'));
+        }
+      } finally {
+        setBusy(false);
+      }
+    },
+    // rememberSession only touches refs/sessionStorage.
+    [id, mode]
+  );
 
   // Automatically re-establish the WHIP connection if it drops while broadcasting
   // (network blip, media server restart). Up to 5 attempts: 2s, 4s, 8s, 16s, 16s.
@@ -202,7 +251,7 @@ export default function StudioPage() {
       setVideoStalled(false);
       return;
     }
-    if (pubState !== 'failed' || endingRef.current || !broadcasting) return;
+    if (pubState !== 'failed' || endingRef.current || replacedRef.current || !broadcasting) return;
     if (mode !== 'browser' || !mediaRef.current) return;
     if (attemptsRef.current >= 5) {
       setError(
@@ -220,8 +269,58 @@ export default function StudioPage() {
     return () => clearTimeout(timer);
   }, [pubState, broadcasting, mode, goLive]);
 
+  // Opened while an encoder (OBS) is broadcasting: show the encoder view, not the webcam one.
+  useEffect(() => {
+    if (stream?.publishSession === 'key' && pubState === 'idle' && !hasCamera) setMode('obs');
+  }, [stream?.publishSession, pubState, hasCamera]);
+
+  // Another tab or device took this broadcast over: the browser may keep "sending" for a while
+  // (until WebRTC notices the server closed it), so watch the owner field the API reports.
+  // Two consecutive mismatching polls, so a poll that raced our own go-live doesn't count.
+  const mismatchRef = useRef(0);
+  useEffect(() => {
+    const owner = stream?.publishSession;
+    const mine = sessionRef.current;
+    if (
+      mode !== 'browser' ||
+      pubState !== 'connected' ||
+      !mine ||
+      owner === undefined ||
+      (stream?.status !== 'LIVE' && stream?.status !== 'STARTING')
+    ) {
+      mismatchRef.current = 0;
+      return;
+    }
+    if (owner === mine) {
+      mismatchRef.current = 0;
+      return;
+    }
+    mismatchRef.current += 1;
+    if (mismatchRef.current < 2) return;
+    mismatchRef.current = 0;
+    replacedRef.current = true;
+    rememberSession(null);
+    void publisherRef.current?.stop();
+    setConflict('replaced');
+    // rememberSession only touches refs/sessionStorage.
+  }, [stream, mode, pubState]);
+
+  // The media server is getting audio but no video (e.g. the camera/encoder started late and
+  // the video track missed the server's window). Republishing usually fixes it; try twice.
+  useEffect(() => {
+    if (!stream?.videoMissing || stream.status !== 'LIVE') return;
+    if (mode !== 'browser' || pubState !== 'connected' || videoFixesRef.current >= 2) return;
+    const t = setTimeout(() => {
+      videoFixesRef.current += 1;
+      void goLive();
+    }, 4000);
+    return () => clearTimeout(t);
+  }, [stream?.videoMissing, stream?.status, mode, pubState, goLive]);
+
   const endStream = async () => {
     endingRef.current = true;
+    rememberSession(null);
+    videoFixesRef.current = 0;
     attemptsRef.current = 0;
     setReconnectAttempt(0);
     setVideoStalled(false);
@@ -297,19 +396,21 @@ export default function StudioPage() {
 
   // Overall health: browser → from WebRTC stats; OBS → whether the server receives video.
   const health: { label: string; tone: 'ok' | 'warn' | 'bad' | 'idle' } =
-    mode === 'obs'
-      ? live
-        ? { label: 'Receiving video', tone: 'ok' }
-        : stream.status === 'STARTING'
-          ? { label: 'Waiting for encoder', tone: 'warn' }
-          : { label: 'Encoder offline', tone: 'idle' }
-      : pubState !== 'connected'
-        ? { label: CONNECTION_LABEL[pubState], tone: pubState === 'failed' ? 'bad' : 'idle' }
-        : stats?.lossRate != null && stats.lossRate > 0.05
-          ? { label: 'Poor — packet loss', tone: 'bad' }
-          : stats?.bitrateKbps != null && stats.bitrateKbps < 800
-            ? { label: 'Fair — low bitrate', tone: 'warn' }
-            : { label: 'Excellent', tone: 'ok' };
+    live && stream.videoMissing
+      ? { label: 'Audio only — no video', tone: 'bad' }
+      : mode === 'obs'
+        ? live
+          ? { label: 'Receiving video', tone: 'ok' }
+          : stream.status === 'STARTING'
+            ? { label: 'Waiting for encoder', tone: 'warn' }
+            : { label: 'Encoder offline', tone: 'idle' }
+        : pubState !== 'connected'
+          ? { label: CONNECTION_LABEL[pubState], tone: pubState === 'failed' ? 'bad' : 'idle' }
+          : stats?.lossRate != null && stats.lossRate > 0.05
+            ? { label: 'Poor — packet loss', tone: 'bad' }
+            : stats?.bitrateKbps != null && stats.bitrateKbps < 800
+              ? { label: 'Fair — low bitrate', tone: 'warn' }
+              : { label: 'Excellent', tone: 'ok' };
 
   const language = (() => {
     if (!stream.language) return null;
@@ -384,7 +485,12 @@ export default function StudioPage() {
               {busy ? 'Ending…' : 'End stream'}
             </button>
           ) : (
-            <button type="button" className="sl-cr-golive" onClick={goLive} disabled={busy}>
+            <button
+              type="button"
+              className="sl-cr-golive"
+              onClick={() => void goLive()}
+              disabled={busy}
+            >
               <span className="sl-golive-dot" />
               {busy ? 'Starting…' : 'Go live'}
             </button>
@@ -393,6 +499,33 @@ export default function StudioPage() {
       </header>
 
       {error && <Alert kind="error">{error}</Alert>}
+      {conflict && (
+        <Alert kind="error">
+          <span>
+            {conflict === 'elsewhere'
+              ? 'You are already live from another tab or device.'
+              : 'You started broadcasting from another tab or device, so this one stopped.'}
+          </span>{' '}
+          <button
+            type="button"
+            className="sl-btn sl-btn-sm"
+            onClick={() => void goLive({ takeover: true })}
+            disabled={busy || (mode === 'browser' && !hasCamera)}
+          >
+            Take over here
+          </button>
+        </Alert>
+      )}
+      {stream.videoMissing && stream.status === 'LIVE' && (
+        <Alert kind="error">
+          {mode === 'browser'
+            ? 'StreamLine is receiving your audio but not your video, so viewers see no picture. ' +
+              (pubState === 'connected' && videoFixesRef.current < 2
+                ? 'Reconnecting your camera…'
+                : 'Check that no other app is using the camera, then press Reconnect.')
+            : 'Your encoder is sending audio only. Check the video source in OBS (Settings → Output and your scene).'}
+        </Alert>
+      )}
       {reconnectAttempt > 0 && (
         <Alert kind="error">
           {videoStalled ? 'Your browser stopped sending video.' : 'Connection lost.'} Reconnecting
@@ -482,7 +615,7 @@ export default function StudioPage() {
                     <button
                       type="button"
                       className="sl-btn sl-btn-sm sl-cam-reconnect"
-                      onClick={goLive}
+                      onClick={() => void goLive()}
                       disabled={busy}
                     >
                       Reconnect
@@ -493,7 +626,13 @@ export default function StudioPage() {
                 <div className="sl-cam sl-cr-cam sl-cr-encoder">
                   <div className="sl-cam-ph">
                     <Icon name="layers" size={28} />
-                    <b>{live ? 'Receiving video from your encoder' : 'Waiting for your encoder'}</b>
+                    <b>
+                      {!live
+                        ? 'Waiting for your encoder'
+                        : stream.videoMissing
+                          ? 'Receiving audio only from your encoder'
+                          : 'Receiving video from your encoder'}
+                    </b>
                     <span>Server and stream key are below.</span>
                   </div>
                   {live && <span className="sl-cam-live">● LIVE</span>}

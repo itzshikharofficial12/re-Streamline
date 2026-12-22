@@ -14,6 +14,68 @@ This file records every meaningful technical and architectural change made to St
 
 ## Change Entries
 
+### 2026-12-22 — Critical fixes, batch 2: audio-only streams and two publishers fighting
+
+- **Type:** Bug fix / Streaming (API, web, database, auth package)
+- **Status:** Implemented and tested locally; awaiting the user's review. Stacked on batch 1 (PR #27). Audit items S2, X1, X2, S3 and X4.
+- **S2/X1/X2 — a stream arriving without video looked LIVE with nothing to watch:**
+  - The media sync now reads each MediaMTX path's track list (`tracks`, e.g. `['Opus']`) and sets the new `streams.video_missing` (`StreamDTO.videoMissing`) while a live stream has no video track.
+  - **Viewers** see "The creator's video isn't coming through" instead of a black player.
+  - **Studio, browser mode:** a warning, and the camera is republished automatically (at most twice per broadcast).
+  - **Studio, encoder mode:** an OBS-specific warning; the preview reads "Receiving audio only from your encoder" and the health badge says "Audio only — no video".
+- **S3/X4 — two tabs, or a tab and OBS, kicked each other off forever:**
+  - **Cause:** MediaMTX replaces the current publisher, and Studio's auto-reconnect reset its attempt counter on every successful connect.
+  - **Fix: publish sessions.** `streams.publish_session` records who owns a broadcast: a browser session id, or `key` for an encoder.
+  - `POST /streams/:id/go-live` takes `{ mode, resume, takeover }`:
+    - A tab resumes its own session. Studio keeps it in `sessionStorage`, so reloads resume too.
+    - A second tab gets `409 PUBLISHING_ELSEWHERE`, and Studio offers "Take over here".
+    - A replaced tab gets `409 SESSION_REPLACED`.
+  - Publish tokens carry the session, and `/internal/media/auth` refuses a replaced tab's token.
+  - A stream key cannot knock a live browser broadcast off; on an idle broadcast it becomes the owner.
+  - The owner (only) sees `publishSession` on `GET /streams/:id`. Studio stops a replaced tab after two mismatching polls, so it never fights. Chrome may otherwise keep "sending" for 30 s or more after the server closed it.
+  - Studio now opens in "Streaming software" mode when an encoder owns the live broadcast; it used to show the webcam placeholder.
+- **Shared contracts:**
+  - **Migration:** `20261222120000_stream_media_health` adds `streams.video_missing` and `streams.publish_session`.
+  - **Types:** `StreamDTO.videoMissing`, `StreamDTO.publishSession?` (owner only), `GoLiveResponse.publish.session`.
+  - **Validation:** `goLiveSchema`.
+  - **Auth package:** `signPublishToken` accepts a `session` claim.
+  - **OpenAPI:** go-live body and the new 409 codes.
+  - Old tokens without a session are still accepted.
+- **Files:**
+  - `packages/database/prisma/{schema.prisma,migrations/20261222120000_stream_media_health}`
+  - `packages/{types,validation,auth}/src/index.ts`
+  - `apps/api/src/modules/media/{mediamtx.client,media.sync,media.auth}.ts`, `apps/api/src/modules/streams/{streams.service,streams.controller}.ts`, `apps/api/src/openapi.ts`
+  - `apps/api/tests/publish-sessions.test.ts` (new), `apps/api/tests/media.test.ts`
+  - `apps/web/src/lib/api.ts`, `apps/web/src/app/(platform)/studio/[id]/page.tsx`, `apps/web/src/app/(platform)/(viewer)/watch/[id]/page.tsx`
+  - `docs/streaming/STREAMING.md`, `docs/architecture/SYSTEM_FLOWS.md`
+- **Validation:**
+  - **New API tests** (7):
+    - resume and same session;
+    - second tab gets 409 and can take over; the replaced tab gets 409 and its old token is refused (401);
+    - the owner sees `publishSession` and a guest does not;
+    - a lost-session tab starts fresh when idle;
+    - a key can't kick a live browser but owns an idle broadcast; encoder arming never conflicts;
+    - ending clears the session;
+    - audio-only tracks set `videoMissing`, and video clears it.
+  - **Updated test:** `media.test.ts` — a tab token issued before the key took over is refused, and a fresh go-live works.
+  - **Suites:**
+    - API: 177 passed on two consecutive runs. One earlier run had 2 failures that did not reproduce in three later runs; the log was not kept, so the tests are unknown (possibly a flaky test).
+    - Realtime 21, auth 13, transcoder 25, web 12.
+  - **Checks:** typecheck, lint, build and format pass.
+  - **Browser — two tabs (fake camera):**
+    - Tab 2 pressing Reconnect got "You are already live from another tab or device. Take over here" while tab 1 kept broadcasting.
+    - After "Take over here", tab 1 showed "You started broadcasting from another tab or device, so this one stopped."
+    - MediaMTX had exactly 1 publisher at each 5 s sample over 30 s.
+  - **Audio-only RTMP** (FFmpeg sine wave over the stream key):
+    - The stream was LIVE with `videoMissing: true` and owner `key`.
+    - The watch page showed the notice.
+    - Studio opened in encoder mode with the OBS warning and "Receiving audio only from your encoder".
+  - Test accounts and their 4 recordings (135 objects) were deleted.
+- **Known limitations:**
+  - The browser auto-fix for audio-only could not be exercised end to end, because a fake browser camera always delivers video. It is covered by the code path that reconnects normally.
+  - If MediaMTX's API is unreachable during go-live, "someone is publishing" is assumed false and a new session is issued.
+  - Audit item S4 (FFmpeg restarts wipe the live HLS folder) is next.
+
 ### 2026-12-22 — Critical fixes, batch 1: replay overwrite, rate-limit spoofing, suspended users in chat
 
 - **Type:** Bug fix / Security (transcoder, API, realtime, web)

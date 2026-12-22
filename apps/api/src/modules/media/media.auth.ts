@@ -7,6 +7,7 @@ import { config } from '../../config/env.js';
 import { hashStreamKey } from '../streams/streams.service.js';
 import { recordingCompleteSchema, usernameSchema } from '@streamline/validation';
 import { recordingsService } from '../recordings/recordings.service.js';
+import { mediaMtx } from './mediamtx.client.js';
 import { onRecordingReady } from '../notifications/notifications.service.js';
 import { reportError } from '../../lib/monitoring.js';
 
@@ -35,7 +36,15 @@ function secretMatches(provided: unknown): boolean {
  * publish token issued by "go live" (browser / WHIP). In both cases the creator must
  * have explicitly gone live (a STARTING or LIVE stream) and the path must be their own.
  */
-export async function authorizePublish(body: MediaAuthRequest): Promise<boolean> {
+/** `publishSession` value while an encoder (OBS, stream key) owns the broadcast. */
+export const ENCODER_SESSION = 'key';
+
+export async function authorizePublish(
+  body: MediaAuthRequest,
+  deps: { isPublishing: (path: string) => Promise<boolean> } = {
+    isPublishing: (path) => mediaMtx.isPublishing(path)
+  }
+): Promise<boolean> {
   const match = PUBLISH_PATH.exec(body.path ?? '');
   const credential = body.token || body.password;
   if (!match || !credential) return false;
@@ -43,6 +52,7 @@ export async function authorizePublish(body: MediaAuthRequest): Promise<boolean>
 
   let userId: string | null = null;
   let streamId: string | null = null;
+  let session: string | null = null;
 
   if (credential.split('.').length === 3) {
     try {
@@ -52,6 +62,7 @@ export async function authorizePublish(body: MediaAuthRequest): Promise<boolean>
       });
       userId = payload.sub;
       streamId = payload.streamId;
+      session = payload.session ?? null;
     } catch {
       return false;
     }
@@ -71,9 +82,28 @@ export async function authorizePublish(body: MediaAuthRequest): Promise<boolean>
       ...(streamId ? { id: streamId } : {}),
       status: { in: ['STARTING', 'LIVE'] }
     },
-    select: { id: true }
+    select: { id: true, publishSession: true }
   });
-  return stream !== null;
+  if (!stream) return false;
+
+  if (streamId) {
+    // Browser token: only the tab that currently owns the broadcast may publish. A replaced
+    // tab's token is refused, so it cannot reconnect and kick the new publisher off.
+    return !stream.publishSession || !session || session === stream.publishSession;
+  }
+  // Stream key (encoder): it may not knock a live browser broadcast off; the creator ends it
+  // or takes over from the Studio. Otherwise the encoder becomes the broadcast's owner.
+  if (stream.publishSession && stream.publishSession !== ENCODER_SESSION) {
+    const live = await deps.isPublishing(`live/${username}`).catch(() => false);
+    if (live) return false;
+  }
+  if (stream.publishSession !== ENCODER_SESSION) {
+    await prisma.stream.update({
+      where: { id: stream.id },
+      data: { publishSession: ENCODER_SESSION }
+    });
+  }
+  return true;
 }
 
 /** Short cache so HLS passthrough requests don't each hit the database. */

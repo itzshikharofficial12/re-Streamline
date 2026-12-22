@@ -94,6 +94,7 @@ const schemas: Record<string, Schema> = {
     viewerCount: int(),
     peakViewers: int(),
     reconnecting: bool,
+    videoMissing: bool,
     hasCustomThumbnail: bool,
     language: nullable(str()),
     scheduledFor: nullable(dateTime),
@@ -132,7 +133,10 @@ const schemas: Record<string, Schema> = {
       path: str(),
       token: str({ description: 'Short-lived WHIP token' }),
       whipUrl: str(),
-      rtmpUrl: str()
+      rtmpUrl: str(),
+      session: nullable(
+        str({ description: 'Browser publish session; send back as `resume` to reconnect' })
+      )
     })
   }),
   Channel: obj({
@@ -758,10 +762,25 @@ const paths: Record<string, Record<string, Op>> = {
   '/streams/{id}/go-live': {
     post: op({
       summary: 'Arm the stream for broadcasting',
+      description:
+        'mode=browser (default) issues a WHIP token for a publish session; mode=encoder arms the stream for OBS. resume=<session> reconnects the tab that owns the broadcast; takeover=true replaces a publisher that is live elsewhere.',
       tags: ['Broadcasting'],
       security: auth,
       parameters: [id],
-      responses: { '200': ok(ref('GoLive')), '409': err('Another stream is live'), ...unauthorized }
+      requestBody: json(
+        obj({
+          mode: str({ enum: ['browser', 'encoder'] }),
+          resume: uuid,
+          takeover: bool
+        })
+      ),
+      responses: {
+        '200': ok(ref('GoLive')),
+        '409': err(
+          'ALREADY_LIVE (another stream), PUBLISHING_ELSEWHERE (live from another tab or device; send takeover) or SESSION_REPLACED (this tab no longer owns the broadcast)'
+        ),
+        ...unauthorized
+      }
     })
   },
   '/streams/{id}/end': {

@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import {
   createStreamSchema,
+  goLiveSchema,
   listStreamsQuerySchema,
   updateStreamSchema,
   viewerHeartbeatSchema
@@ -140,7 +141,12 @@ export class StreamsController {
   async goLive(req: Request, res: Response): Promise<void> {
     try {
       res.setHeader('Cache-Control', 'no-store');
-      res.json({ success: true, data: await streamsService.goLive(req.params.id, req.user!.id) });
+      const parsed = goLiveSchema.safeParse(req.body ?? {});
+      if (!parsed.success) return invalid(res, parsed.error);
+      res.json({
+        success: true,
+        data: await streamsService.goLive(req.params.id, req.user!.id, parsed.data)
+      });
     } catch (err) {
       fail(res, err, 'goLive');
     }
